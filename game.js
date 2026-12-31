@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.3
+   big-screen build v0.4.2
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -1114,7 +1114,8 @@ function makeMqttParser(onEvent) {
             payload: mqttText(body.slice(2 + tl)),
           });
         }
-        // SUBACK / PINGRESP need no action
+        else if (type === 12) onEvent({ type: 'pingresp' });
+        // SUBACK needs no action
       }
       buf = buf.slice(i);
     },
@@ -1133,6 +1134,12 @@ const Net = {
   reconnectTimer: null,
   connectPromise: null,
   closedByUser: false,
+  primaryUrl: null,
+  auxWs: null, // second socket on the other broker — the bridge
+  auxReady: false,
+  auxOpening: false,
+  pingPending: false,
+  seen: new Map(), // dedupe keys for bridged messages
 
   send(bytes) {
     if (this.ws && this.ws.readyState === 1) {
@@ -1140,6 +1147,95 @@ const Net = {
       return true;
     }
     return false;
+  },
+
+  sendTo(ws, bytes) {
+    if (ws && ws.readyState === 1) {
+      ws.send(new Uint8Array(bytes));
+      return true;
+    }
+    return false;
+  },
+
+  /* The bridge: every message that lands on one socket is re-published on
+     the other, so two clients that landed on different brokers still hear
+     each other. Copies of the same message are deduped for a few seconds. */
+  relay(topic, payload, from) {
+    const key = topic + '|' + payload;
+    const now = Date.now();
+    for (const [k, t] of this.seen) if (now - t > 4000) this.seen.delete(k);
+    if (this.seen.has(key)) return;
+    this.seen.set(key, now);
+    if (this.seen.size > 400) this.seen.delete(this.seen.keys().next().value);
+    const other = from === 'primary' ? this.auxWs : this.ws;
+    const otherReady = from === 'primary' ? this.auxReady : this.ready;
+    if (!otherReady || !other) return;
+    let m = null;
+    try { m = JSON.parse(payload); } catch {}
+    if (m) this.sendTo(other, mqttPubPacket(topic, payload, m.t === 'state'));
+  },
+
+  auxClose() {
+    this.auxReady = false;
+    if (this.auxWs) {
+      const ws = this.auxWs;
+      this.auxWs = null;
+      try { ws.close(); } catch {}
+    }
+  },
+
+  openAux() {
+    if (this.auxReady || this.auxOpening || this.closedByUser) return;
+    const url = MQTT_BROKERS.find((u) => u !== this.primaryUrl);
+    if (!url) return;
+    this.auxOpening = true;
+    let ws;
+    try {
+      ws = new WebSocket(url, 'mqtt');
+    } catch {
+      this.auxOpening = false;
+      return;
+    }
+    ws.binaryType = 'arraybuffer';
+    let settled = false;
+    const fail = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      this.auxOpening = false;
+      try { ws.close(); } catch {}
+    };
+    const timer = setTimeout(fail, 3000);
+    ws.onopen = () => {
+      try {
+        ws.send(new Uint8Array(mqttConnectPacket('gh-' + this.myId + '-x')));
+      } catch {
+        fail();
+      }
+    };
+    const parser = makeMqttParser((ev) => {
+      if (ev.type === 'connack') {
+        if (ev.code !== 0) return fail();
+        settled = true;
+        clearTimeout(timer);
+        this.auxOpening = false;
+        this.auxWs = ws;
+        this.auxReady = true;
+        for (const t of this.topics) this.sendTo(ws, mqttSubPacket(t));
+      } else if (ev.type === 'publish') {
+        this.relay(ev.topic, ev.payload, 'aux');
+      } else if (ev.type === 'pingresp') {
+        // alive
+      }
+    });
+    ws.onmessage = (e) => {
+      try { parser.push(new Uint8Array(e.data)); } catch {}
+    };
+    ws.onerror = () => {};
+    ws.onclose = () => {
+      this.auxReady = false;
+      if (this.auxWs === ws) this.auxWs = null;
+    };
   },
 
   publish(obj) {
@@ -1177,12 +1273,14 @@ const Net = {
     if (!this.topic) this.topic = topic; // first topic is the room we publish to
     this.handler = onMsg;
     if (this.ready) this.send(mqttSubPacket(topic));
-    else this.connect().catch(() => {});
+    if (this.auxReady) this.sendTo(this.auxWs, mqttSubPacket(topic));
+    if (!this.ready) this.connect().catch(() => {});
   },
 
   unsubscribe(topic) {
     this.topics.delete(topic);
     if (this.ready) this.send(mqttUnsubPacket(topic));
+    if (this.auxReady) this.sendTo(this.auxWs, mqttUnsubPacket(topic));
   },
 
   connect() {
@@ -1193,10 +1291,12 @@ const Net = {
     const run = async () => {
       let lastErr = null;
       for (const url of MQTT_BROKERS) {
-        for (const proto of ['mqtt', 'mqttv3.1', null]) {
+        for (const proto of ['mqtt', null]) {
           if (this.closedByUser) throw new Error('closed');
           try {
             await this.openOnce(url, proto);
+            this.primaryUrl = url;
+            this.openAux(); // bridge: mirror messages on the other broker
             return;
           } catch (e) {
             lastErr = e;
@@ -1256,16 +1356,21 @@ const Net = {
         const e = new Error('timeout');
         e.hard = true;
         finish(false, e);
-      }, 5000);
+      }, 3000);
 
       const parser = makeMqttParser((ev) => {
         if (ev.type === 'connack') {
           if (ev.code !== 0) finish(false, new Error('broker refused: ' + ev.code));
           else finish(true);
-        } else if (ev.type === 'publish' && this.handler) {
+        } else if (ev.type === 'publish') {
+          this.pingPending = false; // any traffic proves the socket is alive
+          this.relay(ev.topic, ev.payload, 'primary');
+          if (!this.handler) return;
           let m;
           try { m = JSON.parse(ev.payload); } catch { return; }
           if (m && m.from !== this.myId) this.handler(m);
+        } else if (ev.type === 'pingresp') {
+          this.pingPending = false;
         }
       });
 
@@ -1290,6 +1395,7 @@ const Net = {
           this.ready = false;
           this.ws = null;
           this.stopKeepalive();
+          this.auxClose();
           if (!this.closedByUser) {
             clearTimeout(this.reconnectTimer);
             this.reconnectTimer = setTimeout(() => {
@@ -1303,7 +1409,24 @@ const Net = {
 
   startKeepalive() {
     this.stopKeepalive();
-    this.pingTimer = setInterval(() => this.send([0xc0, 0x00]), 30000);
+    this.pingPending = false;
+    this.pingTimer = setInterval(() => {
+      if (this.pingPending) {
+        // Zombie socket: the connection is open but silent — no traffic at
+        // all since the last PINGREQ. Drop it and walk the brokers again;
+        // a zombie broker fails fast now and we land on a healthy one.
+        this.ready = false;
+        const ws = this.ws;
+        this.ws = null;
+        try { ws.close(); } catch {}
+        this.stopKeepalive();
+        this.auxClose();
+        if (!this.closedByUser) this.connect().catch(() => {});
+        return;
+      }
+      this.pingPending = true;
+      this.send([0xc0, 0x00]);
+    }, 30000);
   },
 
   stopKeepalive() {
@@ -1319,6 +1442,7 @@ const Net = {
     clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
     this.ready = false;
+    this.auxClose();
     this.queue = [];
     this.topics.clear();
     this.topic = null;
@@ -2659,7 +2783,7 @@ async function joinRoom(codeRaw) {
         ? 'CANNOT REACH THE RELAY \u2014 CHECK YOUR CONNECTION.'
         : 'NO ROOM FOUND AT THAT CODE. MAKE SURE THE HOST IS ONLINE.'
     );
-  }, 10000);
+  }, 15000);
 
   clearInterval(Game.watchdog);
   Game.watchdog = setInterval(() => {
@@ -2671,7 +2795,7 @@ async function joinRoom(codeRaw) {
     }
   }, 2000);
   // NOTE: the join button stays disabled ("KNOCKING…") until the
-  // host answers, the code fails, or the 10s timeout fires.
+  // host answers, the code fails, or the 15s timeout fires.
 }
 
 function onGuestMessage(m) {
@@ -3013,7 +3137,7 @@ const PLANTED_CLUES = [
 
 /* --- what the bots say on the floor --- */
 const INNOCENT_LINES = [
-  'I was in {room} from {hour} till {hour}. I\u2019ve nothing to hide, detective.',
+  'I was in {room} when the clock struck {hour}. I\u2019ve nothing to hide, detective.',
   'I\u2019ve told you my piece. Now who\u2019s going to stop performing and start talking?',
   'Poor Victor. He made a great many enemies, but I\u2019m not among them.',
   'I keep thinking about {other}. {other} had reasons, and {other} had the nerve.',

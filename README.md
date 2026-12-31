@@ -3,11 +3,14 @@
 A monochrome, pixel-art murder mystery in the spirit of the old black-and-white
 detective shows. Rain never stops. Nobody tells the truth.
 
-**Current build: v0.3 — Chapter One: The Rain Witnesses.** One screen for
-the case (TV, monitor, projector), one screen per detective (phone). The host
-opens a case and a QR code appears; detectives scan it, pick a portrait, and
-take a seat. When the table is set, the host deals the roles and the case
-begins: one of the six suspects is the murderer — and they are at the table.
+**Current build: v0.4.2 — Chapter One: The Rain Witnesses, in full story
+mode.** One screen for the case (TV, monitor, projector), one screen per
+detective (phone). The host opens a case and a QR code appears; detectives
+scan it, pick a portrait, and take a seat. When the table is set, the host
+deals the roles and the case begins: one of the six suspects is the murderer
+— and they are at the table. On the big screen the cast takes a stage:
+speaker spotlight, lines typed out live, exhibits tagged with the manor room
+they came from, and a verdict that flickers in like a bad projector.
 
 ## How it works
 
@@ -25,6 +28,13 @@ begins: one of the six suspects is the murderer — and they are at the table.
   every few seconds (retained, timestamped); guests send `join` and `leave`
   messages. Room codes are 4 characters drawn from an unambiguous alphabet
   (no `0/O`, `1/I/L`).
+  Free brokers come and go, so the transport is built to survive one going
+  half-dead: a broker that opens a socket but never answers is abandoned
+  after 3 seconds and the walk moves on; a socket that goes silent
+  mid-game is caught by unanswered pings and the walk restarts; and every
+  client keeps a second "bridge" socket open on the *other* broker that
+  mirrors every message both ways, so even if two devices end up on
+  different brokers they still hear each other.
   _Why not ntfy.sh?_ It was the first choice, but ntfy.sh 403-blocks every
   publish that comes from a web page, by design — see
   [docs.ntfy.sh/publish](https://docs.ntfy.sh/publish/#publishing-from-a-website).
@@ -74,7 +84,7 @@ The repo is already set up: **Settings → Pages → Deploy from a branch →
 
 Keep the host's tab open — the room lives in that tab.
 
-## Known limits (v0.3)
+## Known limits (v0.4.2)
 
 - The host tab is the server; if it closes, the room dissolves (guests get a
   "HOST LOST" warning). Backgrounded tabs may be throttled by the browser, so
@@ -95,6 +105,10 @@ Keep the host's tab open — the room lives in that tab.
       speaker portraits, and narration under every phase
 - [x] Ten hand-built 32&times;32 portraits (detective, reporter, sergeant, widow,
       kid, butler, doctor, heiress, stranger, and the cat)
+- [x] Story mode stage: cast row, spotlighted speaker, typewritten lines,
+      skip-the-intro; Clue-style manor rooms on every exhibit; verdict drama
+      (flicker title, staggered votes) that plays exactly once
+- [x] Bots that remember what was just said and never repeat themselves
 - [ ] Evidence board: clues, suspects, alibis
 - [ ] More chapters, more rain
 
