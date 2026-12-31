@@ -109,6 +109,8 @@ Keep the host's tab open — the room lives in that tab.
       skip-the-intro; Clue-style manor rooms on every exhibit; verdict drama
       (flicker title, staggered votes) that plays exactly once
 - [x] Bots that remember what was just said and never repeat themselves
+- [x] Verdict closure: a personal outcome line on the phone, a RECORDS line
+      on the TV, and cross-case solve badges in the lobby roster
 - [ ] Evidence board: clues, suspects, alibis
 - [ ] More chapters, more rain
 
