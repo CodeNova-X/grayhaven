@@ -2,13 +2,15 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   lobby build v0.1
+   big-screen build v0.2
 
+   - Two screens: a TV (host) screen with room code + QR,
+     and a phone screen where detectives scan and join
    - Animated monochrome city scene (canvas, low-res + upscale)
-   - Rain, fog, lightning, a lamplight silhouette
    - Six pixel detective portraits
-   - Lobby with room codes; multiplayer over the free,
-     account-free ntfy.sh relay (host-authoritative)
+   - Procedural 8-bit noir music + rain (all WebAudio, no files)
+   - Multiplayer over the free, account-free ntfy.sh relay
+     (host-authoritative; the host tab is the room)
    ============================================================ */
 
 /* ---------------- tiny helpers ---------------- */
@@ -32,6 +34,9 @@ function cleanName(raw) {
     .trim()
     .slice(0, 16);
 }
+
+const cleanCode = (raw) =>
+  String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
 
 /* ---------------- pixel sprites ---------------- */
 const PAL = {
@@ -527,10 +532,211 @@ const Sound = {
     this.on = v;
     if (v) {
       if (!this.startRain()) this.on = false;
+      else Music.start();
     } else {
       this.stopRain();
+      Music.stop();
     }
     return this.on;
+  },
+};
+
+/* ---------------- music: a procedural 8-bit noir loop ----------------
+   No audio files — every note is scheduled with WebAudio.
+   A minor, 66 BPM, one 32-step (4-bar) loop: Am | F | C | E7.
+   Channels: triangle bass, quiet square arpeggio, square melody with a
+   muffled dotted-eighth echo (the "rain on the window"), and soft noise
+   ticks for a brushed-drum feel. The G# in the E7 bar leans toward the
+   tonic so the loop resolves when it starts over.                        */
+const Music = {
+  playing: false,
+  timer: null,
+  nextTime: 0,
+  step: 0,
+  bpm: 66,
+  bus: null,
+  echoIn: null,
+  echoNodes: [],
+  melMap: null,
+
+  // bass: [root, fifth]; arp: chord tones, one octave-ish up
+  chords: [
+    { bass: 110.00, fifth: 82.41, arp: [220.00, 261.63, 329.63, 440.00] }, // Am
+    { bass: 87.31, fifth: 130.81, arp: [174.61, 220.00, 261.63, 349.23] }, // F
+    { bass: 130.81, fifth: 98.00, arp: [196.00, 261.63, 329.63, 392.00] }, // C
+    { bass: 82.41, fifth: 123.47, arp: [164.81, 207.65, 246.94, 293.66] }, // E7
+  ],
+  arpPat: [0, 1, 2, 3, 2, 1, 0, 1],
+  // [step, freq, durInSteps] — 32 steps per loop (8 eighth-notes per bar)
+  melody: [
+    [0, 220.00, 6],  // A3
+    [6, 329.63, 2],  // E4
+    [8, 261.63, 4],  // C4
+    [14, 220.00, 2], // A3
+    [16, 329.63, 6], // E4
+    [22, 392.00, 2], // G4
+    [24, 246.94, 4], // B3
+    [30, 207.65, 2], // G#3 — leans home
+  ],
+
+  stepDur() {
+    return 60 / this.bpm / 2; // eighth-note
+  },
+
+  ensureBus() {
+    if (this.bus) return true;
+    if (!Sound.ensure()) return false;
+    try {
+      const ctx = Sound.ctx;
+      this.bus = ctx.createGain();
+      this.bus.gain.value = 0.85;
+      this.bus.connect(Sound.master);
+
+      // muffled feedback echo, dotted-eighth time
+      const d = ctx.createDelay(1.5);
+      d.delayTime.value = this.stepDur() * 1.5;
+      const fb = ctx.createGain();
+      fb.gain.value = 0.32;
+      const fbLp = ctx.createBiquadFilter();
+      fbLp.type = 'lowpass';
+      fbLp.frequency.value = 850;
+      const wet = ctx.createGain();
+      wet.gain.value = 0.2;
+      const wetLp = ctx.createBiquadFilter();
+      wetLp.type = 'lowpass';
+      wetLp.frequency.value = 1500;
+      d.connect(fb);
+      fb.connect(fbLp);
+      fbLp.connect(d);
+      d.connect(wet);
+      wet.connect(wetLp);
+      wetLp.connect(this.bus);
+      this.echoIn = d;
+      this.echoNodes = [d, fb, fbLp, wet, wetLp];
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  tone(freq, t, type, gain, dur, lpf, toEcho) {
+    const ctx = Sound.ctx;
+    const o = ctx.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    let head = o;
+    if (lpf) {
+      const f = ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = lpf;
+      o.connect(f);
+      head = f;
+    }
+    head.connect(g);
+    g.connect(this.bus);
+    if (toEcho && this.echoIn) g.connect(this.echoIn);
+    o.start(t);
+    o.stop(t + dur + 0.1);
+  },
+
+  tick(t, gain) {
+    try {
+      const ctx = Sound.ctx;
+      const src = ctx.createBufferSource();
+      src.buffer = Sound.noiseBuffer(0.06);
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 5000;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(gain, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.05);
+      src.connect(hp);
+      hp.connect(g);
+      g.connect(this.bus);
+      src.start(t);
+      src.stop(t + 0.07);
+    } catch {}
+  },
+
+  playStep(step, t) {
+    const sd = this.stepDur();
+    const bar = Math.floor(step / 8);
+    const e = step % 8;
+    const ch = this.chords[bar];
+
+    // bass on beats 1 and 3
+    if (e === 0) this.tone(ch.bass, t, 'triangle', 0.12, sd * 1.9, 500, false);
+    if (e === 4) this.tone(ch.fifth, t, 'triangle', 0.09, sd * 1.7, 500, false);
+
+    // quiet arpeggio pulse
+    this.tone(ch.arp[this.arpPat[e]], t, 'square', 0.016, sd * 0.55, 1300, false);
+
+    // melody (gets the echo)
+    const m = this.melMap.get(step);
+    if (m) this.tone(m[0], t, 'square', 0.06, m[1] * sd * 0.92, 2400, true);
+
+    // soft brushed ticks
+    if (e === 2) this.tick(t, 0.01);
+    if (e === 6) this.tick(t, 0.014);
+  },
+
+  pump() {
+    if (!this.playing) return;
+    const sd = this.stepDur();
+    const horizon = Sound.ctx.currentTime + 0.25;
+    while (this.nextTime < horizon) {
+      this.playStep(this.step, this.nextTime);
+      this.step = (this.step + 1) % 32;
+      this.nextTime += sd;
+    }
+  },
+
+  start() {
+    if (this.playing) return true;
+    if (!this.ensureBus()) return false;
+    try {
+      if (Sound.ctx.state === 'suspended') Sound.ctx.resume();
+      this.melMap = new Map(this.melody.map(([s, f, d]) => [s, [f, d]]));
+      this.playing = true;
+      this.step = 0;
+      this.nextTime = Sound.ctx.currentTime + 0.12;
+      this.timer = setInterval(() => this.pump(), 60);
+      this.pump();
+      return true;
+    } catch {
+      this.playing = false;
+      return false;
+    }
+  },
+
+  stop() {
+    if (!this.playing && !this.bus) return;
+    this.playing = false;
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+    const bus = this.bus;
+    const nodes = this.echoNodes;
+    this.bus = null;
+    this.echoIn = null;
+    this.echoNodes = [];
+    if (bus && Sound.ctx) {
+      try {
+        const t = Sound.ctx.currentTime;
+        bus.gain.cancelScheduledValues(t);
+        bus.gain.setValueAtTime(bus.gain.value, t);
+        bus.gain.linearRampToValueAtTime(0.0001, t + 0.5);
+      } catch {}
+      setTimeout(() => {
+        try { bus.disconnect(); } catch {}
+        for (const n of nodes) { try { n.disconnect(); } catch {} }
+      }, 700);
+    }
   },
 };
 
@@ -572,14 +778,15 @@ const Net = {
 
 /* ---------------- game state ---------------- */
 const Game = {
+  mode: 'tv', // 'tv' = big screen / host, 'phone' = detective controller
+  urlCode: '', // room code from the URL (?join= / ?room=)
   isHost: false,
   code: null,
-  state: null, // { phase, host, players:[{id,name,avatar,ready}] }
+  state: null, // { phase, host, players:[{id,name,avatar}] }
   lastStateTs: 0,
   heartbeat: null,
   watchdog: null,
   joinTimeout: null,
-  myReady: false,
   name: '',
   avatar: 'detective',
   hostLost: false,
@@ -593,11 +800,34 @@ const TIPS = [
   '\u201CA murder solves itself. The trick is proving who.\u201D',
 ];
 
+/* ---------------- which screen are we? ---------------- */
+function detectMode() {
+  try {
+    const p = new URLSearchParams(location.search);
+    if (p.get('phone') === '1') return 'phone';
+    if (p.get('tv') === '1') return 'tv';
+    const coarse =
+      window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+    const small =
+      Math.min(window.innerWidth, window.innerHeight) <= 560 ||
+      window.innerWidth <= 700;
+    return coarse && small ? 'phone' : 'tv';
+  } catch {
+    return 'tv';
+  }
+}
+
 /* ---------------- screens ---------------- */
 function showScreen(name) {
   $('#screen-menu').classList.toggle('hidden', name !== 'menu');
   $('#screen-lobby').classList.toggle('hidden', name !== 'lobby');
   $('#screen-briefing').classList.toggle('hidden', name !== 'briefing');
+  $('#screen-phone').classList.toggle('hidden', name !== 'phone');
+}
+
+function showPhoneView(which) {
+  $('#phone-join').classList.toggle('hidden', which !== 'join');
+  $('#phone-seat').classList.toggle('hidden', which !== 'seat');
 }
 
 function setConn(mode, text) {
@@ -607,44 +837,112 @@ function setConn(mode, text) {
     el.classList.toggle('live', mode === 'live');
     el.classList.toggle('err', mode === 'err');
   }
-  $('#conn-text').textContent = text;
+  const t = $('#conn-text');
+  if (t) t.textContent = text;
   const c2 = $('#conn2-text');
   if (c2) c2.textContent = text;
 }
 
 function showJoinError(msg) {
-  const el = $('#join-error');
-  el.textContent = msg;
-  el.classList.remove('hidden');
+  if (Game.mode === 'phone') {
+    // make sure the code field is visible so the code can be fixed
+    $('#code-field').classList.remove('hidden');
+    const el = $('#phone-error');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+  } else {
+    $('#quick-join').classList.remove('hidden');
+    const el = $('#join-error');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+  }
 }
 
 function hideJoinError() {
-  $('#join-error').classList.add('hidden');
+  for (const id of ['join-error', 'phone-error']) {
+    const el = $('#' + id);
+    if (el) el.classList.add('hidden');
+  }
 }
 
-/* ---------------- avatar picker ---------------- */
-function buildAvatarRow() {
-  const row = $('#avatar-row');
+/* ---------------- avatar pickers (menu + phone) ---------------- */
+function buildAvatarRow(sel, scale) {
+  const row = $(sel);
+  if (!row) return;
+  row.textContent = '';
   AVATARS.forEach((a) => {
     const div = document.createElement('div');
     div.className = 'avatar' + (a.id === Game.avatar ? ' selected' : '');
     div.dataset.id = a.id;
-    div.appendChild(makeAvatarCanvas(a.rows, 3));
+    div.appendChild(makeAvatarCanvas(a.rows, scale));
     const label = document.createElement('span');
     label.textContent = a.name;
     div.appendChild(label);
     div.addEventListener('click', () => {
       Sound.click(520);
-      $$('.avatar').forEach((el) => el.classList.remove('selected'));
-      div.classList.add('selected');
-      Game.avatar = a.id;
-      savePrefs();
+      selectAvatar(a.id);
     });
     row.appendChild(div);
   });
 }
 
-/* ---------------- lobby rendering ---------------- */
+function selectAvatar(id) {
+  Game.avatar = id;
+  for (const sel of ['#avatar-row', '#phone-avatar-row']) {
+    const row = $(sel);
+    if (!row) continue;
+    $$('.avatar', row).forEach((el) =>
+      el.classList.toggle('selected', el.dataset.id === id)
+    );
+  }
+  savePrefs();
+}
+
+/* ---------------- QR code (host lobby) ---------------- */
+let qrRenderedFor = null;
+
+function joinLink() {
+  return location.origin + location.pathname + '?join=' + (Game.code || '');
+}
+
+function renderQR() {
+  const url = joinLink();
+  if (qrRenderedFor === url) return; // cached redraw
+  const cv = $('#qr-canvas');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  // paper-white tile so phone cameras see it against the dark UI
+  ctx.fillStyle = '#e6e6ea';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  if (typeof qrcode !== 'function') {
+    $('#qr-label').textContent = 'QR UNAVAILABLE \u2014 USE THE CODE';
+    return;
+  }
+  try {
+    const qr = qrcode(0, 'M');
+    qr.addData(url);
+    qr.make();
+    const n = qr.getModuleCount();
+    const quiet = 4; // quiet zone, in modules
+    const total = n + quiet * 2;
+    const scale = Math.max(2, Math.floor(Math.min(cv.width, cv.height) / total));
+    const off = Math.floor((Math.min(cv.width, cv.height) - total * scale) / 2);
+    ctx.fillStyle = '#0b0b0d';
+    for (let r = 0; r < n; r++) {
+      for (let c = 0; c < n; c++) {
+        if (qr.isDark(r, c)) {
+          ctx.fillRect(off + (quiet + c) * scale, off + (quiet + r) * scale, scale, scale);
+        }
+      }
+    }
+    $('#qr-label').textContent = 'SCAN TO JOIN';
+    qrRenderedFor = url;
+  } catch {
+    $('#qr-label').textContent = 'QR FAILED \u2014 USE THE CODE';
+  }
+}
+
+/* ---------------- lobby rendering (TV screen) ---------------- */
 function renderLobby() {
   const s = Game.state;
   if (!s) return;
@@ -652,8 +950,23 @@ function renderLobby() {
   $('#room-code').textContent = Game.code || '----';
   $('#player-count').textContent = `${s.players.length} / 8`;
 
+  // the QR is for the host's screen only
+  const qrBox = $('#qr-box');
+  if (Game.isHost) {
+    qrBox.classList.remove('hidden');
+    renderQR();
+  } else {
+    qrBox.classList.add('hidden');
+  }
+
   const grid = $('#players');
   grid.textContent = '';
+  if (s.players.length === 0) {
+    const empty = document.createElement('div');
+    empty.className = 'hint';
+    empty.textContent = 'THE CHAIRS ARE EMPTY. SCAN THE QR TO SEAT YOUR CREW.';
+    grid.appendChild(empty);
+  }
   for (const p of s.players) {
     const card = document.createElement('div');
     card.className = 'player';
@@ -676,45 +989,53 @@ function renderLobby() {
       tag.textContent = 'YOU';
       card.appendChild(tag);
     }
-    if (p.ready) {
-      const tag = document.createElement('div');
-      tag.className = 'ptag ready';
-      tag.textContent = 'READY';
-      card.appendChild(tag);
-    }
     grid.appendChild(card);
   }
 
-  // ready button (everyone)
-  const me = s.players.find((p) => p.id === Net.myId);
-  Game.myReady = me ? me.ready : false;
-  const btnReady = $('#btn-ready');
-  btnReady.textContent = Game.myReady ? 'STAND DOWN' : 'I\u2019M READY';
-
-  // start button (host only)
   const btnStart = $('#btn-start');
+  const btnLeave = $('#btn-leave');
   btnStart.classList.toggle('hidden', !Game.isHost);
+  btnLeave.textContent = Game.isHost ? 'CLOSE CASE' : 'LEAVE CASE';
 
-  const allReady = s.players.length >= 2 && s.players.every((p) => p.ready);
   let status;
   if (Game.hostLost) {
     status = 'HOST LOST \u2014 THEIR TAB MAY HAVE CLOSED.';
     btnStart.disabled = true;
-    btnReady.disabled = true;
-  } else if (s.players.length < 2) {
-    status = 'WAITING FOR DETECTIVES\u2026 SHARE THE CODE.';
+  } else if (!Game.isHost) {
+    status = 'SEATED. THE HOST RUNS THE CASE FROM THE BIG SCREEN.';
     btnStart.disabled = true;
-    btnReady.disabled = false;
-  } else if (!allReady) {
-    status = 'WAITING FOR EVERYONE TO READY UP.';
+  } else if (s.players.length === 0) {
+    status = 'WAITING FOR DETECTIVES\u2026 SCAN THE QR OR SHARE THE CODE.';
     btnStart.disabled = true;
-    btnReady.disabled = false;
   } else {
-    status = 'ALL ABOARD, DETECTIVE. BEGIN WHEN YOU ARE.';
+    const n = s.players.length;
+    status = `${n} DETECTIVE${n > 1 ? 'S' : ''} AT THE TABLE. BEGIN WHEN YOU ARE.`;
     btnStart.disabled = false;
-    btnReady.disabled = false;
   }
   $('#lobby-status').textContent = status;
+}
+
+/* ---------------- seat rendering (phone screen) ---------------- */
+function renderSeat() {
+  const s = Game.state;
+  if (!s) return;
+  $('#seat-code').textContent = Game.code || '----';
+
+  const me = s.players.find((p) => p.id === Net.myId);
+  const av = $('#seat-avatar');
+  av.textContent = '';
+  av.appendChild(makeAvatarCanvas(avatarById(me ? me.avatar : Game.avatar).rows, 4));
+  $('#seat-name').textContent = me ? me.name : '\u2014';
+
+  let status;
+  if (Game.hostLost) {
+    status = 'HOST LOST \u2014 THEIR TAB MAY HAVE CLOSED.';
+  } else if (s.phase === 'briefing') {
+    status = 'THE CASE IS OPEN \u2014 EYES ON THE BIG SCREEN.';
+  } else {
+    status = 'SEATED. WAITING FOR THE HOST\u2026';
+  }
+  $('#seat-status').textContent = status;
 }
 
 /* ---------------- host logic ---------------- */
@@ -744,12 +1065,9 @@ function onHostMessage(m) {
         while (taken.has((name + ' ' + i).toLowerCase())) i++;
         name += ' ' + i;
       }
-      s.players.push({ id: m.id, name, avatar: m.avatar || 'detective', ready: false });
+      s.players.push({ id: m.id, name, avatar: m.avatar || 'detective' });
     }
     broadcastState();
-  } else if (m.t === 'ready') {
-    const p = s.players.find((p) => p.id === m.id);
-    if (p) { p.ready = !!m.ready; broadcastState(); }
   } else if (m.t === 'leave') {
     s.players = s.players.filter((p) => p.id !== m.id);
     broadcastState();
@@ -770,14 +1088,14 @@ function probeCodeQuiet(code) {
 }
 
 async function createRoom() {
-  const name = getName();
   setBusy(true);
+  hideJoinError();
   try {
     for (let attempt = 0; attempt < 6; attempt++) {
       const code = makeCode();
       const quiet = await probeCodeQuiet(code);
       if (quiet) {
-        hostRoom(code, name);
+        hostRoom(code);
         return;
       }
     }
@@ -788,15 +1106,16 @@ async function createRoom() {
   }
 }
 
-function hostRoom(code, name) {
+function hostRoom(code) {
   Game.isHost = true;
   Game.code = code;
   Game.hostLost = false;
   Net.topic = ROOM_PREFIX + code;
+  // The host is the screen, not a player. To play, scan the QR on a phone.
   Game.state = {
     phase: 'lobby',
     host: Net.myId,
-    players: [{ id: Net.myId, name, avatar: Game.avatar, ready: true }],
+    players: [],
   };
 
   Net.subscribe(onHostMessage);
@@ -814,7 +1133,7 @@ function hostRoom(code, name) {
 
 /* ---------------- guest logic ---------------- */
 async function joinRoom(codeRaw) {
-  const code = String(codeRaw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const code = cleanCode(codeRaw);
   hideJoinError();
   if (code.length !== 4) {
     showJoinError('CODE MUST BE 4 CHARACTERS.');
@@ -843,7 +1162,7 @@ async function joinRoom(codeRaw) {
   Game.joinTimeout = setTimeout(() => {
     if (!Game.state) {
       setBusy(false);
-      leaveRoom(false);
+      leaveRoom();
       showJoinError('NO ROOM FOUND AT THAT CODE. MAKE SURE THE HOST IS ONLINE.');
       setConn('off', 'OFFLINE');
     }
@@ -854,7 +1173,8 @@ async function joinRoom(codeRaw) {
     if (Game.state && Date.now() - Game.lastStateTs > 20000) {
       Game.hostLost = true;
       setConn('err', 'HOST LOST');
-      renderLobby();
+      if (Game.mode === 'phone') renderSeat();
+      else renderLobby();
     }
   }, 2000);
   // NOTE: the join button stays disabled ("KNOCKING…") until the
@@ -868,7 +1188,11 @@ function onGuestMessage(m) {
     Game.state = m;
     Game.hostLost = false;
     setConn('live', 'LIVE');
-    if (m.phase === 'briefing') {
+    if (Game.mode === 'phone') {
+      showScreen('phone');
+      showPhoneView('seat');
+      renderSeat();
+    } else if (m.phase === 'briefing') {
       if ($('#screen-briefing').classList.contains('hidden')) showBriefing();
     } else {
       if ($('#screen-lobby').classList.contains('hidden')) showScreen('lobby');
@@ -877,37 +1201,22 @@ function onGuestMessage(m) {
   } else if (m.t === 'deny' && m.to === Net.myId) {
     setBusy(false);
     clearTimeout(Game.joinTimeout);
-    leaveRoom(false);
+    leaveRoom();
     showJoinError(m.reason || 'THE HOST TURNED YOU AWAY.');
     setConn('off', 'OFFLINE');
   } else if (m.t === 'closed') {
     setBusy(false);
     clearTimeout(Game.joinTimeout);
-    leaveRoom(false);
+    leaveRoom();
     showJoinError('THE HOST CLOSED THE CASE.');
     setConn('off', 'OFFLINE');
   }
 }
 
-/* ---------------- ready / start / leave ---------------- */
-function toggleReady() {
-  Sound.click(Game.myReady ? 420 : 700);
-  if (Game.isHost) {
-    const p = Game.state.players.find((p) => p.id === Net.myId);
-    if (p) p.ready = !p.ready;
-    broadcastState();
-  } else {
-    Net.publish({ t: 'ready', id: Net.myId, ready: !Game.myReady }).catch(() => {});
-    // optimistic flip until the host's state echo confirms
-    const me = Game.state && Game.state.players.find((p) => p.id === Net.myId);
-    if (me) me.ready = !Game.myReady;
-    Game.myReady = !Game.myReady;
-    renderLobby();
-  }
-}
-
+/* ---------------- start / leave ---------------- */
 function startGame() {
   if (!Game.isHost || !Game.state) return;
+  if (Game.state.phase !== 'lobby' || Game.state.players.length === 0) return;
   Sound.click(880);
   Game.state.phase = 'briefing';
   broadcastState();
@@ -923,7 +1232,7 @@ function returnToLobby() {
   renderLobby();
 }
 
-function leaveRoom(toMenu = true) {
+function leaveRoom() {
   if (Game.state && !Game.isHost) {
     Net.publish({ t: 'leave', id: Net.myId }).catch(() => {});
   } else if (Game.state && Game.isHost) {
@@ -937,12 +1246,14 @@ function leaveRoom(toMenu = true) {
   Game.isHost = false;
   Game.code = null;
   Game.state = null;
-  Game.myReady = false;
   Game.hostLost = false;
-  if (toMenu) {
+  if (Game.mode === 'phone') {
+    showScreen('phone');
+    showPhoneView('join');
+  } else {
     showScreen('menu');
-    setConn('off', 'OFFLINE');
   }
+  setConn('off', 'OFFLINE');
 }
 
 /* ---------------- briefing ---------------- */
@@ -1017,27 +1328,27 @@ function loadPrefs() {
 }
 
 function getName() {
-  const n = cleanName($('#inp-name').value) || 'Detective';
+  const inp = Game.mode === 'phone' ? $('#inp-phone-name') : $('#inp-name');
+  const n = cleanName(inp.value) || 'Detective';
   Game.name = n;
-  $('#inp-name').value = n;
+  inp.value = n;
   savePrefs();
   return n;
 }
 
 /* ---------------- misc UI ---------------- */
 function setBusy(on) {
-  $('#btn-create').disabled = on;
-  $('#btn-join').disabled = on;
-  $('#btn-create').textContent = on ? 'OPENING\u2026' : 'OPEN THE CASE FILE';
-  $('#btn-join').textContent = on ? 'KNOCKING\u2026' : 'KNOCK ON THE DOOR';
-}
-
-function selectTab(which) {
-  $('#tab-create').classList.toggle('active', which === 'create');
-  $('#tab-join').classList.toggle('active', which === 'join');
-  $('#create-form').classList.toggle('hidden', which !== 'create');
-  $('#join-form').classList.toggle('hidden', which !== 'join');
-  hideJoinError();
+  const pairs = [
+    ['#btn-create', 'OPEN A CASE', 'OPENING\u2026'],
+    ['#btn-join', 'KNOCK ON THE DOOR', 'KNOCKING\u2026'],
+    ['#btn-phone-join', 'JOIN THE CASE', 'KNOCKING\u2026'],
+  ];
+  for (const [sel, idle, busy] of pairs) {
+    const el = $(sel);
+    if (!el) continue;
+    el.disabled = on;
+    el.textContent = on ? busy : idle;
+  }
 }
 
 function copyText(text, btn, doneLabel) {
@@ -1063,10 +1374,6 @@ function fallbackCopy(text) {
   ta.select();
   try { document.execCommand('copy'); } catch {}
   document.body.removeChild(ta);
-}
-
-function joinLink() {
-  return location.origin + location.pathname + '?room=' + (Game.code || '');
 }
 
 function makeFavicon() {
@@ -1110,44 +1417,40 @@ function cycleTip() {
   }, 600);
 }
 
-/* ---------------- wiring ---------------- */
-function init() {
-  loadPrefs();
-  buildAvatarRow();
-  makeFavicon();
-  resizeScene();
-  requestAnimationFrame(drawScene);
-  window.addEventListener('resize', resizeScene);
-
+/* ---------------- wiring: TV screen ---------------- */
+function initTV() {
+  showScreen('menu');
+  buildAvatarRow('#avatar-row', 3);
   $('#inp-name').value = Game.name;
 
-  // deep link: ?room=CODE
-  const params = new URLSearchParams(location.search);
-  const roomParam = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
-  if (roomParam) {
-    selectTab('join');
-    $('#inp-code').value = roomParam;
+  // deep link: ?join=CODE / ?room=CODE opens the join form pre-filled
+  if (Game.urlCode) {
+    $('#quick-join').classList.remove('hidden');
+    $('#inp-code').value = Game.urlCode;
+    $('#inp-code').focus();
   }
 
-  $('#tab-create').addEventListener('click', () => { Sound.click(600); selectTab('create'); });
-  $('#tab-join').addEventListener('click', () => { Sound.click(600); selectTab('join'); });
-
   $('#btn-create').addEventListener('click', () => { Sound.click(760); createRoom(); });
+  $('#btn-show-join').addEventListener('click', () => {
+    Sound.click(600);
+    const qj = $('#quick-join');
+    qj.classList.toggle('hidden');
+    if (!qj.classList.contains('hidden')) $('#inp-code').focus();
+  });
   $('#btn-join').addEventListener('click', () => { Sound.click(760); joinRoom($('#inp-code').value); });
 
   $('#inp-code').addEventListener('input', (e) => {
-    e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+    e.target.value = cleanCode(e.target.value);
   });
   $('#inp-code').addEventListener('keydown', (e) => {
     if (e.key === 'Enter') joinRoom(e.target.value);
   });
   $('#inp-name').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !$('#create-form').classList.contains('hidden')) createRoom();
+    if (e.key === 'Enter') joinRoom($('#inp-code').value);
   });
 
-  $('#btn-ready').addEventListener('click', toggleReady);
   $('#btn-start').addEventListener('click', startGame);
-  $('#btn-leave').addEventListener('click', () => { Sound.click(360); leaveRoom(true); });
+  $('#btn-leave').addEventListener('click', () => { Sound.click(360); leaveRoom(); });
   $('#btn-back').addEventListener('click', returnToLobby);
   $('#casefile').addEventListener('click', (e) => {
     if (e.target.id !== 'btn-back' && typingTimer) finishBriefing();
@@ -1166,12 +1469,92 @@ function init() {
 
   // rotating noir one-liners
   setInterval(cycleTip, 7000);
+}
+
+/* ---------------- wiring: phone screen ---------------- */
+function initPhone() {
+  showScreen('phone');
+  showPhoneView('join');
+  buildAvatarRow('#phone-avatar-row', 4);
+  $('#inp-phone-name').value = Game.name;
+
+  if (Game.urlCode) {
+    // came in through the QR: code is pre-filled, field stays tucked away
+    $('#inp-phone-code').value = Game.urlCode;
+    $('#inp-phone-name').focus();
+  } else {
+    $('#code-field').classList.remove('hidden');
+    $('#inp-phone-code').focus();
+  }
+
+  $('#inp-phone-code').addEventListener('input', (e) => {
+    e.target.value = cleanCode(e.target.value);
+  });
+  $('#inp-phone-code').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') joinRoom(e.target.value);
+  });
+  $('#inp-phone-name').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') joinRoom($('#inp-phone-code').value);
+  });
+  $('#btn-phone-join').addEventListener('click', () => {
+    Sound.click(760);
+    joinRoom($('#inp-phone-code').value);
+  });
+  $('#btn-phone-leave').addEventListener('click', () => {
+    Sound.click(360);
+    leaveRoom();
+  });
+}
+
+/* ---------------- global wiring ---------------- */
+function init() {
+  loadPrefs();
+  makeFavicon();
+  resizeScene();
+  requestAnimationFrame(drawScene);
+  window.addEventListener('resize', resizeScene);
+
+  const params = new URLSearchParams(location.search);
+  Game.urlCode = cleanCode(params.get('join') || params.get('room') || '');
+  Game.mode = detectMode();
+
+  if (Game.mode === 'phone') initPhone();
+  else initTV();
+
+  // keyboard shortcuts (TV only): Space/Enter begins, Escape leaves
+  window.addEventListener('keydown', (e) => {
+    if (Game.mode !== 'tv') return;
+    const tag = (e.target && e.target.tagName) || '';
+    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    const inLobby = !$('#screen-lobby').classList.contains('hidden');
+    if (e.key === ' ' || e.key === 'Enter') {
+      if (inLobby && Game.isHost && !$('#btn-start').disabled &&
+          !$('#btn-start').classList.contains('hidden')) {
+        e.preventDefault();
+        startGame();
+      }
+    } else if (e.key === 'Escape') {
+      if (inLobby || !$('#screen-briefing').classList.contains('hidden')) {
+        leaveRoom();
+      }
+    }
+  });
+
+  // music pauses while the tab is hidden (throttled timers would stutter),
+  // rain keeps falling; resumes when you come back
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      if (Music.playing) Music.stop();
+    } else if (Sound.on) {
+      Music.start();
+    }
+  });
 
   // tell the room we're gone
   window.addEventListener('beforeunload', () => {
-    if (Game.state && !Game.isHost) {
-      Net.publish({ t: 'leave', id: Net.myId }).catch(() => {});
-    }
+    if (!Game.state) return;
+    if (Game.isHost) Net.publish({ t: 'closed' }).catch(() => {});
+    else Net.publish({ t: 'leave', id: Net.myId }).catch(() => {});
   });
 }
 

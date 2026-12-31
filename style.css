@@ -1,6 +1,6 @@
 /* ============================================================
    GRAYHAVEN — pixel noir murder mystery
-   lobby build v0.1 — monochrome, rain, CRT
+   big-screen build v0.2 — monochrome, rain, CRT
    ============================================================ */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -163,28 +163,40 @@ body {
   gap: 14px;
 }
 
-/* ---------- tabs ---------- */
-.tabs { display: flex; gap: 8px; }
+/* ---------- how-to list + divider (menu) ---------- */
+.howto {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
 
-.tab {
-  flex: 1;
-  font-family: inherit;
-  font-size: 9px;
-  padding: 12px 6px;
-  background: #0c0c0f;
+.howto li {
+  font-size: 8px;
   color: var(--mid);
-  border: 2px solid var(--line);
-  cursor: pointer;
-  letter-spacing: 0.08em;
+  line-height: 1.9;
+  letter-spacing: 0.06em;
 }
 
-.tab:hover { color: var(--light); }
+.howto b { color: var(--paper); }
 
-.tab.active {
-  background: var(--paper);
-  color: var(--ink);
-  border-color: var(--white);
+.divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--mid);
+  font-size: 8px;
+  letter-spacing: 0.2em;
 }
+
+.divider::before,
+.divider::after {
+  content: '';
+  flex: 1;
+  border-top: 1px solid var(--line);
+}
+
+.foot-btn.wide { width: 100%; }
 
 /* ---------- fields ---------- */
 .field-label {
@@ -252,6 +264,50 @@ body {
 .avatar.selected { border-color: var(--paper); background: #1a1a20; }
 .avatar.selected span { color: var(--paper); }
 
+/* ---------- phone screen ---------- */
+.phone-title {
+  font-size: clamp(16px, 5vw, 24px);
+  text-align: center;
+  letter-spacing: 0.1em;
+  font-weight: normal;
+  color: var(--paper);
+}
+
+.avatar-row.big {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+}
+
+.avatar-row.big .avatar { padding: 10px 7px 8px; }
+.avatar-row.big .avatar canvas { width: 64px; height: 64px; }
+
+.seat-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  background: #0c0c0f;
+  border: 2px solid var(--line);
+  padding: 14px;
+}
+
+.seat-card canvas {
+  width: 64px;
+  height: 64px;
+  image-rendering: pixelated;
+}
+
+.seat-id {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.pname.big { font-size: 12px; }
+
+.center { text-align: center; }
+
 /* ---------- forms & buttons ---------- */
 .form-block { display: flex; flex-direction: column; gap: 12px; margin-top: 4px; }
 
@@ -306,14 +362,58 @@ body {
   letter-spacing: 0.05em;
 }
 
-/* ---------- lobby ---------- */
+/* ---------- lobby (TV screen) ---------- */
+.lobby-top {
+  display: flex;
+  gap: 18px;
+  align-items: flex-start;
+}
+
+.lobby-left {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .room-code {
-  font-size: clamp(28px, 8vw, 44px);
-  letter-spacing: 0.35em;
+  font-size: clamp(30px, 6vw, 52px);
+  letter-spacing: 0.3em;
   color: var(--paper);
   text-shadow: 0 0 14px rgba(235, 235, 242, 0.3);
   text-align: center;
-  padding: 8px 0 8px 0.35em;
+  padding: 8px 0 8px 0.3em;
+}
+
+.qr-box {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  background: #0c0c0f;
+  border: 2px solid var(--line);
+}
+
+#qr-canvas {
+  display: block;
+  width: 246px;
+  height: 246px;
+  image-rendering: pixelated;
+  background: var(--paper);
+}
+
+.qr-label {
+  font-size: 8px;
+  color: var(--mid);
+  letter-spacing: 0.12em;
+}
+
+@media (max-width: 640px) {
+  .lobby-top { flex-direction: column; align-items: center; }
+  .lobby-left { width: 100%; }
 }
 
 .code-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }

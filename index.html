@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>GRAYHAVEN — A Pixel Noir Murder Mystery</title>
-  <meta name="description" content="A pixel-art noir murder mystery. Gather your crew, share a room code, find the killer.">
+  <meta name="description" content="A pixel-art noir murder mystery. Big screen for the case, phones for the detectives.">
   <meta name="theme-color" content="#050506">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -18,7 +18,7 @@
 
   <main id="ui">
 
-    <!-- ============ MENU ============ -->
+    <!-- ============ TV: MENU ============ -->
     <section id="screen-menu" class="screen">
       <header class="masthead">
         <div class="case-no">CASE NO. 0451 &nbsp;&bull;&nbsp; GRAYHAVEN P.D. &nbsp;&bull;&nbsp; HOMICIDE</div>
@@ -28,27 +28,27 @@
       </header>
 
       <div class="panel">
-        <div class="tabs">
-          <button id="tab-create" class="tab active" type="button">OPEN A CASE</button>
-          <button id="tab-join" class="tab" type="button">JOIN A CASE</button>
-        </div>
+        <ul class="howto">
+          <li><b>01</b> OPEN A CASE &mdash; this screen becomes the big screen.</li>
+          <li><b>02</b> DETECTIVES SCAN THE QR &mdash; or type the room code on their phones.</li>
+          <li><b>03</b> SEAT YOUR CREW &mdash; then begin the investigation.</li>
+        </ul>
 
-        <label class="field-label" for="inp-name">DETECTIVE NAME</label>
-        <input id="inp-name" class="pixel-input" maxlength="16" autocomplete="off"
-               spellcheck="false" placeholder="e.g. Marlowe">
+        <button id="btn-create" class="pixel-btn primary" type="button">OPEN A CASE</button>
 
-        <div class="field-label">CHOOSE YOUR PORTRAIT</div>
-        <div id="avatar-row" class="avatar-row"></div>
+        <div class="divider"><span>OR</span></div>
 
-        <div id="create-form" class="form-block">
-          <button id="btn-create" class="pixel-btn primary" type="button">OPEN THE CASE FILE</button>
-          <div class="hint">You&rsquo;ll get a room code. Share it with your crew &mdash; they join from any browser. No accounts, no installs.</div>
-        </div>
+        <button id="btn-show-join" class="foot-btn wide" type="button">I HAVE A ROOM CODE</button>
 
-        <div id="join-form" class="form-block hidden">
+        <div id="quick-join" class="form-block hidden">
           <label class="field-label" for="inp-code">ROOM CODE</label>
           <input id="inp-code" class="pixel-input code-input" maxlength="4" autocomplete="off"
                  spellcheck="false" placeholder="XXXX">
+          <label class="field-label" for="inp-name">DETECTIVE NAME</label>
+          <input id="inp-name" class="pixel-input" maxlength="16" autocomplete="off"
+                 spellcheck="false" placeholder="e.g. Marlowe">
+          <div class="field-label">CHOOSE YOUR PORTRAIT</div>
+          <div id="avatar-row" class="avatar-row"></div>
           <button id="btn-join" class="pixel-btn primary" type="button">KNOCK ON THE DOOR</button>
           <div id="join-error" class="error hidden"></div>
         </div>
@@ -57,11 +57,11 @@
       <footer class="foot">
         <span id="conn" class="conn"><span class="dot"></span><span id="conn-text">OFFLINE</span></span>
         <button id="btn-sound" class="foot-btn" type="button">SOUND: OFF</button>
-        <span class="ver">LOBBY BUILD v0.1</span>
+        <span class="ver">BIG SCREEN BUILD v0.2</span>
       </footer>
     </section>
 
-    <!-- ============ LOBBY ============ -->
+    <!-- ============ TV: LOBBY ============ -->
     <section id="screen-lobby" class="screen hidden">
       <header class="masthead">
         <div class="case-no">CASE NO. 0451 &nbsp;&bull;&nbsp; THE CREW ASSEMBLES</div>
@@ -69,13 +69,21 @@
       </header>
 
       <div class="panel">
-        <div class="field-label">ROOM CODE &mdash; SHARE IT WITH YOUR CREW</div>
-        <div id="room-code" class="room-code">----</div>
-        <div class="code-actions">
-          <button id="btn-copy-code" class="foot-btn" type="button">COPY CODE</button>
-          <button id="btn-copy-link" class="foot-btn" type="button">COPY JOIN LINK</button>
+        <div class="lobby-top">
+          <div class="lobby-left">
+            <div class="field-label">ROOM CODE</div>
+            <div id="room-code" class="room-code">----</div>
+            <div class="code-actions">
+              <button id="btn-copy-code" class="foot-btn" type="button">COPY CODE</button>
+              <button id="btn-copy-link" class="foot-btn" type="button">COPY JOIN LINK</button>
+            </div>
+            <div class="hint">Detectives: scan the code with your phone camera.</div>
+          </div>
+          <div id="qr-box" class="qr-box">
+            <canvas id="qr-canvas" width="246" height="246"></canvas>
+            <div id="qr-label" class="qr-label">SCAN TO JOIN</div>
+          </div>
         </div>
-        <div class="hint">Friends: open this page, choose <b>JOIN A CASE</b>, type the code.</div>
 
         <div class="field-label">DETECTIVES <span id="player-count" class="count">0 / 8</span></div>
         <div id="players" class="players"></div>
@@ -83,19 +91,18 @@
         <div id="lobby-status" class="lobby-status">WAITING&hellip;</div>
 
         <div class="controls">
-          <button id="btn-ready" class="pixel-btn" type="button">I&rsquo;M READY</button>
           <button id="btn-start" class="pixel-btn primary hidden" type="button">BEGIN INVESTIGATION</button>
-          <button id="btn-leave" class="pixel-btn danger" type="button">LEAVE</button>
+          <button id="btn-leave" class="pixel-btn danger" type="button">CLOSE CASE</button>
         </div>
       </div>
 
       <footer class="foot">
         <span id="conn2" class="conn"><span class="dot"></span><span id="conn2-text">LIVE</span></span>
-        <span class="ver">KEEP THIS TAB OPEN &mdash; YOU ARE THE CASE</span>
+        <span class="ver">KEEP THIS SCREEN OPEN &mdash; IT IS THE CASE</span>
       </footer>
     </section>
 
-    <!-- ============ BRIEFING ============ -->
+    <!-- ============ TV: BRIEFING ============ -->
     <section id="screen-briefing" class="screen hidden">
       <div class="panel casefile" id="casefile">
         <div class="casefile-head">CASE FILE 0451 &mdash; HOMICIDE &mdash; ASHFORD MANOR</div>
@@ -108,12 +115,55 @@
       </div>
     </section>
 
+    <!-- ============ PHONE: JOIN ============ -->
+    <section id="screen-phone" class="screen hidden">
+      <div id="phone-join" class="panel">
+        <div class="case-no center">CASE NO. 0451 &nbsp;&bull;&nbsp; JOIN</div>
+        <h2 class="phone-title">JOIN THE CASE</h2>
+
+        <div id="code-field" class="form-block hidden">
+          <label class="field-label" for="inp-phone-code">ROOM CODE</label>
+          <input id="inp-phone-code" class="pixel-input code-input" maxlength="4" autocomplete="off"
+                 spellcheck="false" placeholder="XXXX">
+        </div>
+
+        <label class="field-label" for="inp-phone-name">DETECTIVE NAME</label>
+        <input id="inp-phone-name" class="pixel-input" maxlength="16" autocomplete="off"
+               spellcheck="false" placeholder="e.g. Marlowe">
+
+        <div class="field-label">CHOOSE YOUR PORTRAIT</div>
+        <div id="phone-avatar-row" class="avatar-row big"></div>
+
+        <button id="btn-phone-join" class="pixel-btn primary" type="button">JOIN THE CASE</button>
+        <div id="phone-error" class="error hidden"></div>
+      </div>
+
+      <div id="phone-seat" class="panel hidden">
+        <div class="case-no center">CASE 0451 &nbsp;&bull;&nbsp; ROOM <span id="seat-code">----</span></div>
+        <div class="seat-card">
+          <div id="seat-avatar"></div>
+          <div class="seat-id">
+            <div id="seat-name" class="pname big">&mdash;</div>
+            <div class="ptag ready">SEATED</div>
+          </div>
+        </div>
+        <div id="seat-status" class="lobby-status">WAITING&hellip;</div>
+        <button id="btn-phone-leave" class="pixel-btn danger" type="button">LEAVE THE CASE</button>
+        <div class="hint center">Eyes up, detective &mdash; the case is on the big screen.</div>
+      </div>
+
+      <footer class="foot">
+        <span class="ver">PHONE BUILD v0.2</span>
+      </footer>
+    </section>
+
   </main>
 
   <noscript>
     <div class="noscript">GRAYHAVEN needs JavaScript to run. Enable it, detective.</div>
   </noscript>
 
+  <script src="qr.js"></script>
   <script src="game.js"></script>
 </body>
 </html>

@@ -3,60 +3,62 @@
 A monochrome, pixel-art murder mystery in the spirit of the old black-and-white
 detective shows. Rain never stops. Nobody tells the truth.
 
-**Current build: v0.1 — the Lobby.** Players create a case room, get a 4-letter
-code, and their crew joins from any browser — no accounts, no installs.
+**Current build: v0.2 — the Big Screen.** One screen for the case (TV,
+monitor, projector), one screen per detective (phone). The host opens a case
+and a QR code appears; detectives scan it, pick a portrait, and take a seat.
 
 ## How it works
 
+- **Two screens.** The TV screen shows the room code, a QR code, the roster
+  and the host controls. Phones open the join screen — scan the QR (or type
+  the 4-letter code), enter a name, choose a portrait, tap in.
+  Force a mode with `?tv=1` or `?phone=1` in the URL.
 - **Hosting:** pure static site (HTML/CSS/JS), designed for **GitHub Pages**.
   Nothing to install, nothing to expire.
 - **Multiplayer:** the lobby syncs over [ntfy.sh](https://ntfy.sh), a free,
-  public, account-free pub/sub relay. The host's tab is authoritative: it keeps
-  the room state and broadcasts it every few seconds; guests send `join`,
-  `ready`, and `leave` messages. Room codes are 4 characters drawn from an
+  public, account-free pub/sub relay. The host's tab is authoritative: it
+  keeps the room state and broadcasts it every few seconds; guests send
+  `join` and `leave` messages. Room codes are 4 characters drawn from an
   unambiguous alphabet (no `0/O`, `1/I/L`).
-- **No build step.** Open `index.html` or serve the folder — that's it.
+- **The host is the screen, not a player.** To play yourself, scan your own
+  QR on your phone — you'll be seated like anyone else.
+- **Music & rain are code, not files.** The 8-bit noir loop (Am–F–C–E7,
+  triangle bass, square arpeggio, echoed melody) and the rain are generated
+  live with WebAudio. Toggle with **SOUND** (default off).
+- **QR:** rendered locally by the vendored [qrcode-generator](https://github.com/nbdt/qrcode-generator)
+  1.4.4 (Kazuhiko Arase, MIT) — no CDN, no network calls.
+- **No build step.** Serve the folder — that's it.
 
 ## Run it locally
 
 ```sh
 cd grayhaven
 python3 -m http.server 8080
-# open http://localhost:8080
+# TV screen:  http://localhost:8080
+# Phone test: http://localhost:8080/?phone=1  (or open on your phone)
 ```
 
-(Any static server works. Double-clicking `index.html` also works in most
-browsers, but a local server is closer to the real thing.)
+## Keyboard shortcuts (TV screen)
+
+- **Space / Enter** — begin the investigation (once detectives are seated)
+- **Escape** — close the case / leave
 
 ## Deploy to GitHub Pages
 
-1. Create a new repository on GitHub (e.g. `grayhaven`).
-2. Push this folder:
-   ```sh
-   git init
-   git add .
-   git commit -m "GRAYHAVEN v0.1 — pixel noir lobby"
-   git branch -M main
-   git remote add origin git@github.com:YOUR_USER/grayhaven.git
-   git push -u origin main
-   ```
-3. In the repo: **Settings → Pages → Source: Deploy from a branch →
-   `main` / `/ (root)` → Save.**
-4. Your game is live at `https://YOUR_USER.github.io/grayhaven/` within a
-   minute or two. Share the link — or share `?room=CODE` join links directly.
+The repo is already set up: **Settings → Pages → Deploy from a branch →
+`main` / `/ (root)`**. Push to `main` and the site updates within a minute.
 
 ## How to play (lobby build)
 
-1. One player clicks **OPEN A CASE**, picks a name and a pixel portrait, and
-   gets a room code.
-2. Everyone else opens the page, picks **JOIN A CASE**, and types the code
-   (or uses the copied join link).
-3. Everyone readies up; the host clicks **BEGIN INVESTIGATION**.
+1. On the big screen, click **OPEN A CASE**. A room code and QR appear.
+2. Detectives scan the QR (or open the site and tap **I HAVE A ROOM CODE**),
+   enter a name, pick a portrait, and join. Up to 8 detectives.
+3. The host clicks **BEGIN INVESTIGATION** (or presses Space).
 4. The case file opens… the full investigation arrives in the next build.
 
 Keep the host's tab open — the room lives in that tab.
 
-## Known limits (v0.1)
+## Known limits (v0.2)
 
 - The host tab is the server; if it closes, the room dissolves (guests get a
   "HOST LOST" warning). Backgrounded tabs may be throttled by the browser, so
@@ -68,6 +70,8 @@ Keep the host's tab open — the room lives in that tab.
 ## Roadmap
 
 - [x] Pixel noir lobby: animated rain city, portraits, room codes
+- [x] Big screen + phone screens with QR join
+- [x] Procedural 8-bit noir music + rain (WebAudio)
 - [ ] Chapter One: the manor, the body, the interview room
 - [ ] Evidence board: clues, suspects, alibis
 - [ ] Accusation phase and endings
@@ -77,8 +81,9 @@ Keep the host's tab open — the room lives in that tab.
 
 | File         | What it is                                      |
 |--------------|-------------------------------------------------|
-| `index.html` | The whole app: menu, lobby, case-file screens   |
+| `index.html` | The whole app: TV menu/lobby/briefing + phone   |
 | `style.css`  | Monochrome pixel styling, CRT scanlines, flicker|
-| `game.js`    | Scene renderer, sprites, sound, lobby netcode   |
+| `game.js`    | Scene, sprites, WebAudio music, lobby netcode   |
+| `qr.js`      | Vendored QR generator (MIT)                     |
 
 Made with rain, trench coats, and zero color.
