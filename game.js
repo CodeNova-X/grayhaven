@@ -788,6 +788,24 @@ const Sound = {
     } catch {}
   },
 
+  /* a barely-there typewriter tick for the stage lines */
+  tick() {
+    if (!this.on || !this.ensure()) return;
+    try {
+      const ctx = this.ctx;
+      const t0 = ctx.currentTime;
+      const o = ctx.createOscillator();
+      o.type = 'square';
+      o.frequency.setValueAtTime(1300 + Math.random() * 400, t0);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.014, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.03);
+      o.connect(g).connect(this.master);
+      o.start(t0);
+      o.stop(t0 + 0.035);
+    } catch {}
+  },
+
   setOn(v) {
     this.on = v;
     if (v) {
@@ -1344,6 +1362,7 @@ const Game = {
   // --- story mode: the cast intro ---
   introStep: 0, // which beat of the introduction is on screen
   introTimer: null,
+  typeTimer: null, // the stage typewriter, while a line is being typed
 };
 
 const TIPS = [
@@ -1853,7 +1872,7 @@ const INTRO_OPENING =
   'ASHFORD MANOR. 2:47 AM. The rain has not stopped for three days — ' +
   'and Victor Ashford is not going to stop it either.';
 const INTRO_CLOSING =
-  'SIX HOUSEGUESTS. ONE OF THEM ENDED VICTOR ASHFORD\u2019S LIFE. ' +
+  'SIX HOUSEGUESTS. ONE OF THEM ENDED VICTOR ASHFORD\u2019S LIFE IN THE STUDY. ' +
   'THE RAIN SAW EVERYTHING.';
 
 function introTotal() {
@@ -1948,16 +1967,103 @@ function renderEvidenceList(el, c) {
   revealed.forEach((clue, i) => {
     const row = document.createElement('div');
     row.className = 'exhibit';
+    if (i === c.cluesRevealed - 1) row.classList.add('fresh'); // the newest exhibit slams down
     const tag = document.createElement('span');
     tag.className = 'exhibit-tag';
     tag.textContent = 'EXHIBIT ' + (EXHIBITS[i] || i + 1);
+    row.appendChild(tag);
+    if (clue.room) {
+      const rm = document.createElement('span');
+      rm.className = 'exhibit-room';
+      rm.textContent = clue.room.replace(/^the\s+/, '').toUpperCase();
+      row.appendChild(rm);
+    }
     const txt = document.createElement('span');
     txt.className = 'exhibit-text';
     txt.textContent = clue.text;
-    row.appendChild(tag);
     row.appendChild(txt);
     el.appendChild(row);
   });
+}
+
+/* ---------------- story mode: the stage ----------------
+   The big screen's discussion view: the whole cast stands in a row,
+   the current speaker is under the spotlight, and their line types
+   itself out large — a visual-novel stage for the party screen. */
+function renderStage(el, s, c) {
+  const chat = c.chat || [];
+  const latest = chat.length ? chat[chat.length - 1] : null;
+  const key = latest ? latest.id : 'empty';
+  // Rebuild only when a new line lands — the 3.5s heartbeat re-renders
+  // must not restart the CSS animations or the typewriter.
+  if (el.dataset.key === key) return;
+  el.dataset.key = key;
+  el.textContent = '';
+
+  // the cast, in a row; the speaker is lit
+  const row = document.createElement('div');
+  row.className = 'stage-row';
+  for (const p of s.players) {
+    const face = document.createElement('div');
+    face.className = 'stage-face';
+    if (latest && latest.from === p.id) face.classList.add('speaking');
+    face.appendChild(makeAvatarCanvas(avatarById(p.avatar).rows, 2));
+    const nm = document.createElement('div');
+    nm.className = 'stage-name';
+    nm.textContent = p.name;
+    face.appendChild(nm);
+    row.appendChild(face);
+  }
+  el.appendChild(row);
+
+  // the speech box: big portrait + name + the line, typed out
+  const speech = document.createElement('div');
+  speech.className = 'speech';
+  if (latest) {
+    const sp = s.players.find((p) => p.id === latest.from);
+    if (sp) {
+      const av = document.createElement('div');
+      av.className = 'speech-avatar';
+      av.appendChild(makeAvatarCanvas(avatarById(sp.avatar).rows, 3));
+      speech.appendChild(av);
+    }
+    const body = document.createElement('div');
+    body.className = 'speech-body';
+    const nm = document.createElement('div');
+    nm.className = 'speech-name';
+    nm.textContent = latest.name;
+    const tx = document.createElement('div');
+    tx.className = 'speech-line';
+    body.appendChild(nm);
+    body.appendChild(tx);
+    speech.appendChild(body);
+    el.appendChild(speech);
+    typeLine(tx, latest.text);
+  } else {
+    const hint = document.createElement('div');
+    hint.className = 'hint';
+    hint.textContent = 'THE FLOOR IS OPEN. SOMEONE HAS TO BREAK THE SILENCE.';
+    speech.appendChild(hint);
+    el.appendChild(speech);
+  }
+}
+
+/* the current line types itself out, one glyph at a time */
+function typeLine(el, text) {
+  stopTyping();
+  el.textContent = '';
+  let i = 0;
+  Game.typeTimer = setInterval(() => {
+    i++;
+    el.textContent = text.slice(0, i);
+    if (i % 3 === 0) Sound.tick();
+    if (i >= text.length) stopTyping();
+  }, 26);
+}
+
+function stopTyping() {
+  clearInterval(Game.typeTimer);
+  Game.typeTimer = null;
 }
 
 /* the chat log — visual-novel style: each line carries the speaker's face.
@@ -2072,12 +2178,13 @@ function renderVerdictPanel(el, s, c) {
       }))
       .filter((r) => r.voter && r.accused)
       .sort((a, b) => a.voter.name.localeCompare(b.voter.name));
-    for (const r of rows) {
+    rows.forEach((r, i) => {
       const line = document.createElement('div');
       line.className = 'vote-line';
+      line.style.animationDelay = i * 90 + 'ms'; // the votes land one by one
       line.textContent = r.voter.name + ' \u2192 ' + r.accused.name;
       tally.appendChild(line);
-    }
+    });
     el.appendChild(tally);
   }
 }
@@ -2104,7 +2211,15 @@ function renderGame() {
 
   if (s.phase === 'intro') renderIntroFrame(introBox);
   if (s.phase === 'evidence') renderEvidenceList($('#evidence-list'), c);
-  if (s.phase === 'discussion') renderChatLog($('#chat-log'), c.chat, s.players);
+  if (s.phase === 'discussion') {
+    renderStage($('#stage'), s, c);
+    renderChatLog($('#chat-log'), c.chat, s.players);
+  } else {
+    // leave the stage clean for the next case
+    const st = $('#stage');
+    if (st) st.dataset.key = '';
+    stopTyping();
+  }
   if (s.phase === 'accusation') {
     const counts = {};
     for (const v of Object.values(Game.localAccusations || {})) {
@@ -2125,8 +2240,10 @@ function renderGame() {
   const btnNew = $('#btn-new-case');
   const btnClose = $('#btn-close-case');
   const btnBegin = $('#btn-begin-case');
+  const btnSkip = $('#btn-skip-intro');
   const hostUI = Game.isHost;
   btnBegin.classList.toggle('hidden', !hostUI || s.phase !== 'intro');
+  btnSkip.classList.toggle('hidden', !hostUI || s.phase !== 'intro');
   // the continue button only lights up once the whole cast has been shown
   btnBegin.disabled =
     Game.introTimer !== null || Game.introStep < introTotal() - 1;
@@ -2639,6 +2756,16 @@ function beginInvestigation() {
   renderGame();
 }
 
+/* the host can skip ahead: jump the introduction to its last beat */
+function skipIntro() {
+  const s = Game.state;
+  if (!Game.isHost || !s || s.phase !== 'intro') return;
+  stopIntro();
+  Game.introStep = introTotal() - 1;
+  renderIntro();
+  Sound.click(520);
+}
+
 /* send each human detective their secret role over a PRIVATE topic, so the
    murderer's identity never rides the shared room channel where anyone
    could sniff it */
@@ -2682,6 +2809,7 @@ function resetCaseState() {
   clearTimeout(Game.botTimer);
   Game.botTimer = null;
   stopIntro();
+  stopTyping();
   Game.introStep = 0;
 }
 
@@ -2827,25 +2955,27 @@ const GUEST_FLAVOR = [
     secret: 'I\u2019ve been meeting Victor\u2019s "associate" — and I\u2019d rather you didn\u2019t.' },
 ];
 
-const ROOMS = ['the library', 'the conservatory', 'the card room', 'the billiard room', 'the sunroom', 'the pantry'];
+const ROOMS = ['the library', 'the conservatory', 'the card room', 'the billiard room', 'the sunroom', 'the pantry', 'the corridor'];
 const HOURS = ['nine', 'ten', 'eleven', 'midnight'];
 
-/* --- the evidence --- */
+/* --- the evidence ---
+   Every exhibit is tagged with the room of the manor it came from —
+   a little of Clue, a lot of atmosphere. */
 const GENUINE_CLUES = [
-  'The study window was latched from the inside. {name} says they never went near it.',
-  'A wet shoe-print, size ten, ran from the safe to the door — then stopped dead. There was no exit.',
-  'The missing ledger page smelled of pipe ash. {name}\u2019s pipe was the only one lit all night.',
-  'The safe was opened with the combination. Only Victor — and {name} — ever knew it.',
-  'Two sips of brandy, gone cold on the sideboard. The victim poured for a guest who stayed very late.',
-  'Mud on the rug, but none on the step. Whoever tracked it crossed the study, not the hall.',
+  { room: 'the study', text: 'The study window was latched from the inside. {name} says they never went near it.' },
+  { room: 'the study', text: 'A wet shoe-print, size ten, ran from the safe to the door — then stopped dead. There was no exit.' },
+  { room: 'the library', text: 'The missing ledger page smelled of pipe ash. {name}\u2019s pipe was the only one lit all night.' },
+  { room: 'the study', text: 'The safe was opened with the combination. Only Victor — and {name} — ever knew it.' },
+  { room: 'the pantry', text: 'Two sips of brandy, gone cold on the sideboard. The victim poured for a guest who stayed very late.' },
+  { room: 'the study', text: 'Mud on the rug, but none on the step. Whoever tracked it crossed the study, not the hall.' },
 ];
 const PLANTED_CLUES = [
-  'A houseguest swears the voices raised in the corridor were {name}\u2019s, and the victim\u2019s.',
-  'The cook recalls {name} in the pantry that night — "looking for something."',
-  'Someone saw {name} slip Victor a note just before the lights went out.',
-  'The gardener says {name} stood out in the rain for an age. An age.',
-  'A cufflink from {name}\u2019s coat was found beside the safe.',
-  'The chauffeur swears {name}\u2019s car was due back at midnight. It never came back.',
+  { room: 'the corridor', text: 'A houseguest swears the voices raised in the corridor were {name}\u2019s, and the victim\u2019s.' },
+  { room: 'the pantry', text: 'The cook recalls {name} in the pantry that night — "looking for something."' },
+  { room: null, text: 'Someone saw {name} slip Victor a note just before the lights went out.' },
+  { room: null, text: 'The gardener says {name} stood out in the rain for an age. An age.' },
+  { room: 'the study', text: 'A cufflink from {name}\u2019s coat was found beside the safe.' },
+  { room: null, text: 'The chauffeur swears {name}\u2019s car was due back at midnight. It never came back.' },
 ];
 
 /* --- what the bots say on the floor --- */
@@ -2893,12 +3023,12 @@ function generateClues(suspects, murdererId) {
   const innocents = suspects.filter((s) => s.id !== murdererId);
   const clues = [];
   for (const tpl of shuffle(GENUINE_CLUES).slice(0, 3)) {
-    clues.push({ text: tpl.replaceAll('{name}', murderer.name), pointsTo: murdererId, genuine: true });
+    clues.push({ text: tpl.text.replaceAll('{name}', murderer.name), pointsTo: murdererId, genuine: true, room: tpl.room });
   }
   const targets = shuffle(innocents).slice(0, 3);
   const planted = shuffle(PLANTED_CLUES);
   for (let i = 0; i < 3; i++) {
-    clues.push({ text: planted[i].replaceAll('{name}', targets[i].name), pointsTo: targets[i].id, genuine: false });
+    clues.push({ text: planted[i].text.replaceAll('{name}', targets[i].name), pointsTo: targets[i].id, genuine: false, room: planted[i].room });
   }
   return shuffle(clues);
 }
@@ -3095,6 +3225,7 @@ function initTV() {
   // --- chapter one: the case screen (host-driven) ---
   $('#btn-add-bot').addEventListener('click', addBot);
   $('#btn-begin-case').addEventListener('click', beginInvestigation);
+  $('#btn-skip-intro').addEventListener('click', skipIntro);
   $('#btn-clue').addEventListener('click', revealNextClue);
   $('#btn-floor').addEventListener('click', openFloor);
   $('#btn-accuse-phase').addEventListener('click', callAccusations);
