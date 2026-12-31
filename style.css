@@ -1,6 +1,6 @@
 /* ============================================================
    GRAYHAVEN — pixel noir murder mystery
-   big-screen build v0.4.4 — monochrome, rain, CRT
+   big-screen build v0.4.5 — monochrome, rain, CRT
    ============================================================ */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -984,6 +984,22 @@ body {
   letter-spacing: 0.05em;
   line-height: 1.8;
   animation: cardIn 0.4s ease-out backwards;
+}
+
+.verdict-records {
+  margin-top: 12px;
+  text-align: center;
+  letter-spacing: 0.06em;
+  line-height: 1.9;
+}
+
+.verdict-you {
+  margin-top: 14px;
+  text-align: center;
+  color: var(--paper);
+  letter-spacing: 0.06em;
+  line-height: 1.8;
+  animation: speechIn 0.5s ease-out 0.6s backwards;
 }
 
 /* ---------- TV: the case screen ---------- */

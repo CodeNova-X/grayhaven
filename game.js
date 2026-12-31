@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.4.4
+   big-screen build v0.4.5
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -1694,6 +1694,12 @@ function renderLobby() {
       tag.textContent = 'YOU';
       card.appendChild(tag);
     }
+    if (p.cases) {
+      const tag = document.createElement('div');
+      tag.className = 'ptag';
+      tag.textContent = (p.solves || 0) + '/' + p.cases + ' SOLVES';
+      card.appendChild(tag);
+    }
     grid.appendChild(card);
   }
 
@@ -1926,6 +1932,14 @@ function takeVotes() {
   s.case.murdererId = Game.localMurdererId;
   s.case.votes = { ...Game.localAccusations };
   s.case.result = result;
+  // cross-case record: how often each detective named the murderer right.
+  // It rides on the player objects, so it survives into the next case.
+  for (const p of s.players) {
+    p.cases = (p.cases || 0) + 1;
+    if (Game.localAccusations[p.id] === Game.localMurdererId) {
+      p.solves = (p.solves || 0) + 1;
+    }
+  }
   s.phase = 'verdict';
   Sound.thunder();
   broadcastState();
@@ -2325,6 +2339,20 @@ function renderVerdictPanel(el, s, c) {
     });
     el.appendChild(tally);
   }
+
+  const records = s.players.filter((p) => p.cases);
+  if (records.length) {
+    const rec = document.createElement('div');
+    rec.className = 'hint verdict-records';
+    rec.textContent =
+      'RECORDS — ' +
+      records
+        .slice()
+        .sort((a, b) => (b.solves || 0) - (a.solves || 0))
+        .map((p) => p.name + ' ' + (p.solves || 0) + '/' + p.cases)
+        .join(' · ');
+    el.appendChild(rec);
+  }
 }
 
 /* ---------------- game rendering (TV screen) ---------------- */
@@ -2586,6 +2614,20 @@ function renderPhoneGame() {
     const box = document.createElement('div');
     box.className = 'game-box';
     renderVerdictPanel(box, s, c);
+    // your own piece of the verdict, face to face with what you did
+    const mine = c.votes ? c.votes[Net.myId] : null;
+    const you = document.createElement('div');
+    you.className = 'hint verdict-you';
+    if (!mine) {
+      you.textContent = 'YOU KEPT YOUR COUNSEL TO THE END.';
+    } else if (mine === c.murdererId) {
+      you.textContent = 'YOU NAMED THE MURDERER. THEY WILL REMEMBER YOUR NAME.';
+    } else {
+      const named = s.players.find((p) => p.id === mine);
+      you.textContent =
+        'YOU NAMED ' + (named ? named.name : '??????') + '. THE WRONG FACE WALKS.';
+    }
+    box.appendChild(you);
     body.appendChild(box);
     $('#pg-status').textContent = 'CASE CLOSED. THE HOST WILL SEND YOU BACK.';
   }

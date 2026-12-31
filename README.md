@@ -3,7 +3,7 @@
 A monochrome, pixel-art murder mystery in the spirit of the old black-and-white
 detective shows. Rain never stops. Nobody tells the truth.
 
-**Current build: v0.4.4 — Chapter One: The Rain Witnesses, in full story
+**Current build: v0.4.5 — Chapter One: The Rain Witnesses, in full story
 mode.** One screen for the case (TV, monitor, projector), one screen per
 detective (phone). The host opens a case and a QR code appears; detectives
 scan it, pick a portrait, and take a seat. When the table is set, the host
@@ -84,7 +84,7 @@ The repo is already set up: **Settings → Pages → Deploy from a branch →
 
 Keep the host's tab open — the room lives in that tab.
 
-## Known limits (v0.4.4)
+## Known limits (v0.4.5)
 
 - The host tab is the server; if it closes, the room dissolves (guests get a
   "HOST LOST" warning). Backgrounded tabs may be throttled by the browser, so
