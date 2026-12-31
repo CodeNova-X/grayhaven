@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.4.5
+   big-screen build v0.4.6
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -1482,6 +1482,7 @@ const Game = {
   localAccusations: null, // host-only: votes cast so far
   rumorPlanted: false, // host-only: rumor already planted this case
   botTimer: null,
+  clock: null, // the 1s wall-clock tick (host: enforces, all: paints)
 
   // --- story mode: the cast intro ---
   introStep: 0, // which beat of the introduction is on screen
@@ -1903,6 +1904,7 @@ function openFloor() {
   const s = Game.state;
   if (!Game.isHost || !s || s.phase !== 'evidence') return;
   s.phase = 'discussion';
+  if (s.case) s.case.discEndsAt = Date.now() + DISCUSSION_SECS * 1000;
   Sound.click(660);
   broadcastState();
   scheduleBotChat();
@@ -1912,6 +1914,7 @@ function callAccusations() {
   const s = Game.state;
   if (!Game.isHost || !s || s.phase !== 'discussion') return;
   s.phase = 'accusation';
+  if (s.case) s.case.accEndsAt = Date.now() + ACCUSE_SECS * 1000;
   Game.localAccusations = {};
   Sound.click(760);
   broadcastState();
@@ -1987,6 +1990,64 @@ function maybeAllAccused() {
   if (s.players.every((p) => Game.localAccusations[p.id])) takeVotes();
 }
 
+/* ---------------- the wall clock (1s tick) ---------------- */
+function fmtClock(secs) {
+  const m = Math.floor(secs / 60);
+  const r = secs % 60;
+  return m + ':' + String(r).padStart(2, '0');
+}
+
+function clockTick() {
+  const s = Game.state;
+  // the host is the law: when the clock runs out, the case moves
+  if (Game.isHost && s && s.case) {
+    if (s.phase === 'discussion' && s.case.discEndsAt && Date.now() >= s.case.discEndsAt) {
+      s.case.discEndsAt = null; // fired — never fire twice
+      paintCountdown(); // the clock stops the instant the house speaks
+      addChat(HOUSE, 'The clock runs out on small talk. NAME SOMEONE.');
+      broadcastState(); // the house gets its final word on every screen
+      setTimeout(() => {
+        const st = Game.state;
+        if (st && st.phase === 'discussion') callAccusations();
+      }, 1800);
+      return;
+    }
+    if (s.phase === 'accusation' && s.case.accEndsAt && Date.now() >= s.case.accEndsAt) {
+      takeVotes();
+      paintCountdown(); // the verdict is in — the clock is done
+      return;
+    }
+  }
+  paintCountdown();
+}
+
+function paintCountdown() {
+  const s = Game.state;
+  const end =
+    s && s.case
+      ? s.phase === 'discussion'
+        ? s.case.discEndsAt
+        : s.phase === 'accusation'
+          ? s.case.accEndsAt
+          : null
+      : null;
+  let left = null;
+  if (end) left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+  for (const el of [$('#countdown'), $('#pg-countdown')]) {
+    if (!el) continue;
+    if (end === null) {
+      el.classList.add('hidden');
+      continue;
+    }
+    el.classList.remove('hidden');
+    el.classList.toggle('critical', left <= 10);
+    const verb = s.phase === 'discussion' ? 'THE FLOOR CLOSES IN' : 'THE NAMING CLOSES IN';
+    el.textContent = verb + ' \u2014 ' + fmtClock(left);
+  }
+  // the last five seconds tick like a held breath, the pitch climbing
+  if (left !== null && left > 0 && left <= 5) Sound.click(700 + (5 - left) * 90);
+}
+
 /* ---------------- game rendering (shared pieces) ---------------- */
 const PHASE_LABEL = {
   intro: 'THE CAST',
@@ -2004,6 +2065,14 @@ const PHASE_NARRATION = {
   accusation: 'The naming. Choose carefully \u2014 the wrong face walks free.',
   verdict: 'The room holds its breath. The rain finally speaks.',
 };
+
+/* ---------------- the wall clock ----------------
+   The house does not wait for anyone. The floor and the naming both run on
+   the clock: every screen shows the same countdown, and when it hits zero
+   the host advances the case itself — no stalemates, no dithering. */
+const DISCUSSION_SECS = 120;
+const ACCUSE_SECS = 60;
+const HOUSE = { id: 'the-house', name: 'THE HOUSE', isBot: false };
 
 /* ---------------- story mode: the cast introduction ---------------- */
 const INTRO_OPENING =
@@ -2803,6 +2872,9 @@ function hostRoom(code) {
     }
   }, 3500);
 
+  clearInterval(Game.clock);
+  Game.clock = setInterval(clockTick, 1000);
+
   setConn('live', 'LIVE \u2014 YOU ARE THE HOST');
   showScreen('lobby');
   renderLobby();
@@ -2853,6 +2925,8 @@ async function joinRoom(codeRaw) {
       else renderLobby();
     }
   }, 2000);
+  clearInterval(Game.clock);
+  Game.clock = setInterval(clockTick, 1000);
   // NOTE: the join button stays disabled ("KNOCKING…") until the
   // host answers, the code fails, or the 15s timeout fires.
 }
@@ -3040,8 +3114,9 @@ function leaveRoom() {
   }
   clearInterval(Game.heartbeat);
   clearInterval(Game.watchdog);
+  clearInterval(Game.clock);
   clearTimeout(Game.joinTimeout);
-  Game.heartbeat = Game.watchdog = Game.joinTimeout = null;
+  Game.heartbeat = Game.watchdog = Game.joinTimeout = Game.clock = null;
   resetCaseState();
   Net.close();
   Game.isHost = false;

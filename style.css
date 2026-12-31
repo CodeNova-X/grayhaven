@@ -1,6 +1,6 @@
 /* ============================================================
    GRAYHAVEN — pixel noir murder mystery
-   big-screen build v0.4.5 — monochrome, rain, CRT
+   big-screen build v0.4.6 — monochrome, rain, CRT
    ============================================================ */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -689,6 +689,29 @@ body {
   line-height: 1.9;
   margin-top: 6px;
   font-style: italic;
+}
+
+/* ---------- the wall clock ---------- */
+.countdown {
+  margin-top: 10px;
+  font-size: clamp(11px, 3vw, 17px);
+  color: var(--white);
+  letter-spacing: 0.16em;
+  text-align: center;
+  text-shadow: 0 0 14px rgba(235, 235, 242, 0.3);
+  animation: cardIn 0.4s ease-out;
+}
+
+/* the last ten seconds: the clock blinks like a bad bulb */
+.countdown.critical {
+  color: var(--paper);
+  animation: clockBlink 1s steps(2, jump-none) infinite;
+}
+
+@keyframes clockBlink {
+  0% { opacity: 1; }
+  50% { opacity: 0.3; }
+  100% { opacity: 1; }
 }
 
 .intro-frame {
