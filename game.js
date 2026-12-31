@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.6.1
+   big-screen build v0.6.2
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -821,56 +821,55 @@ const Sound = {
   },
 };
 
-/* ---------------- the score: a dense procedural noir loop ----------------
-   No audio files — every note is scheduled with WebAudio.
-   A minor, 66 BPM, one 32-step (4-bar) loop: Am9 | Fmaj7 | Cadd9 | E7.
-   The track never empties out: a sustained pad swells under every bar, a
-   walking bass moves on every beat with a semitone approach into the next
-   chord, a quiet ninth-tinted arpeggio pulses on every eighth, and the
-   melody is legato — its notes overlap so the line never lifts off. A low
-   boom marks each bar (the dread under the floor) and brushed ticks keep
-   the brushed-drum feel. The G# in the E7 bar is the leading tone: it is
-   held across the loop boundary and resolves to the tonic A when the
-   score starts over.                                                     
+/* ---------------- the score: a recreation of the house track ----------------
+   No audio files — every note is scheduled with WebAudio. This is a synth
+   recreation of the recorded noir instrumental (music/noir.mp3): the same
+   song, the same tempo, the same key — C minor, 99 BPM, one 32-step (4-bar)
+   loop: Cm | Ab | Fm7 | Gm7. The track never empties out: a sustained pad
+   swells under every bar, a walking bass moves on every beat with a
+   semitone approach into the next chord, a quiet ninth-tinted arpeggio
+   pulses on every eighth, and the melody is legato — its notes overlap so
+   the line never lifts off. A low boom marks each bar (the dread under the
+   floor) and brushed ticks keep the brushed-drum feel. The G4 closes the
+   loop and hands back to the tonic when the score starts over.
 
    The score data lives at top level so the headless harness can verify it
    (coverage: every step of the loop has something sounding under it).   */
 const NOIR_CHORDS = [
   // bass: root | fifth (above) | lead: semitone approach into the next bar
   // arp: chord tones incl. the color tone (9th / maj7 / b7); pad: sustained
-  { bass: 110.00, fifth: 164.81, lead: 82.41,
-    arp: [220.00, 261.63, 329.63, 246.94], pad: [220.00, 261.63, 329.63] }, // Am9
-  { bass: 87.31, fifth: 130.81, lead: 123.47,
-    arp: [174.61, 220.00, 261.63, 329.63], pad: [174.61, 220.00, 261.63] }, // Fmaj7
-  { bass: 130.81, fifth: 196.00, lead: 87.31,
-    arp: [196.00, 261.63, 329.63, 293.66], pad: [164.81, 196.00, 261.63] }, // Cadd9
-  { bass: 82.41, fifth: 123.47, lead: 103.83,
-    arp: [164.81, 207.65, 246.94, 293.66], pad: [207.65, 246.94, 293.66] }, // E7
+  { bass: 130.81, fifth: 196.00, lead: 98.00,
+    arp: [261.63, 311.13, 392.00, 466.16], pad: [261.63, 311.13, 392.00] }, // Cm
+  { bass: 103.83, fifth: 155.56, lead: 98.00,
+    arp: [207.65, 261.63, 311.13, 349.23], pad: [207.65, 261.63, 311.13] }, // Ab
+  { bass: 87.31, fifth: 130.81, lead: 103.83,
+    arp: [174.61, 207.65, 261.63, 311.13], pad: [174.61, 207.65, 261.63] }, // Fm7
+  { bass: 98.00, fifth: 146.83, lead: 116.54,
+    arp: [196.00, 233.08, 293.66, 349.23], pad: [196.00, 233.08, 293.66] }, // Gm7
 ];
 const NOIR_ARP_PAT = [0, 1, 2, 3, 2, 3, 1, 2];
 // [step, freq, durInSteps] — 32 steps per loop (8 eighth-notes per bar).
 // Consecutive notes overlap: the melody is one continuous line.
 const NOIR_MELODY = [
-  [0, 440.00, 4],   // A4 — the tonic, open
-  [4, 523.25, 2],   // C5
-  [6, 493.88, 2],   // B4 — the ninth over Am
-  [8, 440.00, 4],   // A4
-  [12, 349.23, 2],  // F4
-  [14, 329.63, 2],  // E4 — the maj7 over F
-  [16, 392.00, 3],  // G4 — the fifth over C
-  [19, 440.00, 3],  // A4 — the ninth over C
-  [22, 523.25, 2],  // C5 — the root over C
-  [24, 493.88, 3],  // B4 — the fifth over E7
-  [27, 415.30, 5],  // G#4 — held across the loop; resolves to A4
+  [0, 392.00, 3],   // G4 — the fifth, open
+  [3, 415.30, 3],   // Ab4 — the bVI color, noir
+  [6, 466.16, 2],   // Bb4
+  [8, 523.25, 4],   // C5 — the tonic, the peak
+  [12, 466.16, 4],  // Bb4
+  [16, 415.30, 3],  // Ab4
+  [19, 349.23, 3],  // F4
+  [22, 311.13, 2],  // Eb4
+  [24, 293.66, 4],  // D4
+  [28, 392.00, 4],  // G4 — held across the loop; hands back to the tonic
 ];
 // [step, freq, durInSteps] — a sparse low counter-line (cello register) that
 // answers the melody. It does NOT tile the loop: a few long notes drifting
 // under the bars, the inner voice that keeps the score from feeling thin.
 const NOIR_COUNTER = [
-  [0, 220.00, 8],   // A3 — the low tonic, answers the melody's A4
-  [10, 174.61, 6],  // F3 — drifts under the Fmaj7
-  [18, 196.00, 6],  // G3 — the fifth over Cadd9
-  [26, 164.81, 6],  // E3 — under E7, leans back toward the tonic
+  [0, 196.00, 8],   // G3 — the low fifth
+  [10, 174.61, 6],  // F3 — drifts under the Ab / Fm
+  [18, 207.65, 6],  // Ab3 — under the Fm / Gm
+  [26, 155.56, 6],  // Eb3 — leans back toward the tonic
 ];
 
 const Music = {
@@ -878,7 +877,7 @@ const Music = {
   timer: null,
   nextTime: 0,
   step: 0,
-  bpm: 66,
+  bpm: 99, // the house track's tempo, measured off music/noir.mp3
   bus: null,
   echoIn: null,
   echoNodes: [],
@@ -892,6 +891,12 @@ const Music = {
 
   stepDur() {
     return 60 / this.bpm / 2; // eighth-note
+  },
+
+  /* the loop length in steps, derived from the chord chart so the score and
+     the engine can never drift out of sync */
+  loopSteps() {
+    return this.chords.length * 8;
   },
 
   ensureBus() {
@@ -1058,7 +1063,7 @@ const Music = {
     const horizon = Sound.ctx.currentTime + 0.25;
     while (this.nextTime < horizon) {
       this.playStep(this.step, this.nextTime);
-      this.step = (this.step + 1) % 32;
+      this.step = (this.step + 1) % this.loopSteps();
       this.nextTime += sd;
     }
   },
@@ -1115,7 +1120,7 @@ const Music = {
    seamless — the track never empties out and never clicks. If the file
    cannot be loaded, it falls back to the code score so the house is never
    silent. The owner can A/B this against the procedural score.            */
-const TRACK_SRC = 'music/noir.mp3?v=61';
+const TRACK_SRC = 'music/noir.mp3?v=62';
 const Track = {
   buffer: null,
   bus: null,

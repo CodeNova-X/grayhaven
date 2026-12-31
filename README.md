@@ -3,7 +3,7 @@
 A monochrome, pixel-art murder mystery in the spirit of the old black-and-white
 detective shows. Rain never stops. Nobody tells the truth.
 
-**Current build: v0.6.1 — Two Scores.** Two pieces of music, one switch: a
+**Current build: v0.6.2 — Two Scores.** Two pieces of music, one switch: a
 **recorded noir instrumental** that loops seamlessly, or the original
 **procedural score** written in code — flip MUSIC on the big screen to A/B them.
 The v0.6.0 pivot stands: nobody is a pure spectator any more. Every seat is dealt a private **objective** — the murderer
@@ -105,7 +105,7 @@ The repo is already set up: **Settings → Pages → Deploy from a branch →
 
 Keep the host's tab open — the room lives in that tab.
 
-## Known limits (v0.6.1)
+## Known limits (v0.6.2)
 
 - The recorded score (`music/noir.mp3`) is an optional audio file; if it can't
   load, the game falls back to the procedural score, so the house is never silent.
