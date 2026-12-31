@@ -88,7 +88,8 @@ Keep the host's tab open — the room lives in that tab.
 
 - The host tab is the server; if it closes, the room dissolves (guests get a
   "HOST LOST" warning). Backgrounded tabs may be throttled by the browser, so
-  the host should keep the tab visible.
+  the host should keep the tab visible — the wall clock only advances while
+  the host tab is alive and awake.
 - The public MQTT brokers are shared free services — fine for game nights,
   not a promise of uptime. If one is down, clients fall through to the next
   in the list. Swapping in another transport (your own WebSocket server,
@@ -111,6 +112,8 @@ Keep the host's tab open — the room lives in that tab.
 - [x] Bots that remember what was just said and never repeat themselves
 - [x] Verdict closure: a personal outcome line on the phone, a RECORDS line
       on the TV, and cross-case solve badges in the lobby roster
+- [x] The wall clock: the floor (2:00) and the naming (1:00) run on a
+      countdown; when it hits zero the house advances the case itself
 - [ ] Evidence board: clues, suspects, alibis
 - [ ] More chapters, more rain
 
