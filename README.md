@@ -3,14 +3,16 @@
 A monochrome, pixel-art murder mystery in the spirit of the old black-and-white
 detective shows. Rain never stops. Nobody tells the truth.
 
-**Current build: v0.4.6 — Chapter One: The Rain Witnesses, in full story
-mode.** One screen for the case (TV, monitor, projector), one screen per
+**Current build: v0.4.7 — Chapter One: The Rain Witnesses, with the third
+degree.** One screen for the case (TV, monitor, projector), one screen per
 detective (phone). The host opens a case and a QR code appears; detectives
 scan it, pick a portrait, and take a seat. When the table is set, the host
 deals the roles and the case begins: one of the six suspects is the murderer
 — and they are at the table. On the big screen the cast takes a stage:
 speaker spotlight, lines typed out live, exhibits tagged with the manor room
-they came from, and a verdict that flickers in like a bad projector.
+they came from, and a verdict that flickers in like a bad projector. Every
+detective gets one question per case — **THE THIRD DEGREE** — and the
+murderer's answers have a habit.
 
 ## How it works
 
@@ -79,12 +81,17 @@ The repo is already set up: **Settings → Pages → Deploy from a branch →
    that frame the innocent. Weigh them carefully.
 5. **The Floor:** everyone talks. Bots speak in character; humans type. The
    murderer lies, deflects, and once per game may **PLANT A RUMOR** — a
-   public whisper that casts suspicion on someone else.
+   public whisper that casts suspicion on someone else. Every detective may
+   also **PUT A QUESTION** (the third degree) — one question, once, put to
+   any suspect. Bots answer in character: the innocent answer for themselves;
+   the murderer turns the question back on the room — seven times in ten,
+   which is a fair, learnable tell. Question a human suspect and their phone
+   becomes the witness stand.
 6. **Accusation:** every seat votes. Majority rules; the verdict is revealed.
 
 Keep the host's tab open — the room lives in that tab.
 
-## Known limits (v0.4.6)
+## Known limits (v0.4.7)
 
 - The host tab is the server; if it closes, the room dissolves (guests get a
   "HOST LOST" warning). Backgrounded tabs may be throttled by the browser, so
@@ -114,6 +121,8 @@ Keep the host's tab open — the room lives in that tab.
       on the TV, and cross-case solve badges in the lobby roster
 - [x] The wall clock: the floor (2:00) and the naming (1:00) run on a
       countdown; when it hits zero the house advances the case itself
+- [x] The third degree: one question per detective — bots answer in
+      character, and the murderer's deflection is a fair tell
 - [ ] Evidence board: clues, suspects, alibis
 - [ ] More chapters, more rain
 

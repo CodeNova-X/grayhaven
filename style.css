@@ -1,6 +1,6 @@
 /* ============================================================
    GRAYHAVEN — pixel noir murder mystery
-   big-screen build v0.4.6 — monochrome, rain, CRT
+   big-screen build v0.4.7 — monochrome, rain, CRT
    ============================================================ */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -680,6 +680,11 @@ body {
 
 .chat-text { color: var(--paper); }
 
+/* the third degree: questions and answers carry a mark of their own */
+.chat-line.question { border-left: 2px solid var(--light); padding-left: 7px; }
+.chat-line.answer { border-left: 2px solid var(--line); padding-left: 7px; }
+.chat-line.question .chat-name { color: var(--white); }
+
 /* ---------- story mode: the cast introduction ---------- */
 .story-narration {
   font-size: 8px;
@@ -878,6 +883,16 @@ body {
   letter-spacing: 0.12em;
   margin-bottom: 8px;
 }
+
+/* the third degree: the stage labels the exchange */
+.speech-tag {
+  font-size: 7px;
+  color: var(--mid);
+  letter-spacing: 0.18em;
+  margin-bottom: 6px;
+}
+
+.speech-tag.question { color: var(--white); }
 
 .speech-line {
   font-size: 10px;
@@ -1101,6 +1116,16 @@ body {
 
 /* rumor picker */
 .rumor-box { border: 2px dashed var(--line); padding: 12px; }
+
+/* the third degree: a formal procedure, not a dirty trick — solid border */
+.question-box { border: 2px solid var(--line); }
+
+/* the witness stand: the floor is waiting on you */
+.witness-hint {
+  color: var(--white);
+  margin-bottom: 8px;
+  animation: cardIn 0.4s ease-out;
+}
 
 .rumor-names {
   display: flex;

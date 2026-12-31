@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.4.6
+   big-screen build v0.4.7
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -1474,6 +1474,7 @@ const Game = {
   myRole: null, // private 'deal' for this client: { role, trait, alibi, secret }
   accuseTarget: null, // phone: suspect picked in the accusation grid
   rumorSel: null, // phone: rumor target being picked ('' = picker open)
+  questionSel: null, // phone: third-degree target being picked ('' = picker open)
   voted: false, // phone: this client has locked in its accusation
   rumorUsed: false, // this client (the murderer) has planted its rumor
   lastPhase: null, // phone: last seen phase (for resetting pick state)
@@ -1810,8 +1811,20 @@ function onHostMessage(m) {
     if (s.phase === 'evidence' || s.phase === 'discussion') {
       const sender = s.players.find((p) => p.id === m.id);
       const text = String(m.text || '').replace(/[<>]/g, '').trim().slice(0, 140);
-      if (sender && text) onHumanChat(sender, text);
+      if (sender && text) {
+        const pa = s.case && s.case.pendingAnswer;
+        if (s.phase === 'discussion' && pa && pa.to === m.id) {
+          // the witness stand: this line is the answer to the question
+          s.case.pendingAnswer = null;
+          addChat(sender, text, 'answer');
+          broadcastState();
+        } else {
+          onHumanChat(sender, text);
+        }
+      }
     }
+  } else if (m.t === 'question') {
+    handleQuestion(m);
   } else if (m.t === 'accuse') {
     if (s.phase === 'accusation' && !Game.localAccusations[m.id]) {
       const target = s.players.find((p) => p.id === m.to);
@@ -1844,6 +1857,51 @@ function handleRumor(m) {
   broadcastState();
 }
 
+/* ---------------- the third degree ----------------
+   Every detective gets exactly one question per case. Put to a
+   suspect, it is answered in character: the innocent answer for
+   themselves; the murderer turns the question back on the room —
+   seven times in ten, which is the tell. A sharp detective learns
+   to listen for the habit. */
+function handleQuestion(m) {
+  const s = Game.state;
+  if (!s || s.phase !== 'discussion' || !s.case) return;
+  const asked = s.case.asked || (s.case.asked = {});
+  if (asked[m.id]) return; // one question per detective, per case
+  const asker = s.players.find((p) => p.id === m.id);
+  const target = s.players.find((p) => p.id === m.to);
+  if (!asker || !target || target.id === m.id) return;
+  asked[m.id] = target.id;
+  addChat(asker, pick(QUESTION_TPL).replaceAll('{target}', target.name), 'question');
+  if (target.isBot) {
+    // the answer lands after a beat — the room leans in
+    setTimeout(() => {
+      const st = Game.state;
+      if (!st || st.phase !== 'discussion' || !st.case) return;
+      const t = st.players.find((p) => p.id === target.id);
+      if (!t) return;
+      addChat(t, botAnswerFor(t, st.players), 'answer');
+      broadcastState();
+    }, rand(1400, 2800));
+  } else {
+    // a human turns and faces the floor: their phone becomes the stand
+    s.case.pendingAnswer = { from: m.id, to: target.id };
+  }
+  broadcastState();
+}
+
+/* the suspect's answer: innocents speak for themselves; the murderer
+   deflects — and that habit is the fair, learnable tell */
+function botAnswerFor(target, suspects) {
+  const isMurderer = target.id === Game.localMurdererId;
+  const other = pick(suspects.filter((p) => p.id !== target.id));
+  const deflect = isMurderer ? Math.random() < 0.7 : Math.random() < 0.3;
+  if (deflect) return pick(ANSWER_DEFLECT).replaceAll('{other}', other.name);
+  if (isMurderer) return pick(ANSWER_MURDERER_VAGUE);
+  const alibi = Game.localAlibi && Game.localAlibi[target.id];
+  return alibi && Math.random() < 0.6 ? alibi : pick(ANSWER_STRAIGHT);
+}
+
 /* a human speaks: log it, then have a bot or two answer */
 function onHumanChat(sender, text) {
   addChat(sender, text);
@@ -1866,9 +1924,11 @@ function onHumanChat(sender, text) {
   }
 }
 
-function addChat(speaker, text) {
+function addChat(speaker, text, kind) {
   const c = Game.state.case;
-  c.chat.push({ id: uid(), from: speaker.id, name: speaker.name, text, isBot: !!speaker.isBot, ts: Date.now() });
+  const line = { id: uid(), from: speaker.id, name: speaker.name, text, isBot: !!speaker.isBot, ts: Date.now() };
+  if (kind) line.kind = kind;
+  c.chat.push(line);
   if (c.chat.length > 80) c.chat.splice(0, c.chat.length - 80);
 }
 
@@ -2245,6 +2305,13 @@ function renderStage(el, s, c) {
     }
     const body = document.createElement('div');
     body.className = 'speech-body';
+    if (latest.kind) {
+      // the third degree: the stage labels the exchange
+      const tag = document.createElement('div');
+      tag.className = 'speech-tag ' + latest.kind;
+      tag.textContent = latest.kind === 'question' ? 'THE THIRD DEGREE' : 'THE ANSWER';
+      body.appendChild(tag);
+    }
     const nm = document.createElement('div');
     nm.className = 'speech-name';
     nm.textContent = latest.name;
@@ -2296,6 +2363,7 @@ function renderChatLog(el, chat, players) {
   for (const line of chat) {
     const row = document.createElement('div');
     row.className = 'chat-line';
+    if (line.kind) row.classList.add(line.kind);
     const sp = players ? players.find((p) => p.id === line.from) : null;
     if (sp) {
       const av = document.createElement('div');
@@ -2513,6 +2581,7 @@ function renderPhoneGame() {
     c.id, s.phase, c.cluesRevealed, (c.chat || []).length,
     Game.voted ? 1 : 0, Game.accuseTarget || '',
     Game.rumorSel === null ? 'n' : Game.rumorSel === '' ? 'p' : Game.rumorSel,
+    Game.questionSel === null ? 'n' : Game.questionSel === '' ? 'p' : Game.questionSel,
     Game.rumorUsed ? 1 : 0, Game.myRole ? Game.myRole.role : '-',
     Game.introStep, s.players.length,
   ].join(':');
@@ -2520,17 +2589,22 @@ function renderPhoneGame() {
   const oldInp = document.getElementById('pg-chat-input');
   const oldVal = oldInp ? oldInp.value : '';
   const wasFocused = !!(oldInp && document.activeElement === oldInp);
-  // The rumor box's state decides whether the discussion shell can be reused
-  // as-is. When it hasn't changed, we refresh the log in place and never
-  // touch the input the detective is typing in — the keyboard and the
-  // half-written line simply survive every heartbeat.
-  const rumorKey = [
+  // The shell's state decides whether the discussion shell can be reused
+  // as-is: the rumor picker, the third-degree picker and whether the floor
+  // is waiting on THIS detective's answer all live inside the shell. When
+  // nothing has changed, we refresh the log in place and never touch the
+  // input the detective is typing in — the keyboard and the half-written
+  // line simply survive every heartbeat.
+  const shellKey = [
     Game.myRole ? Game.myRole.role : '-',
     Game.rumorUsed ? 1 : 0,
     Game.rumorSel === null ? 'n' : Game.rumorSel === '' ? 'p' : Game.rumorSel,
+    Game.questionSel === null ? 'n' : Game.questionSel === '' ? 'p' : Game.questionSel,
+    c.asked && c.asked[Net.myId] ? 'spent' : 'fresh',
+    c.pendingAnswer && c.pendingAnswer.to === Net.myId ? 'witness' : '-',
   ].join(':');
   const oldBox = oldInp ? oldInp.closest('.game-box') : null;
-  if (s.phase === 'discussion' && oldBox && body.dataset.rumorKey === rumorKey) {
+  if (s.phase === 'discussion' && oldBox && body.dataset.shellKey === shellKey) {
     const log = oldBox.querySelector('.chat-log');
     if (log) renderChatLog(log, c.chat, s.players);
     body.dataset.key = key;
@@ -2561,12 +2635,22 @@ function renderPhoneGame() {
   }
 
   if (s.phase === 'discussion') {
+    // is the floor waiting on THIS detective's answer? the phone becomes the stand
+    const witness = c.pendingAnswer && c.pendingAnswer.to === Net.myId
+      ? s.players.find((p) => p.id === c.pendingAnswer.from)
+      : null;
     const box = document.createElement('div');
     box.className = 'game-box';
     const label = document.createElement('div');
     label.className = 'field-label';
-    label.textContent = 'THE FLOOR IS OPEN';
+    label.textContent = witness ? 'THE FLOOR TURNS ON YOU' : 'THE FLOOR IS OPEN';
     box.appendChild(label);
+    if (witness) {
+      const hint = document.createElement('div');
+      hint.className = 'hint witness-hint';
+      hint.textContent = witness.name + ' IS WAITING FOR YOUR ANSWER.';
+      box.appendChild(hint);
+    }
     const log = document.createElement('div');
     log.className = 'chat-log';
     log.id = 'pg-chat-log';
@@ -2580,21 +2664,77 @@ function renderPhoneGame() {
     inp.id = 'pg-chat-input';
     inp.maxLength = 140;
     inp.autocomplete = 'off';
-    inp.placeholder = 'SAY YOUR PIECE\u2026';
+    inp.placeholder = witness ? 'THE FLOOR WAITS FOR YOUR ANSWER\u2026' : 'SAY YOUR PIECE\u2026';
     const send = document.createElement('button');
     send.className = 'pixel-btn chat-send';
     send.id = 'btn-pg-chat-send';
     send.type = 'button';
-    send.textContent = 'SAY IT';
+    send.textContent = witness ? 'ANSWER' : 'SAY IT';
     row.appendChild(inp);
     row.appendChild(send);
     if (oldVal) inp.value = oldVal; // the line you were writing survives the rebuild
     box.appendChild(row);
     body.appendChild(box);
-    body.dataset.rumorKey = rumorKey;
+    body.dataset.shellKey = shellKey;
     // re-focus only now that the input is attached — focus() on a detached
     // node is a no-op, so the keyboard would drop after every heartbeat
     if (wasFocused) inp.focus();
+
+    // the third degree — one question per detective, per case
+    const qbox = document.createElement('div');
+    qbox.className = 'game-box question-box';
+    const spent = c.asked && c.asked[Net.myId];
+    const qlabel = document.createElement('div');
+    qlabel.className = 'field-label';
+    qlabel.textContent = spent
+      ? 'THE THIRD DEGREE \u2014 SPENT'
+      : 'THE THIRD DEGREE \u2014 ONE QUESTION, ONCE';
+    qbox.appendChild(qlabel);
+    if (spent) {
+      const qs = document.createElement('div');
+      qs.className = 'hint';
+      const qt = s.players.find((p) => p.id === spent);
+      qs.textContent = 'YOU PUT IT TO ' + (qt ? qt.name : '??????') +
+        '. THE ANSWER IS ON THE RECORD.';
+      qbox.appendChild(qs);
+    } else if (Game.questionSel === null) {
+      const btn = document.createElement('button');
+      btn.className = 'pixel-btn';
+      btn.type = 'button';
+      btn.dataset.act = 'question-open';
+      btn.textContent = 'PUT A QUESTION';
+      qbox.appendChild(btn);
+    } else if (Game.questionSel === '') {
+      const names = document.createElement('div');
+      names.className = 'rumor-names';
+      for (const p of s.players) {
+        if (p.id === Net.myId) continue;
+        const n = document.createElement('button');
+        n.className = 'foot-btn rumor-name';
+        n.type = 'button';
+        n.dataset.act = 'question-pick';
+        n.dataset.id = p.id;
+        n.textContent = p.name;
+        names.appendChild(n);
+      }
+      qbox.appendChild(names);
+    } else {
+      const target = s.players.find((p) => p.id === Game.questionSel);
+      const btn = document.createElement('button');
+      btn.className = 'pixel-btn primary';
+      btn.type = 'button';
+      btn.dataset.act = 'question-ask';
+      btn.dataset.id = Game.questionSel;
+      btn.textContent = 'QUESTION ' + (target ? target.name : '????');
+      qbox.appendChild(btn);
+      const cancel = document.createElement('button');
+      cancel.className = 'foot-btn wide';
+      cancel.type = 'button';
+      cancel.dataset.act = 'question-cancel';
+      cancel.textContent = 'NEVER MIND';
+      qbox.appendChild(cancel);
+    }
+    body.appendChild(qbox);
 
     // the murderer's one dirty trick
     if (Game.myRole && Game.myRole.role === 'murderer' && !Game.rumorUsed) {
@@ -2643,7 +2783,7 @@ function renderPhoneGame() {
       }
       body.appendChild(rbox);
     }
-    $('#pg-status').textContent = 'TALK. LIE. ACCUSE. THE HOST CALLS THE VOTES.';
+    $('#pg-status').textContent = 'TALK. LIE. ONE QUESTION EACH \u2014 SPEND IT WELL.';
   }
 
   if (s.phase === 'accusation') {
@@ -2778,6 +2918,19 @@ function sendRumor(to) {
   Game.rumorSel = null;
   Net.publish({ t: 'rumor', id: Net.myId, to });
   Sound.click(300);
+  renderPhoneGame();
+}
+
+/* the third degree: put one question to one suspect */
+function sendQuestion(to) {
+  const s = Game.state;
+  if (!s || s.phase !== 'discussion' || !s.case) return;
+  if (s.case.asked && s.case.asked[Net.myId]) return; // spent
+  const target = s.players.find((p) => p.id === to);
+  if (!target || target.id === Net.myId) return;
+  Game.questionSel = null;
+  Net.publish({ t: 'question', id: Net.myId, to });
+  Sound.click(260);
   renderPhoneGame();
 }
 
@@ -2946,6 +3099,7 @@ function onGuestMessage(m) {
       Game.lastPhase = m.phase;
       Game.accuseTarget = null;
       Game.rumorSel = null;
+      Game.questionSel = null;
       Game.voted = false;
       if (!inGame) Game.myRole = null; // back in the lobby: roles are dealt again next case
       if (m.phase === 'intro') startIntro();
@@ -2976,6 +3130,7 @@ function onGuestMessage(m) {
     Game.voted = false;
     Game.accuseTarget = null;
     Game.rumorSel = null;
+    Game.questionSel = null;
     if (Game.mode === 'phone') {
       showScreen('phone');
       showPhoneView('game');
@@ -3011,6 +3166,8 @@ function startGame() {
   Game.localSusp = {};
   Game.localAccusations = {};
   Game.rumorPlanted = false;
+  Game.localAlibi = {}; // host-only: each suspect's stated alibi, for answers
+  for (const suspect of suspects) Game.localAlibi[suspect.id] = suspect.alibi || '';
 
   Game.state.players = suspects.map((s) => ({
     id: s.id, name: s.name, avatar: s.avatar, isBot: s.isBot,
@@ -3022,6 +3179,8 @@ function startGame() {
     cluesRevealed: 0,
     chat: [],
     rumorPlanted: false,
+    asked: {}, // the third degree: who has spent their question, and on whom
+    pendingAnswer: null, // a human suspect is facing the floor's question
     revealed: false,
     murdererId: null, // set only at the verdict
     votes: null,
@@ -3089,6 +3248,7 @@ function resetCaseState() {
   Game.myRole = null;
   Game.accuseTarget = null;
   Game.rumorSel = null;
+  Game.questionSel = null;
   Game.voted = false;
   Game.rumorUsed = false;
   Game.lastPhase = null;
@@ -3201,6 +3361,10 @@ function finishBriefing() {
    hearsay (someone "swears", "recalls", "saw"). Innocent bots
    weigh the physical clues more heavily — a sharp detective can
    learn to do the same.
+
+   The third degree gives every detective one question per case.
+   The murderer's answers have a habit — they turn the question
+   back on the room — and that habit is another fair tell.
    ============================================================ */
 
 const SUSPECT_MAX = 6;
@@ -3304,6 +3468,27 @@ const INNOCENT_DEFEND_SELF = [
   'I\u2019ve spent the evening being painted as a villain. This is just the latest brushstroke.',
 ];
 const MURDERER_ACCUSE_NOTE = 'If you ask me, {other} has been lying about where they were. I noticed it at dinner.';
+
+/* --- the third degree: one question per detective, and the answers --- */
+const QUESTION_TPL = [
+  '{target}. Where were you when it happened? And don\'t say "nowhere interesting."',
+  '{target} \u2014 the floor wants to hear it. Who do you think did this, and why?',
+  '{target}. What were you doing when the lights went out? Take your time.',
+];
+const ANSWER_STRAIGHT = [
+  'I was where I said I was. The rain saw, and the rain doesn\'t gossip.',
+  'My alibi is my alibi. I\'ve nothing to add and nobody to blame.',
+  'I\'ve told you my piece. Ask the room whether I lied \u2014 I\'ll wait right here.',
+];
+const ANSWER_DEFLECT = [
+  'Funny you ask that. {other} \u2014 what were YOU doing? I\'ll wait for that answer.',
+  'That\'s a question for {other}, not me. I noticed how steady {other} looked. Too steady.',
+  'I\'d rather you asked {other}. I\'ve noticed how {other} keeps glancing at the door.',
+];
+const ANSWER_MURDERER_VAGUE = [
+  'I was where I said I was. The storm was loud and I slept fitfully. That\'s all there is.',
+  'Ask me again and I\'ll answer again \u2014 same story, same room, same rain. Nothing more.',
+];
 
 /* Build the six suspects: keep the humans who joined, fill the rest with bots. */
 function buildSuspects(players) {
@@ -3639,6 +3824,10 @@ function initPhone() {
     else if (act === 'rumor-pick') { Game.rumorSel = el.dataset.id; Sound.click(500); renderPhoneGame(); }
     else if (act === 'rumor-plant') { sendRumor(el.dataset.id); }
     else if (act === 'rumor-cancel') { Game.rumorSel = null; Sound.click(360); renderPhoneGame(); }
+    else if (act === 'question-open') { Game.questionSel = ''; Sound.click(400); renderPhoneGame(); }
+    else if (act === 'question-pick') { Game.questionSel = el.dataset.id; Sound.click(500); renderPhoneGame(); }
+    else if (act === 'question-ask') { sendQuestion(el.dataset.id); }
+    else if (act === 'question-cancel') { Game.questionSel = null; Sound.click(360); renderPhoneGame(); }
   });
   pgBody.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.id === 'pg-chat-input') {
