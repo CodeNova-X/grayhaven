@@ -1728,7 +1728,7 @@ function onHumanChat(sender, text) {
     const speaker = i === 0 && named ? named : pick(bots);
     setTimeout(() => {
       if (!Game.state || (Game.state.phase !== 'discussion' && Game.state.phase !== 'evidence')) return;
-      addChat(speaker, botLineFor(speaker, Game.state.players, Game.localMurdererId, lastRevealedClue()));
+      addChat(speaker, botLineFor(speaker, Game.state.players, Game.localMurdererId, lastRevealedClue(), recentChatTexts()));
       broadcastState();
     }, delay);
     delay += rand(700, 1600);
@@ -1764,7 +1764,7 @@ function revealNextClue() {
     const bots = st.players.filter((p) => p.isBot);
     if (!bots.length) return;
     const speaker = pick(bots);
-    addChat(speaker, botLineFor(speaker, st.players, Game.localMurdererId, clue));
+    addChat(speaker, botLineFor(speaker, st.players, Game.localMurdererId, clue, recentChatTexts()));
     broadcastState();
   }, rand(900, 2000));
 }
@@ -1817,7 +1817,7 @@ function scheduleBotChat() {
     const bots = s.players.filter((p) => p.isBot);
     if (bots.length) {
       const speaker = pick(bots);
-      addChat(speaker, botLineFor(speaker, s.players, Game.localMurdererId, lastRevealedClue()));
+      addChat(speaker, botLineFor(speaker, s.players, Game.localMurdererId, lastRevealedClue(), recentChatTexts()));
       broadcastState();
     }
     Game.botTimer = setTimeout(tick, rand(2500, 6000));
@@ -1911,8 +1911,13 @@ function renderIntro() {
 /* the current introduction beat, for TV + phone */
 function renderIntroFrame(el) {
   const s = Game.state;
-  el.textContent = '';
   const step = Game.introStep;
+  // rebuild only when the beat changes — heartbeat re-renders
+  // must not restart the card animation
+  const key = (s.case && s.case.id ? s.case.id : 'x') + ':' + step;
+  if (el.dataset.introKey === key) return;
+  el.dataset.introKey = key;
+  el.textContent = '';
   const wrap = document.createElement('div');
   wrap.className = 'intro-frame';
 
@@ -1955,6 +1960,10 @@ const EXHIBITS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 
 /* the evidence list: revealed clues only, numbered as exhibits */
 function renderEvidenceList(el, c) {
+  // rebuild only when a new exhibit lands — the fresh slam plays once
+  const key = c.id + ':' + c.cluesRevealed;
+  if (el.dataset.evKey === key) return;
+  el.dataset.evKey = key;
   el.textContent = '';
   const revealed = c.clues.slice(0, c.cluesRevealed);
   if (!revealed.length) {
@@ -2140,6 +2149,11 @@ function renderSuspectGrid(el, s, opts) {
 
 /* the verdict panel: who did it, and how the room voted */
 function renderVerdictPanel(el, s, c) {
+  // the verdict drama plays once: rebuild only when the result or the
+  // tally changes, not on every heartbeat
+  const key = c.id + ':' + (c.result ? 'r' : 'a') + ':' + Object.keys(c.votes || {}).length;
+  if (el.dataset.verKey === key) return;
+  el.dataset.verKey = key;
   el.textContent = '';
   const murderer = s.players.find((p) => p.id === c.murdererId);
   const caught = c.result && c.result.caught;
@@ -2272,6 +2286,20 @@ function renderPhoneGame() {
   renderRoleCard($('#role-card'));
 
   const body = $('#pg-body');
+  // the heartbeat re-renders the phone too — skip the rebuild when
+  // nothing on screen changed, and never lose what the detective typed
+  const key = [
+    c.id, s.phase, c.cluesRevealed, (c.chat || []).length,
+    Game.voted ? 1 : 0, Game.accuseTarget || '',
+    Game.rumorSel === null ? 'n' : Game.rumorSel === '' ? 'p' : Game.rumorSel,
+    Game.rumorUsed ? 1 : 0, Game.myRole ? Game.myRole.role : '-',
+    Game.introStep, s.players.length,
+  ].join(':');
+  if (body.dataset.key === key) return;
+  const oldInp = document.getElementById('pg-chat-input');
+  const oldVal = oldInp ? oldInp.value : '';
+  const wasFocused = !!(oldInp && document.activeElement === oldInp);
+  body.dataset.key = key;
   body.textContent = '';
 
   if (s.phase === 'intro') {
@@ -2323,6 +2351,10 @@ function renderPhoneGame() {
     send.textContent = 'SAY IT';
     row.appendChild(inp);
     row.appendChild(send);
+    if (oldVal) {
+      inp.value = oldVal; // the line you were writing survives the rebuild
+      if (wasFocused) inp.focus();
+    }
     box.appendChild(row);
     body.appendChild(box);
 
@@ -2728,6 +2760,7 @@ function startGame() {
   }));
   Game.state.phase = 'intro';
   Game.state.case = {
+    id: uid(), // case-unique token: the rebuild guards hang off this
     clues: generateClues(suspects, murdererId),
     cluesRevealed: 0,
     chat: [],
@@ -2995,9 +3028,23 @@ const MURDERER_LINES = [
   'I\u2019m as shocked as any of you. Which is more than {other} can say for themselves.',
   'I didn\u2019t kill Victor. But I\u2019ll tell you who did, if you\u2019re man enough to hear it.',
 ];
-const MURDERER_CLUE_DEFLECT = 'That "evidence"? Half the city\u2019s prints are in that house. It proves nothing at all.';
-const INNOCENT_CLUE_NOTE = 'That clue keeps haunting me. It fits too well — and I don\u2019trust a thing that fits.';
-const INNOCENT_DEFEND_SELF = 'Me? That clue is twisted. I was elsewhere, and I\u2019ll prove it to your face.';
+const MURDERER_CLUE_DEFLECT = [
+  'That "evidence"? Half the city\u2019s prints are in that house. It proves nothing at all.',
+  'You call that a clue? I\u2019ve seen better alibis in a tabloid confession.',
+  'Every guest in this house had a reason to be near that safe. Including you.',
+  'Spooky. Now tell us what you were doing at {hour}, while we\u2019re on the subject.',
+];
+const INNOCENT_CLUE_NOTE = [
+  'That clue keeps haunting me. It fits too well — and I don\u2019trust a thing that fits.',
+  'Something about that exhibit doesn\u2019t sit right with me. Too tidy. Too convenient.',
+  'I\u2019ll admit it — that clue has me spooked. Nobody leaves things lying around by accident.',
+  'That evidence reeks of a story someone wrote in advance. I\u2019m watching you.',
+];
+const INNOCENT_DEFEND_SELF = [
+  'Me? That clue is twisted. I was elsewhere, and I\u2019ll prove it to your face.',
+  'That\u2019s a frame, plain and simple. I wasn\u2019t anywhere near it — ask anyone.',
+  'I\u2019ve spent the evening being painted as a villain. This is just the latest brushstroke.',
+];
 const MURDERER_ACCUSE_NOTE = 'If you ask me, {other} has been lying about where they were. I noticed it at dinner.';
 
 /* Build the six suspects: keep the humans who joined, fill the rest with bots. */
@@ -3033,23 +3080,41 @@ function generateClues(suspects, murdererId) {
   return shuffle(clues);
 }
 
-/* A bot's line on the floor. The murderer deflects; the innocent talks straight. */
-function botLineFor(speaker, suspects, murdererId, lastClue) {
-  const isMurderer = speaker.id === murdererId;
-  const other = pick(suspects.filter((s) => s.id !== speaker.id));
-  const fill = (str) => str
-    .replaceAll('{other}', other.name)
-    .replaceAll('{room}', pick(ROOMS))
-    .replaceAll('{hour}', pick(HOURS));
+/* the last few spoken lines, so the bots don't repeat themselves */
+function recentChatTexts(n) {
+  const c = Game.state && Game.state.case;
+  if (!c || !c.chat) return [];
+  return c.chat.slice(-(n || 3)).map((l) => l.text);
+}
 
-  if (lastClue && Math.random() < 0.6) {
-    if (lastClue.pointsTo === speaker.id) {
-      return fill(isMurderer ? MURDERER_CLUE_DEFLECT : INNOCENT_DEFEND_SELF);
+/* A bot's line on the floor. The murderer deflects; the innocent talks
+   straight. Never the same line twice in a row — the rain is repetitive,
+   the suspects are not. */
+function botLineFor(speaker, suspects, murdererId, lastClue, recent) {
+  const isMurderer = speaker.id === murdererId;
+  let line = '';
+  for (let tries = 0; tries < 6; tries++) {
+    const other = pick(suspects.filter((s) => s.id !== speaker.id));
+    const fill = (arr) => {
+      const str = Array.isArray(arr) ? pick(arr) : arr;
+      return str
+        .replaceAll('{other}', other.name)
+        .replaceAll('{room}', pick(ROOMS))
+        .replaceAll('{hour}', pick(HOURS));
+    };
+    if (lastClue && Math.random() < 0.6) {
+      if (lastClue.pointsTo === speaker.id) {
+        line = fill(isMurderer ? MURDERER_CLUE_DEFLECT : INNOCENT_DEFEND_SELF);
+      } else {
+        const base = fill(isMurderer ? MURDERER_LINES : INNOCENT_LINES);
+        line = isMurderer ? base : base + ' ' + fill(INNOCENT_CLUE_NOTE);
+      }
+    } else {
+      line = fill(isMurderer ? MURDERER_LINES : INNOCENT_LINES);
     }
-    const base = fill(pick(isMurderer ? MURDERER_LINES : INNOCENT_LINES));
-    return isMurderer ? base : base + ' ' + fill(INNOCENT_CLUE_NOTE);
+    if (!(recent || []).includes(line)) break;
   }
-  return fill(pick(isMurderer ? MURDERER_LINES : INNOCENT_LINES));
+  return line;
 }
 
 /* Who a bot accuses. Innocents follow the (noisy) evidence; the murderer frames someone. */
