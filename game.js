@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.4.2
+   big-screen build v0.4.3
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -2475,12 +2475,12 @@ function renderPhoneGame() {
     send.textContent = 'SAY IT';
     row.appendChild(inp);
     row.appendChild(send);
-    if (oldVal) {
-      inp.value = oldVal; // the line you were writing survives the rebuild
-      if (wasFocused) inp.focus();
-    }
+    if (oldVal) inp.value = oldVal; // the line you were writing survives the rebuild
     box.appendChild(row);
     body.appendChild(box);
+    // re-focus only now that the input is attached — focus() on a detached
+    // node is a no-op, so the keyboard would drop after every heartbeat
+    if (wasFocused) inp.focus();
 
     // the murderer's one dirty trick
     if (Game.myRole && Game.myRole.role === 'murderer' && !Game.rumorUsed) {
