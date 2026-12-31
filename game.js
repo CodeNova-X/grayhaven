@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.4.3
+   big-screen build v0.4.4
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -2423,6 +2423,22 @@ function renderPhoneGame() {
   const oldInp = document.getElementById('pg-chat-input');
   const oldVal = oldInp ? oldInp.value : '';
   const wasFocused = !!(oldInp && document.activeElement === oldInp);
+  // The rumor box's state decides whether the discussion shell can be reused
+  // as-is. When it hasn't changed, we refresh the log in place and never
+  // touch the input the detective is typing in — the keyboard and the
+  // half-written line simply survive every heartbeat.
+  const rumorKey = [
+    Game.myRole ? Game.myRole.role : '-',
+    Game.rumorUsed ? 1 : 0,
+    Game.rumorSel === null ? 'n' : Game.rumorSel === '' ? 'p' : Game.rumorSel,
+  ].join(':');
+  const oldBox = oldInp ? oldInp.closest('.game-box') : null;
+  if (s.phase === 'discussion' && oldBox && body.dataset.rumorKey === rumorKey) {
+    const log = oldBox.querySelector('.chat-log');
+    if (log) renderChatLog(log, c.chat, s.players);
+    body.dataset.key = key;
+    return;
+  }
   body.dataset.key = key;
   body.textContent = '';
 
@@ -2478,6 +2494,7 @@ function renderPhoneGame() {
     if (oldVal) inp.value = oldVal; // the line you were writing survives the rebuild
     box.appendChild(row);
     body.appendChild(box);
+    body.dataset.rumorKey = rumorKey;
     // re-focus only now that the input is attached — focus() on a detached
     // node is a no-op, so the keyboard would drop after every heartbeat
     if (wasFocused) inp.focus();
