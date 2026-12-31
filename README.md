@@ -3,8 +3,8 @@
 A monochrome, pixel-art murder mystery in the spirit of the old black-and-white
 detective shows. Rain never stops. Nobody tells the truth.
 
-**Current build: v0.4.7 — Chapter One: The Rain Witnesses, with the third
-degree.** One screen for the case (TV, monitor, projector), one screen per
+**Current build: v0.4.8 — Chapter One: The Rain Witnesses, the third degree,
+and the board.** One screen for the case (TV, monitor, projector), one screen per
 detective (phone). The host opens a case and a QR code appears; detectives
 scan it, pick a portrait, and take a seat. When the table is set, the host
 deals the roles and the case begins: one of the six suspects is the murderer
@@ -12,7 +12,8 @@ deals the roles and the case begins: one of the six suspects is the murderer
 speaker spotlight, lines typed out live, exhibits tagged with the manor room
 they came from, and a verdict that flickers in like a bad projector. Every
 detective gets one question per case — **THE THIRD DEGREE** — and the
-murderer's answers have a habit.
+murderer's answers have a habit. Detectives also stake their theories on
+**THE BOARD**, pinning exhibits to suspects in the open.
 
 ## How it works
 
@@ -86,12 +87,14 @@ The repo is already set up: **Settings → Pages → Deploy from a branch →
    any suspect. Bots answer in character: the innocent answer for themselves;
    the murderer turns the question back on the room — seven times in ten,
    which is a fair, learnable tell. Question a human suspect and their phone
-   becomes the witness stand.
+   becomes the witness stand. Every detective may also **PIN** an exhibit to
+   a suspect on **THE BOARD** — three stakes per case, pinned in the open for
+   the whole room to read.
 6. **Accusation:** every seat votes. Majority rules; the verdict is revealed.
 
 Keep the host's tab open — the room lives in that tab.
 
-## Known limits (v0.4.7)
+## Known limits (v0.4.8)
 
 - The host tab is the server; if it closes, the room dissolves (guests get a
   "HOST LOST" warning). Backgrounded tabs may be throttled by the browser, so
@@ -123,7 +126,7 @@ Keep the host's tab open — the room lives in that tab.
       countdown; when it hits zero the house advances the case itself
 - [x] The third degree: one question per detective — bots answer in
       character, and the murderer's deflection is a fair tell
-- [ ] Evidence board: clues, suspects, alibis
+- [x] The board: clues and suspects — theories pinned in the open for all to see
 - [ ] More chapters, more rain
 
 ## Files

@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.4.7
+   big-screen build v0.4.8
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -1475,6 +1475,7 @@ const Game = {
   accuseTarget: null, // phone: suspect picked in the accusation grid
   rumorSel: null, // phone: rumor target being picked ('' = picker open)
   questionSel: null, // phone: third-degree target being picked ('' = picker open)
+  boardSel: null, // phone: the board — exhibit being pinned ('' = clue picker open)
   voted: false, // phone: this client has locked in its accusation
   rumorUsed: false, // this client (the murderer) has planted its rumor
   lastPhase: null, // phone: last seen phase (for resetting pick state)
@@ -1825,6 +1826,10 @@ function onHostMessage(m) {
     }
   } else if (m.t === 'question') {
     handleQuestion(m);
+  } else if (m.t === 'pin') {
+    handlePin(m);
+  } else if (m.t === 'unpin') {
+    handleUnpin(m);
   } else if (m.t === 'accuse') {
     if (s.phase === 'accusation' && !Game.localAccusations[m.id]) {
       const target = s.players.find((p) => p.id === m.to);
@@ -1854,6 +1859,50 @@ function handleRumor(m) {
   if (me) {
     addChat(me, `I hesitate to say it\u2026 but I saw ${target.name} loitering near the study that night. Draw your own conclusions.`);
   }
+  broadcastState();
+}
+
+/* ---------------- the board ----------------
+   Every detective can stake three theories in the open: pin a pulled
+   exhibit to a suspect, in plain sight. The pins ride the case state
+   for the whole room to read - the heat builds, and so does the
+   murderer's nerve. Pull a pin and the theory is withdrawn. */
+const PIN_LINES = [
+  'I pin {exhibit} to {target}. The evidence does not lie. Except when it does.',
+  '{exhibit} belongs to {target}. I said what I said.',
+  'Pin it on {target}. {exhibit} does not lie. Probably.',
+  '{target}. {exhibit}. I am not the only one who can see it.',
+];
+
+function handlePin(m) {
+  const s = Game.state;
+  if (!s || !s.case) return;
+  if (s.phase !== 'evidence' && s.phase !== 'discussion') return;
+  const pins = s.case.pins || (s.case.pins = []);
+  if (pins.filter((p) => p.by === m.id).length >= PINS_PER_DETECTIVE) return;
+  const clueIdx = Number(m.clue);
+  if (!Number.isInteger(clueIdx) || clueIdx < 0 || clueIdx >= s.case.cluesRevealed) return;
+  const target = s.players.find((p) => p.id === m.to);
+  if (!target || target.id === m.id) return;
+  if (pins.some((p) => p.by === m.id && p.clue === clueIdx && p.to === target.id)) return;
+  pins.push({ id: uid(), by: m.id, clue: clueIdx, to: target.id });
+  const me = s.players.find((p) => p.id === m.id);
+  if (me) {
+    addChat(me, pick(PIN_LINES)
+      .replaceAll('{exhibit}', 'EXHIBIT ' + (EXHIBITS[clueIdx] || clueIdx + 1))
+      .replaceAll('{target}', target.name), 'pin');
+  }
+  broadcastState();
+}
+
+function handleUnpin(m) {
+  const s = Game.state;
+  if (!s || !s.case) return;
+  if (s.phase !== 'evidence' && s.phase !== 'discussion') return;
+  const pins = s.case.pins || (s.case.pins = []);
+  const i = pins.findIndex((p) => p.id === m.pin && p.by === m.id);
+  if (i === -1) return;
+  pins.splice(i, 1);
   broadcastState();
 }
 
@@ -2132,6 +2181,7 @@ const PHASE_NARRATION = {
    the host advances the case itself — no stalemates, no dithering. */
 const DISCUSSION_SECS = 120;
 const ACCUSE_SECS = 60;
+const PINS_PER_DETECTIVE = 3; // theories each detective can stake on the board
 const HOUSE = { id: 'the-house', name: 'THE HOUSE', isBot: false };
 
 /* ---------------- story mode: the cast introduction ---------------- */
@@ -2309,7 +2359,8 @@ function renderStage(el, s, c) {
       // the third degree: the stage labels the exchange
       const tag = document.createElement('div');
       tag.className = 'speech-tag ' + latest.kind;
-      tag.textContent = latest.kind === 'question' ? 'THE THIRD DEGREE' : 'THE ANSWER';
+      tag.textContent = latest.kind === 'question' ? 'THE THIRD DEGREE'
+        : latest.kind === 'pin' ? 'THE BOARD' : 'THE ANSWER';
       body.appendChild(tag);
     }
     const nm = document.createElement('div');
@@ -2492,6 +2543,48 @@ function renderVerdictPanel(el, s, c) {
   }
 }
 
+/* the board (TV): where the room is pointing — every suspect and the pins
+   they have received. Rebuild only when the pins actually change. */
+function renderBoardTV(el, s, c) {
+  const pins = c.pins || [];
+  const key = c.id + ':' + pins.map((p) => p.id).join(',');
+  if (el.dataset.boardKey === key) return;
+  el.dataset.boardKey = key;
+  el.textContent = '';
+  for (const p of s.players) {
+    const row = document.createElement('div');
+    row.className = 'board-row';
+    const av = document.createElement('div');
+    av.className = 'board-avatar';
+    av.appendChild(makeAvatarCanvas(avatarById(p.avatar).rows, 1));
+    row.appendChild(av);
+    const nm = document.createElement('div');
+    nm.className = 'board-name';
+    nm.textContent = p.name;
+    row.appendChild(nm);
+    const theirs = pins.filter((pin) => pin.to === p.id);
+    const pinsEl = document.createElement('div');
+    pinsEl.className = 'board-pins';
+    if (!theirs.length) {
+      const none = document.createElement('span');
+      none.className = 'board-none';
+      none.textContent = 'NO PINS';
+      pinsEl.appendChild(none);
+    } else {
+      for (const pin of theirs) {
+        const by = s.players.find((q) => q.id === pin.by);
+        const chip = document.createElement('span');
+        chip.className = 'board-pin';
+        chip.textContent = 'EXHIBIT ' + (EXHIBITS[pin.clue] || pin.clue + 1) +
+          (by ? ' — ' + by.name : '');
+        pinsEl.appendChild(chip);
+      }
+    }
+    row.appendChild(pinsEl);
+    el.appendChild(row);
+  }
+}
+
 /* ---------------- game rendering (TV screen) ---------------- */
 function renderGame() {
   const s = Game.state;
@@ -2506,17 +2599,20 @@ function renderGame() {
   const susBox = $('#suspect-box');
   const verBox = $('#verdict-box');
   const introBox = $('#intro-box');
+  const boardBox = $('#board-box');
   evBox.classList.toggle('hidden', s.phase !== 'evidence');
   chatBox.classList.toggle('hidden', s.phase !== 'discussion');
   susBox.classList.toggle('hidden', s.phase !== 'accusation');
   verBox.classList.toggle('hidden', s.phase !== 'verdict');
   introBox.classList.toggle('hidden', s.phase !== 'intro');
+  boardBox.classList.toggle('hidden', s.phase !== 'discussion');
 
   if (s.phase === 'intro') renderIntroFrame(introBox);
   if (s.phase === 'evidence') renderEvidenceList($('#evidence-list'), c);
   if (s.phase === 'discussion') {
     renderStage($('#stage'), s, c);
     renderChatLog($('#chat-log'), c.chat, s.players);
+    renderBoardTV($('#board-list'), s, c);
   } else {
     // leave the stage clean for the next case
     const st = $('#stage');
@@ -2582,6 +2678,8 @@ function renderPhoneGame() {
     Game.voted ? 1 : 0, Game.accuseTarget || '',
     Game.rumorSel === null ? 'n' : Game.rumorSel === '' ? 'p' : Game.rumorSel,
     Game.questionSel === null ? 'n' : Game.questionSel === '' ? 'p' : Game.questionSel,
+    Game.boardSel === null ? 'n' : Game.boardSel === '' ? 'p' : Game.boardSel,
+    (c.pins || []).length,
     Game.rumorUsed ? 1 : 0, Game.myRole ? Game.myRole.role : '-',
     Game.introStep, s.players.length,
   ].join(':');
@@ -2600,6 +2698,8 @@ function renderPhoneGame() {
     Game.rumorUsed ? 1 : 0,
     Game.rumorSel === null ? 'n' : Game.rumorSel === '' ? 'p' : Game.rumorSel,
     Game.questionSel === null ? 'n' : Game.questionSel === '' ? 'p' : Game.questionSel,
+    Game.boardSel === null ? 'n' : Game.boardSel === '' ? 'p' : Game.boardSel,
+    (c.pins || []).length,
     c.asked && c.asked[Net.myId] ? 'spent' : 'fresh',
     c.pendingAnswer && c.pendingAnswer.to === Net.myId ? 'witness' : '-',
   ].join(':');
@@ -2631,6 +2731,7 @@ function renderPhoneGame() {
     renderEvidenceList(list, c);
     box.appendChild(list);
     body.appendChild(box);
+    renderBoardBox(body, s, c);
     $('#pg-status').textContent = 'EYES ON THE BIG SCREEN, DETECTIVE.';
   }
 
@@ -2783,6 +2884,7 @@ function renderPhoneGame() {
       }
       body.appendChild(rbox);
     }
+    renderBoardBox(body, s, c);
     $('#pg-status').textContent = 'TALK. LIE. ONE QUESTION EACH \u2014 SPEND IT WELL.';
   }
 
@@ -2932,6 +3034,137 @@ function sendQuestion(to) {
   Net.publish({ t: 'question', id: Net.myId, to });
   Sound.click(260);
   renderPhoneGame();
+}
+
+/* the board: stake a theory - pin a pulled exhibit to a suspect */
+function sendPin(clue, to) {
+  const s = Game.state;
+  if (!s || !s.case) return;
+  if (s.phase !== 'evidence' && s.phase !== 'discussion') return;
+  const pins = s.case.pins || [];
+  if (pins.filter((p) => p.by === Net.myId).length >= PINS_PER_DETECTIVE) return;
+  Game.boardSel = null;
+  Net.publish({ t: 'pin', id: Net.myId, clue, to });
+  Sound.click(300);
+  renderPhoneGame();
+}
+
+function sendUnpin(pinId) {
+  const s = Game.state;
+  if (!s || !s.case) return;
+  if (s.phase !== 'evidence' && s.phase !== 'discussion') return;
+  Net.publish({ t: 'unpin', id: Net.myId, pin: pinId });
+  Sound.click(240);
+  renderPhoneGame();
+}
+
+/* the board: stake your theory — pin a pulled exhibit to a suspect */
+function renderBoardBox(body, s, c) {
+  const pins = c.pins || [];
+  const mine = pins.filter((p) => p.by === Net.myId);
+  const left = PINS_PER_DETECTIVE - mine.length;
+  const box = document.createElement('div');
+  box.className = 'game-box board-box';
+  const label = document.createElement('div');
+  label.className = 'field-label';
+  label.textContent = left > 0
+    ? 'THE BOARD — STAKE YOUR THEORY (' + left + (left === 1 ? ' PIN' : ' PINS') + ' LEFT)'
+    : 'THE BOARD — THE PINS ARE PLACED';
+  box.appendChild(label);
+
+  if (Game.boardSel === null) {
+    if (c.cluesRevealed === 0) {
+      const hint = document.createElement('div');
+      hint.className = 'hint';
+      hint.textContent = 'THE EXHIBITS ARE NOT PULLED YET.';
+      box.appendChild(hint);
+    } else if (left > 0) {
+      const btn = document.createElement('button');
+      btn.className = 'pixel-btn';
+      btn.type = 'button';
+      btn.dataset.act = 'board-open';
+      btn.textContent = 'PIN A CLUE';
+      box.appendChild(btn);
+    } else {
+      const hint = document.createElement('div');
+      hint.className = 'hint';
+      hint.textContent = 'PULL A PIN TO RESTAKE YOUR THEORY.';
+      box.appendChild(hint);
+    }
+    if (mine.length) {
+      const list = document.createElement('div');
+      list.className = 'board-mine';
+      for (const p of mine) {
+        const row = document.createElement('div');
+        row.className = 'board-mine-row';
+        const target = s.players.find((q) => q.id === p.to);
+        const txt = document.createElement('span');
+        txt.className = 'board-mine-text';
+        txt.textContent = 'EXHIBIT ' + (EXHIBITS[p.clue] || p.clue + 1) +
+          ' — ' + (target ? target.name : '??????');
+        row.appendChild(txt);
+        const pull = document.createElement('button');
+        pull.className = 'foot-btn';
+        pull.type = 'button';
+        pull.dataset.act = 'board-pull';
+        pull.dataset.pin = p.id;
+        pull.textContent = 'PULL';
+        row.appendChild(pull);
+        list.appendChild(row);
+      }
+      box.appendChild(list);
+    }
+  } else if (Game.boardSel === '') {
+    const hint = document.createElement('div');
+    hint.className = 'hint';
+    hint.textContent = 'PICK AN EXHIBIT TO PIN.';
+    box.appendChild(hint);
+    const clues = document.createElement('div');
+    clues.className = 'rumor-names';
+    for (let i = 0; i < c.cluesRevealed; i++) {
+      const b = document.createElement('button');
+      b.className = 'foot-btn rumor-name';
+      b.type = 'button';
+      b.dataset.act = 'board-clue';
+      b.dataset.clue = String(i);
+      b.textContent = 'EXHIBIT ' + (EXHIBITS[i] || i + 1);
+      clues.appendChild(b);
+    }
+    box.appendChild(clues);
+    const cancel = document.createElement('button');
+    cancel.className = 'foot-btn wide';
+    cancel.type = 'button';
+    cancel.dataset.act = 'board-cancel';
+    cancel.textContent = 'NEVER MIND';
+    box.appendChild(cancel);
+  } else {
+    const clueIdx = Number(Game.boardSel);
+    const hint = document.createElement('div');
+    hint.className = 'hint';
+    hint.textContent = 'EXHIBIT ' + (EXHIBITS[clueIdx] || clueIdx + 1) +
+      ' — PIN IT ON WHOM?';
+    box.appendChild(hint);
+    const names = document.createElement('div');
+    names.className = 'rumor-names';
+    for (const p of s.players) {
+      if (p.id === Net.myId) continue;
+      const b = document.createElement('button');
+      b.className = 'foot-btn rumor-name';
+      b.type = 'button';
+      b.dataset.act = 'board-suspect';
+      b.dataset.id = p.id;
+      b.textContent = p.name;
+      names.appendChild(b);
+    }
+    box.appendChild(names);
+    const cancel = document.createElement('button');
+    cancel.className = 'foot-btn wide';
+    cancel.type = 'button';
+    cancel.dataset.act = 'board-cancel';
+    cancel.textContent = 'NEVER MIND';
+    box.appendChild(cancel);
+  }
+  body.appendChild(box);
 }
 
 /* ---------------- lobby: seat a bot ---------------- */
@@ -3100,6 +3333,7 @@ function onGuestMessage(m) {
       Game.accuseTarget = null;
       Game.rumorSel = null;
       Game.questionSel = null;
+      Game.boardSel = null;
       Game.voted = false;
       if (!inGame) Game.myRole = null; // back in the lobby: roles are dealt again next case
       if (m.phase === 'intro') startIntro();
@@ -3131,6 +3365,7 @@ function onGuestMessage(m) {
     Game.accuseTarget = null;
     Game.rumorSel = null;
     Game.questionSel = null;
+    Game.boardSel = null;
     if (Game.mode === 'phone') {
       showScreen('phone');
       showPhoneView('game');
@@ -3180,6 +3415,7 @@ function startGame() {
     chat: [],
     rumorPlanted: false,
     asked: {}, // the third degree: who has spent their question, and on whom
+    pins: [], // the board: { id, by, clue, to } — theories staked in the open
     pendingAnswer: null, // a human suspect is facing the floor's question
     revealed: false,
     murdererId: null, // set only at the verdict
@@ -3249,6 +3485,7 @@ function resetCaseState() {
   Game.accuseTarget = null;
   Game.rumorSel = null;
   Game.questionSel = null;
+  Game.boardSel = null;
   Game.voted = false;
   Game.rumorUsed = false;
   Game.lastPhase = null;
@@ -3828,6 +4065,11 @@ function initPhone() {
     else if (act === 'question-pick') { Game.questionSel = el.dataset.id; Sound.click(500); renderPhoneGame(); }
     else if (act === 'question-ask') { sendQuestion(el.dataset.id); }
     else if (act === 'question-cancel') { Game.questionSel = null; Sound.click(360); renderPhoneGame(); }
+    else if (act === 'board-open') { Game.boardSel = ''; Sound.click(400); renderPhoneGame(); }
+    else if (act === 'board-clue') { Game.boardSel = el.dataset.clue; Sound.click(500); renderPhoneGame(); }
+    else if (act === 'board-suspect') { sendPin(Number(Game.boardSel), el.dataset.id); }
+    else if (act === 'board-pull') { sendUnpin(el.dataset.pin); }
+    else if (act === 'board-cancel') { Game.boardSel = null; Sound.click(360); renderPhoneGame(); }
   });
   pgBody.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.id === 'pg-chat-input') {

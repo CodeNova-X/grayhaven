@@ -1,6 +1,6 @@
 /* ============================================================
    GRAYHAVEN — pixel noir murder mystery
-   big-screen build v0.4.7 — monochrome, rain, CRT
+   big-screen build v0.4.8 — monochrome, rain, CRT
    ============================================================ */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1134,3 +1134,86 @@ body {
 }
 
 .rumor-name { flex: 0 1 auto; }
+
+/* ---------- the board: theories pinned in the open ---------- */
+.board-box { border: 2px solid var(--line); }
+
+/* phone: your own stakes, each with a pull */
+.board-mine {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.board-mine-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid var(--line);
+  padding: 7px 9px;
+}
+
+.board-mine-text {
+  font-size: 8px;
+  color: var(--paper);
+  letter-spacing: 0.06em;
+  line-height: 1.6;
+}
+
+/* TV: the corkboard — every suspect and the pins they carry */
+.board-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.board-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid var(--line);
+  padding: 5px 8px;
+}
+
+.board-avatar canvas {
+  width: 24px;
+  height: 24px;
+  image-rendering: pixelated;
+}
+
+.board-name {
+  font-size: 7px;
+  color: var(--paper);
+  letter-spacing: 0.05em;
+  line-height: 1.6;
+  min-width: 86px;
+}
+
+.board-pins {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  flex: 1;
+}
+
+.board-pin {
+  font-size: 7px;
+  color: var(--light);
+  border: 1px solid var(--line);
+  padding: 3px 5px;
+  letter-spacing: 0.05em;
+  line-height: 1.5;
+}
+
+.board-none {
+  font-size: 7px;
+  color: var(--mid);
+  letter-spacing: 0.05em;
+}
+
+/* pin lines on the floor, and the stage tag that labels them */
+.chat-line.pin { border-left: 2px solid var(--light); padding-left: 7px; }
+.chat-line.pin .chat-name { color: var(--white); }
+.speech-tag.pin { color: var(--white); }

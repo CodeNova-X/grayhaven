@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=7">
+  <link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -57,7 +57,7 @@
       <footer class="foot">
         <span id="conn" class="conn"><span class="dot"></span><span id="conn-text">OFFLINE</span></span>
         <button id="btn-sound" class="foot-btn" type="button">SOUND: OFF</button>
-        <span class="ver">BIG SCREEN BUILD v0.4.7</span>
+        <span class="ver">BIG SCREEN BUILD v0.4.8</span>
       </footer>
     </section>
 
@@ -140,6 +140,11 @@
           <div id="chat-log" class="chat-log"></div>
         </div>
 
+        <div id="board-box" class="game-box hidden">
+          <div class="field-label">THE BOARD &mdash; WHERE THE ROOM IS POINTING</div>
+          <div id="board-list" class="board-list"></div>
+        </div>
+
         <div id="suspect-box" class="game-box hidden">
           <div class="field-label">NAME THE MURDERER</div>
           <div id="suspect-grid" class="suspect-grid"></div>
@@ -213,7 +218,7 @@
       </div>
 
       <footer class="foot">
-        <span class="ver">PHONE BUILD v0.4.7</span>
+        <span class="ver">PHONE BUILD v0.4.8</span>
       </footer>
     </section>
 
@@ -223,7 +228,7 @@
     <div class="noscript">GRAYHAVEN needs JavaScript to run. Enable it, detective.</div>
   </noscript>
 
-  <script src="qr.js?v=7"></script>
-  <script src="game.js?v=7"></script>
+  <script src="qr.js?v=8"></script>
+  <script src="game.js?v=8"></script>
 </body>
 </html>
