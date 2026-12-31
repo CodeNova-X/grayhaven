@@ -15,11 +15,17 @@ and a QR code appears; detectives scan it, pick a portrait, and take a seat.
   Force a mode with `?tv=1` or `?phone=1` in the URL.
 - **Hosting:** pure static site (HTML/CSS/JS), designed for **GitHub Pages**.
   Nothing to install, nothing to expire.
-- **Multiplayer:** the lobby syncs over [ntfy.sh](https://ntfy.sh), a free,
-  public, account-free pub/sub relay. The host's tab is authoritative: it
-  keeps the room state and broadcasts it every few seconds; guests send
-  `join` and `leave` messages. Room codes are 4 characters drawn from an
-  unambiguous alphabet (no `0/O`, `1/I/L`).
+- **Multiplayer:** the lobby syncs over **MQTT** (pub/sub) on free public
+  brokers — [HiveMQ](https://www.hivemq.com) and [EMQX](https://emqx.com),
+  walked in order by every client so host and guests always land on the same
+  one. No account, no API key, and WebSocket transport is exempt from CORS.
+  The host's tab is authoritative: it keeps the room state and broadcasts it
+  every few seconds (retained, timestamped); guests send `join` and `leave`
+  messages. Room codes are 4 characters drawn from an unambiguous alphabet
+  (no `0/O`, `1/I/L`).
+  _Why not ntfy.sh?_ It was the first choice, but ntfy.sh 403-blocks every
+  publish that comes from a web page, by design — see
+  [docs.ntfy.sh/publish](https://docs.ntfy.sh/publish/#publishing-from-a-website).
 - **The host is the screen, not a player.** To play yourself, scan your own
   QR on your phone — you'll be seated like anyone else.
 - **Music & rain are code, not files.** The 8-bit noir loop (Am–F–C–E7,
@@ -63,8 +69,9 @@ Keep the host's tab open — the room lives in that tab.
 - The host tab is the server; if it closes, the room dissolves (guests get a
   "HOST LOST" warning). Backgrounded tabs may be throttled by the browser, so
   the host should keep the tab visible.
-- The ntfy.sh relay is a shared free service — fine for game nights, not a
-  promise of uptime. Swapping in another transport (WebSocket server,
+- The public MQTT brokers are shared free services — fine for game nights,
+  not a promise of uptime. If one is down, clients fall through to the next
+  in the list. Swapping in another transport (your own WebSocket server,
   Firebase, etc.) only means rewriting the small `Net` object in `game.js`.
 
 ## Roadmap

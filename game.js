@@ -9,8 +9,9 @@
    - Animated monochrome city scene (canvas, low-res + upscale)
    - Six pixel detective portraits
    - Procedural 8-bit noir music + rain (all WebAudio, no files)
-   - Multiplayer over the free, account-free ntfy.sh relay
-     (host-authoritative; the host tab is the room)
+   - Multiplayer over public MQTT brokers (host-authoritative;
+     the host tab is the room). ntfy.sh was the first choice, but it
+     403-blocks every publish that comes from a web page, by design.
    ============================================================ */
 
 /* ---------------- tiny helpers ---------------- */
@@ -740,39 +741,298 @@ const Music = {
   },
 };
 
-/* ---------------- networking (ntfy.sh relay) ---------------- */
-const RELAY = 'https://ntfy.sh';
+/* ---------------- networking ----------------
+   Transport: MQTT 3.1.1 (QoS 0) over WebSocket on public brokers —
+   no account, no API key, and no CORS (WebSocket is exempt).
+   Why not ntfy.sh: it 403-blocks every publish that carries a
+   browser Origin header, by design (docs.ntfy.sh/publish).
+   Everyone's client walks the same broker list, so host and guests
+   always land on the same one. State messages are timestamped and
+   retained, so late joiners get the roster instantly and dead rooms
+   can be told apart from live ones.
+   Packet codec verified end-to-end against both brokers.          */
+
+const MQTT_BROKERS = [
+  'wss://broker.hivemq.com:8884/mqtt',
+  'wss://broker.emqx.io:8084/mqtt',
+];
 const ROOM_PREFIX = 'grayhaven-case-';
+const STALE_MS = 15000; // retained state older than this = a dead room
+
+const mqttBytes = (s) => new TextEncoder().encode(s);
+const mqttText = (b) => new TextDecoder().decode(Uint8Array.from(b));
+
+function mqttLen(n) {
+  const out = [];
+  do {
+    let b = n % 128;
+    n = Math.floor(n / 128);
+    if (n > 0) b |= 0x80;
+    out.push(b);
+  } while (n > 0);
+  return out;
+}
+
+function mqttStr(s) {
+  const b = mqttBytes(s);
+  return [(b.length >> 8) & 0xff, b.length & 0xff, ...b];
+}
+
+function mqttConnectPacket(clientId) {
+  const vh = [0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, 0x02, 0x00, 0x3c];
+  const pl = mqttStr(clientId);
+  return [0x10, ...mqttLen(vh.length + pl.length), ...vh, ...pl];
+}
+
+let mqttPacketSeq = 0;
+const nextPacketId = () => (mqttPacketSeq = (mqttPacketSeq % 65534) + 1); // 1..65534
+
+function mqttSubPacket(topic) {
+  const id = nextPacketId();
+  const body = [(id >> 8) & 0xff, id & 0xff, ...mqttStr(topic), 0x00];
+  return [0x82, ...mqttLen(body.length), ...body];
+}
+
+function mqttUnsubPacket(topic) {
+  const id = nextPacketId();
+  const body = [(id >> 8) & 0xff, id & 0xff, ...mqttStr(topic)];
+  return [0xa2, ...mqttLen(body.length), ...body];
+}
+
+function mqttPubPacket(topic, payload, retain) {
+  const body = [...mqttStr(topic), ...mqttBytes(payload)];
+  return [0x30 | (retain ? 1 : 0), ...mqttLen(body.length), ...body];
+}
+
+// Incremental parser: push Uint8Array chunks in, events out.
+function makeMqttParser(onEvent) {
+  let buf = [];
+  return {
+    push(chunk) {
+      buf.push(...chunk);
+      let i = 0;
+      while (i < buf.length) {
+        const b0 = buf[i];
+        let mult = 1, len = 0, j = i + 1, extra;
+        for (;;) {
+          if (j >= buf.length) return; // incomplete; wait for more
+          extra = buf[j];
+          len += (extra & 0x7f) * mult;
+          mult *= 128;
+          j++;
+          if ((extra & 0x80) === 0) break;
+          if (j - i > 4) { buf = []; return; } // malformed; drop
+        }
+        const total = j + len;
+        if (buf.length < total) return; // incomplete; wait for more
+        const body = buf.slice(j, total);
+        i = total;
+        const type = b0 >> 4;
+        if (type === 2) onEvent({ type: 'connack', code: body[1] });
+        else if (type === 3) {
+          const tl = (body[0] << 8) | body[1];
+          onEvent({
+            type: 'publish',
+            topic: mqttText(body.slice(2, 2 + tl)),
+            payload: mqttText(body.slice(2 + tl)),
+          });
+        }
+        // SUBACK / PINGRESP need no action
+      }
+      buf = buf.slice(i);
+    },
+  };
+}
 
 const Net = {
-  es: null,
-  topic: null,
+  ws: null,
   myId: uid(),
+  topic: null, // topic we're subscribed to
+  handler: null, // (msg) => void for incoming messages
+  ready: false,
+  queue: [],
+  pingTimer: null,
+  reconnectTimer: null,
+  connectPromise: null,
+  closedByUser: false,
+
+  send(bytes) {
+    if (this.ws && this.ws.readyState === 1) {
+      this.ws.send(new Uint8Array(bytes));
+      return true;
+    }
+    return false;
+  },
 
   publish(obj) {
     obj.from = this.myId;
-    return fetch(`${RELAY}/${this.topic}`, {
-      method: 'POST',
-      body: JSON.stringify(obj),
-      keepalive: true,
-    }).then((r) => {
-      if (!r.ok) throw new Error('relay ' + r.status);
+    const retain = obj.t === 'state';
+    const payload = JSON.stringify(obj);
+    if (this.ready && this.topic) {
+      this.send(mqttPubPacket(this.topic, payload, retain));
+      return Promise.resolve();
+    }
+    // not connected yet: queue it (latest state wins, rest capped)
+    if (retain) this.queue = this.queue.filter((q) => !q.retain);
+    this.queue.push({ topic: this.topic, payload, retain });
+    if (this.queue.length > 40) this.queue.splice(0, this.queue.length - 40);
+    this.connect().catch(() => {});
+    return Promise.resolve();
+  },
+
+  subscribe(topic, onMsg) {
+    this.topic = topic;
+    this.handler = onMsg;
+    if (this.ready) this.send(mqttSubPacket(topic));
+    else this.connect().catch(() => {});
+  },
+
+  unsubscribe(topic) {
+    if (this.ready) this.send(mqttUnsubPacket(topic));
+  },
+
+  connect() {
+    if (this.ready) return Promise.resolve();
+    if (this.connectPromise) return this.connectPromise;
+    this.closedByUser = false;
+
+    const run = async () => {
+      let lastErr = null;
+      for (const url of MQTT_BROKERS) {
+        for (const proto of ['mqtt', 'mqttv3.1', null]) {
+          if (this.closedByUser) throw new Error('closed');
+          try {
+            await this.openOnce(url, proto);
+            return;
+          } catch (e) {
+            lastErr = e;
+            if (e.hard) break; // broker unreachable: skip to the next one
+          }
+        }
+      }
+      throw lastErr || new Error('no broker reachable');
+    };
+
+    this.connectPromise = run().then(
+      () => { this.connectPromise = null; },
+      (e) => { this.connectPromise = null; throw e; }
+    );
+    return this.connectPromise;
+  },
+
+  openOnce(url, proto) {
+    return new Promise((resolve, reject) => {
+      let ws;
+      try {
+        ws = proto ? new WebSocket(url, proto) : new WebSocket(url);
+      } catch (e) {
+        reject(e);
+        return;
+      }
+      ws.binaryType = 'arraybuffer';
+      let settled = false;
+
+      const finish = (ok, err) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        if (!ok) {
+          try { ws.close(); } catch {}
+          reject(err || new Error('failed'));
+          return;
+        }
+        if (this.closedByUser) {
+          try { ws.close(); } catch {}
+          reject(new Error('closed'));
+          return;
+        }
+        this.ws = ws;
+        this.ready = true;
+        this.startKeepalive();
+        if (this.topic) this.send(mqttSubPacket(this.topic));
+        const q = this.queue;
+        this.queue = [];
+        for (const item of q) {
+          if (item.topic) this.send(mqttPubPacket(item.topic, item.payload, item.retain));
+        }
+        resolve();
+      };
+
+      const timer = setTimeout(() => {
+        const e = new Error('timeout');
+        e.hard = true;
+        finish(false, e);
+      }, 5000);
+
+      const parser = makeMqttParser((ev) => {
+        if (ev.type === 'connack') {
+          if (ev.code !== 0) finish(false, new Error('broker refused: ' + ev.code));
+          else finish(true);
+        } else if (ev.type === 'publish' && this.handler) {
+          let m;
+          try { m = JSON.parse(ev.payload); } catch { return; }
+          if (m && m.from !== this.myId) this.handler(m);
+        }
+      });
+
+      ws.onopen = () => {
+        try {
+          ws.send(new Uint8Array(mqttConnectPacket('gh-' + this.myId)));
+        } catch {
+          finish(false, new Error('send failed'));
+        }
+      };
+      ws.onmessage = (e) => {
+        try { parser.push(new Uint8Array(e.data)); } catch {}
+      };
+      ws.onerror = () => {
+        if (!settled) finish(false, new Error('ws error'));
+      };
+      ws.onclose = () => {
+        if (!settled) {
+          finish(false, new Error('closed early'));
+        } else if (this.ws === ws) {
+          // dropped after a successful connection: reconnect
+          this.ready = false;
+          this.ws = null;
+          this.stopKeepalive();
+          if (!this.closedByUser) {
+            clearTimeout(this.reconnectTimer);
+            this.reconnectTimer = setTimeout(() => {
+              this.connect().catch(() => {});
+            }, 1500);
+          }
+        }
+      };
     });
   },
 
-  subscribe(onMsg) {
-    this.close();
-    this.es = new EventSource(`${RELAY}/${this.topic}/sse`);
-    this.es.onmessage = (e) => {
-      let m;
-      try { m = JSON.parse(e.data); } catch { return; }
-      if (m && m.from !== this.myId) onMsg(m);
-    };
-    return this.es;
+  startKeepalive() {
+    this.stopKeepalive();
+    this.pingTimer = setInterval(() => this.send([0xc0, 0x00]), 30000);
+  },
+
+  stopKeepalive() {
+    if (this.pingTimer) {
+      clearInterval(this.pingTimer);
+      this.pingTimer = null;
+    }
   },
 
   close() {
-    if (this.es) { this.es.close(); this.es = null; }
+    this.closedByUser = true;
+    this.stopKeepalive();
+    clearTimeout(this.reconnectTimer);
+    this.reconnectTimer = null;
+    this.ready = false;
+    this.queue = [];
+    this.topic = null;
+    this.handler = null;
+    if (this.ws) {
+      const ws = this.ws;
+      this.ws = null;
+      try { ws.close(1000, 'bye'); } catch {}
+    }
   },
 };
 
@@ -1040,7 +1300,7 @@ function renderSeat() {
 
 /* ---------------- host logic ---------------- */
 function broadcastState() {
-  Net.publish({ t: 'state', ...Game.state }).catch(() => {});
+  Net.publish({ t: 'state', ts: Date.now(), ...Game.state });
   renderLobby();
 }
 
@@ -1055,7 +1315,7 @@ function onHostMessage(m) {
       existing.avatar = m.avatar || existing.avatar;
     } else {
       if (s.players.length >= 8) {
-        Net.publish({ t: 'deny', to: m.id, reason: 'THE ROOM IS FULL, DETECTIVE.' }).catch(() => {});
+        Net.publish({ t: 'deny', to: m.id, reason: 'THE ROOM IS FULL, DETECTIVE.' });
         return;
       }
       let name = cleanName(m.name) || 'Detective';
@@ -1075,15 +1335,23 @@ function onHostMessage(m) {
 }
 
 function probeCodeQuiet(code) {
-  // Subscribe briefly: if anyone is already publishing on this code, it's taken.
+  // Subscribe briefly on the shared connection: if anyone is publishing
+  // fresh state on this code, it's taken. Retained state from a dead room
+  // (older than STALE_MS) doesn't count — that code is free again.
+  const topic = ROOM_PREFIX + code;
   return new Promise((resolve) => {
-    Net.topic = ROOM_PREFIX + code;
     let heard = false;
-    Net.subscribe(() => { heard = true; });
+    Net.subscribe(topic, (m) => {
+      if (m.t !== 'state') return;
+      if (m.ts && Date.now() - m.ts > STALE_MS) return;
+      heard = true;
+    });
     setTimeout(() => {
-      Net.close();
+      Net.unsubscribe(topic);
+      Net.topic = null;
+      Net.handler = null;
       resolve(!heard);
-    }, 1300);
+    }, 1400);
   });
 }
 
@@ -1091,6 +1359,8 @@ async function createRoom() {
   setBusy(true);
   hideJoinError();
   try {
+    // Fail fast with a clear message if no broker is reachable at all.
+    await Net.connect();
     for (let attempt = 0; attempt < 6; attempt++) {
       const code = makeCode();
       const quiet = await probeCodeQuiet(code);
@@ -1101,6 +1371,9 @@ async function createRoom() {
     }
     showJoinError('COULD NOT FIND A QUIET ROOM CODE \u2014 TRY AGAIN.');
     setConn('off', 'OFFLINE');
+  } catch {
+    showJoinError('CANNOT REACH THE RELAY \u2014 CHECK YOUR CONNECTION.');
+    setConn('off', 'OFFLINE');
   } finally {
     setBusy(false);
   }
@@ -1110,7 +1383,6 @@ function hostRoom(code) {
   Game.isHost = true;
   Game.code = code;
   Game.hostLost = false;
-  Net.topic = ROOM_PREFIX + code;
   // The host is the screen, not a player. To play, scan the QR on a phone.
   Game.state = {
     phase: 'lobby',
@@ -1118,12 +1390,19 @@ function hostRoom(code) {
     players: [],
   };
 
-  Net.subscribe(onHostMessage);
-  Net.publish({ t: 'state', ...Game.state }).catch(() => {});
+  Net.subscribe(ROOM_PREFIX + code, onHostMessage);
+  broadcastState();
 
   clearInterval(Game.heartbeat);
+  let strikes = 0; // consecutive heartbeats with the socket down
   Game.heartbeat = setInterval(() => {
-    Net.publish({ t: 'state', ...Game.state }).catch(() => setConn('err', 'RELAY UNREACHABLE'));
+    broadcastState();
+    if (!Net.ready) {
+      if (++strikes >= 2) setConn('err', 'RELAY UNREACHABLE');
+    } else if (strikes) {
+      strikes = 0;
+      setConn('live', 'LIVE \u2014 YOU ARE THE HOST');
+    }
   }, 3500);
 
   setConn('live', 'LIVE \u2014 YOU ARE THE HOST');
@@ -1145,27 +1424,24 @@ async function joinRoom(codeRaw) {
   Game.code = code;
   Game.hostLost = false;
   Game.state = null;
-  Net.topic = ROOM_PREFIX + code;
   setConn('wait', 'KNOCKING\u2026');
 
-  Net.subscribe(onGuestMessage);
-  try {
-    await Net.publish({ t: 'join', id: Net.myId, name: getName(), avatar: Game.avatar });
-  } catch {
-    setBusy(false);
-    setConn('off', 'OFFLINE');
-    showJoinError('CANNOT REACH THE RELAY \u2014 CHECK YOUR CONNECTION.');
-    return;
-  }
+  Net.subscribe(ROOM_PREFIX + code, onGuestMessage);
+  // publish() never rejects: it queues while the socket is still coming up
+  await Net.publish({ t: 'join', id: Net.myId, name: getName(), avatar: Game.avatar });
 
   clearTimeout(Game.joinTimeout);
   Game.joinTimeout = setTimeout(() => {
-    if (!Game.state) {
-      setBusy(false);
-      leaveRoom();
-      showJoinError('NO ROOM FOUND AT THAT CODE. MAKE SURE THE HOST IS ONLINE.');
-      setConn('off', 'OFFLINE');
-    }
+    if (Game.state) return;
+    const relayDown = !Net.ready;
+    setBusy(false);
+    leaveRoom();
+    setConn('off', 'OFFLINE');
+    showJoinError(
+      relayDown
+        ? 'CANNOT REACH THE RELAY \u2014 CHECK YOUR CONNECTION.'
+        : 'NO ROOM FOUND AT THAT CODE. MAKE SURE THE HOST IS ONLINE.'
+    );
   }, 10000);
 
   clearInterval(Game.watchdog);
@@ -1183,6 +1459,9 @@ async function joinRoom(codeRaw) {
 
 function onGuestMessage(m) {
   if (m.t === 'state') {
+    // Retained state from a dead room can arrive instantly on subscribe;
+    // anything older than STALE_MS is a ghost, not a live host.
+    if (m.ts && Date.now() - m.ts > STALE_MS) return;
     setBusy(false);
     Game.lastStateTs = Date.now();
     Game.state = m;
@@ -1234,9 +1513,12 @@ function returnToLobby() {
 
 function leaveRoom() {
   if (Game.state && !Game.isHost) {
-    Net.publish({ t: 'leave', id: Net.myId }).catch(() => {});
+    Net.publish({ t: 'leave', id: Net.myId });
   } else if (Game.state && Game.isHost) {
-    Net.publish({ t: 'closed' }).catch(() => {});
+    Net.publish({ t: 'closed' });
+    // Clear the retained state (empty retained payload = delete per MQTT
+    // spec) so this room code doesn't look occupied to the next creator.
+    if (Net.ready && Net.topic) Net.send(mqttPubPacket(Net.topic, '', true));
   }
   clearInterval(Game.heartbeat);
   clearInterval(Game.watchdog);
@@ -1550,11 +1832,15 @@ function init() {
     }
   });
 
-  // tell the room we're gone
+  // tell the room we're gone (best effort — the socket may not flush in time)
   window.addEventListener('beforeunload', () => {
     if (!Game.state) return;
-    if (Game.isHost) Net.publish({ t: 'closed' }).catch(() => {});
-    else Net.publish({ t: 'leave', id: Net.myId }).catch(() => {});
+    if (Game.isHost) {
+      Net.publish({ t: 'closed' });
+      if (Net.ready && Net.topic) Net.send(mqttPubPacket(Net.topic, '', true));
+    } else {
+      Net.publish({ t: 'leave', id: Net.myId });
+    }
   });
 }
 
