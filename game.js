@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.5.1
+   big-screen build v0.6.0
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -810,10 +810,11 @@ const Sound = {
     this.on = v;
     if (v) {
       if (!this.startRain()) this.on = false;
-      else Music.start();
+      else { Music.start(); Narration.setEnabled(true); }
     } else {
       this.stopRain();
       Music.stop();
+      Narration.setEnabled(false);
     }
     return this.on;
   },
@@ -1081,6 +1082,77 @@ const Music = {
         for (const n of nodes) { try { n.disconnect(); } catch {} }
       }, 700);
     }
+  },
+};
+
+/* ---------------- voice: the house speaks (Web Speech API) ----------------
+   No audio files, no key, no server — the browser's own speech engine reads
+   the house's lines aloud. Tied to the sound toggle (silent when sound is
+   off, or when the browser has no speech engine), and it only speaks on the
+   big screen so a room of phones never talks over the TV. The verdict gets
+   its own line a beat after the title lands. */
+const VOICE_LINES = {
+  intro: 'Ashford Manor. The rain has not stopped for three days. And Victor Ashford is not going to stop it either.',
+  evidence: 'The exhibits are on the table. The dead do not lie. But their houses do.',
+  discussion: 'Six voices in a locked house. Every word is a performance.',
+  accusation: 'The naming. Choose carefully. The wrong face walks free.',
+  verdict: 'The room holds its breath. The rain finally speaks.',
+};
+
+const Narration = {
+  enabled: false,
+  voice: null,
+  voicesLoaded: false,
+
+  supported() {
+    return typeof window !== 'undefined' && 'speechSynthesis' in window;
+  },
+
+  loadVoices() {
+    if (!this.supported()) return;
+    try {
+      const vs = window.speechSynthesis.getVoices();
+      if (vs && vs.length) {
+        this.voicesLoaded = true;
+        const eng = vs.filter((v) => /^en/i.test(v.lang || ''));
+        const pool = eng.length ? eng : vs;
+        // a deeper voice if the platform happens to offer one
+        this.voice =
+          pool.find((v) => /daniel|alex|fred|google uk english male/i.test(v.name)) ||
+          pool[0] || null;
+      }
+    } catch {}
+  },
+
+  setEnabled(v) {
+    this.enabled = !!v && this.supported();
+    if (this.enabled) {
+      this.loadVoices();
+      if (!this.voicesLoaded) {
+        try { window.speechSynthesis.onvoiceschanged = () => this.loadVoices(); } catch {}
+      }
+    } else {
+      this.stop();
+    }
+  },
+
+  stop() {
+    if (!this.supported()) return;
+    try { window.speechSynthesis.cancel(); } catch {}
+  },
+
+  speak(text) {
+    if (!this.enabled || !text || !this.supported()) return;
+    try {
+      this.loadVoices();
+      window.speechSynthesis.cancel(); // never let lines pile up
+      const u = new SpeechSynthesisUtterance(text);
+      if (this.voice) u.voice = this.voice;
+      u.rate = 0.95;
+      u.pitch = 0.8; // deeper — the house is not amused
+      u.volume = 0.9;
+      window.speechSynthesis.speak(u);
+    } catch {}
   },
 };
 
@@ -1545,9 +1617,11 @@ const Game = {
   voted: false, // phone: this client has locked in its accusation
   rumorUsed: false, // this client (the murderer) has planted its rumor
   lastPhase: null, // phone: last seen phase (for resetting pick state)
+  lastSpokenPhase: null, // the house's voice: last phase it spoke on (TV only)
   localMurdererId: null, // host-only: who killed Victor
   localSusp: null, // host-only: the bots' suspicion model
   localAccusations: null, // host-only: votes cast so far
+  localObjectives: null, // host-only: each seat's private objective (v0.6.0)
   rumorPlanted: false, // host-only: rumor already planted this case
   botTimer: null,
   clock: null, // the 1s wall-clock tick (host: enforces, all: paints)
@@ -2134,6 +2208,18 @@ function takeVotes() {
   s.case.murdererId = Game.localMurdererId;
   s.case.votes = { ...Game.localAccusations };
   s.case.result = result;
+  // v0.6.0 — the hidden objectives come home to roost: reveal what each seat
+  // was playing at, and whether they pulled it off. This is the reveal; it is
+  // public now. The murderer and the hiders win by not being named; the
+  // detectives win by naming the killer.
+  const accused = result.accusedId; // the face the room named (null on a mistrial)
+  s.case.objectives = s.players.map((p) => {
+    const obj = (Game.localObjectives && Game.localObjectives[p.id]) || 'solve';
+    const won = obj === 'solve'
+      ? Game.localAccusations[p.id] === Game.localMurdererId
+      : accused !== p.id;
+    return { id: p.id, obj, won };
+  });
   // cross-case record: how often each detective named the murderer right.
   // It rides on the player objects, so it survives into the next case.
   for (const p of s.players) {
@@ -2656,6 +2742,32 @@ function renderVerdictPanel(el, s, c) {
     el.appendChild(tally);
   }
 
+  // v0.6.0 — the objectives, revealed: what each seat was playing at
+  if (c.objectives) {
+    const objHead = document.createElement('div');
+    objHead.className = 'objective-head';
+    objHead.textContent = 'THE OBJECTIVES — WHAT EACH OF YOU WAS PLAYING AT';
+    el.appendChild(objHead);
+    const list = document.createElement('div');
+    list.className = 'objective-list';
+    const rows = c.objectives
+      .slice()
+      .sort((a, b) => (a.won === b.won ? 0 : a.won ? -1 : 1))
+      .map((o) => ({ o, player: s.players.find((p) => p.id === o.id) }))
+      .filter((r) => r.player);
+    rows.forEach((r, i) => {
+      const row = document.createElement('div');
+      row.className = 'objective-row ' + (r.o.won ? 'won' : 'lost');
+      row.style.animationDelay = i * 80 + 'ms'; // the objectives land one by one
+      const obj = OBJECTIVES[r.o.obj] || OBJECTIVES.solve;
+      row.textContent =
+        r.player.name + ' \u2014 ' + obj.title + ' \u2014 ' +
+        (r.o.won ? 'PULLED IT OFF' : 'COME UP SHORT');
+      list.appendChild(row);
+    });
+    el.appendChild(list);
+  }
+
   const records = s.players.filter((p) => p.cases);
   if (records.length) {
     const rec = document.createElement('div');
@@ -2721,6 +2833,23 @@ function renderGame() {
 
   $('#game-phase').textContent = PHASE_LABEL[s.phase] || '';
   $('#story-narration').textContent = PHASE_NARRATION[s.phase] || '';
+
+  // v0.6.0 — the house speaks: one line per phase, on the big screen only,
+  // and the verdict gets its own line a beat after the title lands
+  if (Game.mode === 'tv' && Sound.on && s.phase !== Game.lastSpokenPhase) {
+    Game.lastSpokenPhase = s.phase;
+    Narration.speak(VOICE_LINES[s.phase] || '');
+    if (s.phase === 'verdict' && c.result) {
+      const murderer = s.players.find((p) => p.id === c.murdererId);
+      const name = murderer ? murderer.name : 'unknown';
+      const outcome = c.result.mistrial
+        ? 'Mistrial. The room could not agree. The murderer walks.'
+        : c.result.caught
+          ? 'The murderer was ' + name + '. Case closed.'
+          : 'The murderer was ' + name + '. And walks free.';
+      setTimeout(() => Narration.speak(outcome), 1400);
+    }
+  }
 
   const evBox = $('#evidence-box');
   const chatBox = $('#chat-box');
@@ -3094,17 +3223,20 @@ function renderRoleCard(el) {
     return;
   }
   el.classList.remove('hidden');
-  el.classList.toggle('murderer', role.role === 'murderer');
+  const isMurderer = role.role === 'murderer';
+  el.classList.toggle('murderer', isMurderer);
+  const obj = OBJECTIVES[role.objective] || OBJECTIVES.solve;
 
   const head = document.createElement('div');
   head.className = 'role-head';
   const title = document.createElement('div');
   title.className = 'role-title';
-  title.textContent = role.role === 'murderer' ? 'YOU ARE THE MURDERER' : 'YOU ARE INNOCENT';
+  // v0.6.0 — nobody is a pure spectator: every seat is a suspect
+  title.textContent = isMurderer ? 'YOU ARE THE MURDERER' : 'YOU ARE A SUSPECT';
   head.appendChild(title);
   const tag = document.createElement('div');
   tag.className = 'ptag';
-  tag.textContent = role.role === 'murderer' ? 'HUSH' : 'CLEAN';
+  tag.textContent = obj.tag;
   head.appendChild(tag);
   el.appendChild(head);
 
@@ -3125,12 +3257,11 @@ function renderRoleCard(el) {
     secret.textContent = 'SECRET \u2014 ' + role.secret;
     el.appendChild(secret);
   }
-  if (role.role === 'murderer') {
-    const mission = document.createElement('div');
-    mission.className = 'role-line mission';
-    mission.textContent = 'MISDIRECT THE ROOM. SURVIVE THE VOTES.';
-    el.appendChild(mission);
-  }
+  // the private objective — every seat has one now
+  const mission = document.createElement('div');
+  mission.className = 'role-line mission';
+  mission.textContent = 'OBJECTIVE \u2014 ' + obj.line;
+  el.appendChild(mission);
 }
 
 /* ---------------- phone senders ---------------- */
@@ -3500,7 +3631,7 @@ function onGuestMessage(m) {
     }
   } else if (m.t === 'deal' && m.to === Net.myId) {
     // your secret role, dealt privately — never broadcast to the room
-    Game.myRole = { role: m.role, trait: m.trait, alibi: m.alibi, secret: m.secret };
+    Game.myRole = { role: m.role, objective: m.objective || 'solve', trait: m.trait, alibi: m.alibi, secret: m.secret };
     Game.rumorUsed = false;
     Game.voted = false;
     Game.accuseTarget = null;
@@ -3537,10 +3668,15 @@ function startGame() {
   const suspects = buildSuspects(Game.state.players);
   const murdererId = pick(suspects).id;
 
+  // v0.6.0 — everyone is a suspect: deal each seat a private objective
+  dealObjectives(suspects, murdererId);
+
   // host-only secrets (never travel in the public state until the verdict)
   Game.localMurdererId = murdererId;
   Game.localSusp = seedSuspicion(suspects); // every seat is dealt a private hunch
   Game.localAccusations = {};
+  Game.localObjectives = {}; // host-only: the private objective deck
+  for (const suspect of suspects) Game.localObjectives[suspect.id] = suspect.objective;
   Game.rumorPlanted = false;
   Game.localAlibi = {}; // host-only: each suspect's stated alibi, for answers
   for (const suspect of suspects) Game.localAlibi[suspect.id] = suspect.alibi || '';
@@ -3602,6 +3738,7 @@ function dealRoles(suspects, murdererId) {
       t: 'deal',
       to: s.id,
       role: s.id === murdererId ? 'murderer' : 'innocent',
+      objective: s.objective || 'solve',
       trait: s.trait || 'a houseguest',
       alibi: s.alibi || '',
       secret: s.secret || '',
@@ -3630,9 +3767,11 @@ function resetCaseState() {
   Game.voted = false;
   Game.rumorUsed = false;
   Game.lastPhase = null;
+  Game.lastSpokenPhase = null;
   Game.localMurdererId = null;
   Game.localSusp = null;
   Game.localAccusations = null;
+  Game.localObjectives = null;
   Game.rumorPlanted = false;
   clearTimeout(Game.botTimer);
   Game.botTimer = null;
@@ -3789,6 +3928,31 @@ const GUEST_FLAVOR = [
   { alibi: 'I was in the pantry seeing to the decanters. One drink for the road.',
     secret: 'I\u2019ve been meeting Victor\u2019s "associate" — and I\u2019d rather you didn\u2019t.' },
 ];
+
+/* --- v0.6.0: the pivot — nobody is a pure spectator ---
+   Every seat is dealt a private objective, so every houseguest is both a
+   suspect and a detective. The murderer must slip away; a couple of the
+   others are hiding something and must survive the vote; the rest must name
+   the murderer. Objectives travel as a private 'deal' (never the public
+   state) and are revealed and scored at the verdict. */
+const OBJECTIVES = {
+  escape:  { title: 'SLIP AWAY', tag: 'HUSH',     line: 'YOU ENDED VICTOR ASHFORD. NEVER BE NAMED.' },
+  survive: { title: 'THE SECRET', tag: 'HIDING',  line: 'YOU\u2019RE HIDING SOMETHING. SURVIVE THE VOTE.' },
+  solve:   { title: 'THE NAME',   tag: 'DETECTIVE', line: 'NAME THE MURDERER. CATCH HIM AND YOUR NAME IS CLEAR.' },
+};
+
+/* deal the private objectives: the murderer slips away, one or two houseguests
+   are hiding something, the rest have to name the killer */
+function dealObjectives(suspects, murdererId) {
+  const guests = suspects.filter((s) => s.id !== murdererId);
+  const hideout = shuffle(guests)
+    .slice(0, randInt(1, Math.min(2, guests.length)))
+    .map((s) => s.id);
+  const hiding = new Set(hideout);
+  for (const s of suspects) {
+    s.objective = s.id === murdererId ? 'escape' : hiding.has(s.id) ? 'survive' : 'solve';
+  }
+}
 
 const ROOMS = ['the library', 'the conservatory', 'the card room', 'the billiard room', 'the sunroom', 'the pantry', 'the corridor'];
 const HOURS = ['nine', 'ten', 'eleven', 'midnight'];

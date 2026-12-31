@@ -3,8 +3,13 @@
 A monochrome, pixel-art murder mystery in the spirit of the old black-and-white
 detective shows. Rain never stops. Nobody tells the truth.
 
-**Current build: v0.5.1 — Chapter One: The Rain Witnesses, the third degree,
-and the board.** One screen for the case (TV, monitor, projector), one screen per
+**Current build: v0.6.0 — Everyone Is a Suspect.** The pivot: nobody is a pure
+spectator any more. Every seat is dealt a private **objective** — the murderer
+slips away, a couple of houseguests are hiding something and must survive the
+vote, the rest must name the killer — and the verdict reveals what each of you
+was playing at and whether you pulled it off. With sound on, **the house speaks**:
+the browser's own speech engine reads the beats and the verdict aloud on the big
+screen. One screen for the case (TV, monitor, projector), one screen per
 detective (phone). The host opens a case and a QR code appears; detectives
 scan it, pick a portrait, and take a seat. When the table is set, the host
 deals the roles and the case begins: one of the six suspects is the murderer
@@ -98,7 +103,7 @@ The repo is already set up: **Settings → Pages → Deploy from a branch →
 
 Keep the host's tab open — the room lives in that tab.
 
-## Known limits (v0.5.1)
+## Known limits (v0.6.0)
 
 - The host tab is the server; if it closes, the room dissolves (guests get a
   "HOST LOST" warning). Backgrounded tabs may be throttled by the browser, so
