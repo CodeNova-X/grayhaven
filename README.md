@@ -3,9 +3,11 @@
 A monochrome, pixel-art murder mystery in the spirit of the old black-and-white
 detective shows. Rain never stops. Nobody tells the truth.
 
-**Current build: v0.2 — the Big Screen.** One screen for the case (TV,
-monitor, projector), one screen per detective (phone). The host opens a case
-and a QR code appears; detectives scan it, pick a portrait, and take a seat.
+**Current build: v0.3 — Chapter One: The Rain Witnesses.** One screen for
+the case (TV, monitor, projector), one screen per detective (phone). The host
+opens a case and a QR code appears; detectives scan it, pick a portrait, and
+take a seat. When the table is set, the host deals the roles and the case
+begins: one of the six suspects is the murderer — and they are at the table.
 
 ## How it works
 
@@ -54,17 +56,25 @@ python3 -m http.server 8080
 The repo is already set up: **Settings → Pages → Deploy from a branch →
 `main` / `/ (root)`**. Push to `main` and the site updates within a minute.
 
-## How to play (lobby build)
+## How to play (Chapter One)
 
 1. On the big screen, click **OPEN A CASE**. A room code and QR appear.
 2. Detectives scan the QR (or open the site and tap **I HAVE A ROOM CODE**),
-   enter a name, pick a portrait, and join. Up to 8 detectives.
-3. The host clicks **BEGIN INVESTIGATION** (or presses Space).
-4. The case file opens… the full investigation arrives in the next build.
+   enter a name, pick a portrait, and join. Up to 6 suspects at the table —
+   the host can also click **SEAT A BOT** to fill empty seats with AI.
+3. The host clicks **BEGIN INVESTIGATION** (or presses Space). Roles are
+   dealt privately to each phone: five innocents and one **murderer**.
+4. **Evidence:** the host reveals exhibits, one at a time. Three are genuine
+   physical evidence that point at the murderer; three are planted hearsay
+   that frame the innocent. Weigh them carefully.
+5. **The Floor:** everyone talks. Bots speak in character; humans type. The
+   murderer lies, deflects, and once per game may **PLANT A RUMOR** — a
+   public whisper that casts suspicion on someone else.
+6. **Accusation:** every seat votes. Majority rules; the verdict is revealed.
 
 Keep the host's tab open — the room lives in that tab.
 
-## Known limits (v0.2)
+## Known limits (v0.3)
 
 - The host tab is the server; if it closes, the room dissolves (guests get a
   "HOST LOST" warning). Backgrounded tabs may be throttled by the browser, so
@@ -79,9 +89,9 @@ Keep the host's tab open — the room lives in that tab.
 - [x] Pixel noir lobby: animated rain city, portraits, room codes
 - [x] Big screen + phone screens with QR join
 - [x] Procedural 8-bit noir music + rain (WebAudio)
-- [ ] Chapter One: the manor, the body, the interview room
+- [x] Chapter One: secret murderer, genuine vs. planted clues, bot suspects,
+      chat, rumor-planting, accusation vote and verdict
 - [ ] Evidence board: clues, suspects, alibis
-- [ ] Accusation phase and endings
 - [ ] More chapters, more portraits, more rain
 
 ## Files

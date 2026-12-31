@@ -57,7 +57,7 @@
       <footer class="foot">
         <span id="conn" class="conn"><span class="dot"></span><span id="conn-text">OFFLINE</span></span>
         <button id="btn-sound" class="foot-btn" type="button">SOUND: OFF</button>
-        <span class="ver">BIG SCREEN BUILD v0.2</span>
+        <span class="ver">BIG SCREEN BUILD v0.3</span>
       </footer>
     </section>
 
@@ -85,13 +85,14 @@
           </div>
         </div>
 
-        <div class="field-label">DETECTIVES <span id="player-count" class="count">0 / 8</span></div>
+        <div class="field-label">DETECTIVES <span id="player-count" class="count">0 / 6</span></div>
         <div id="players" class="players"></div>
 
         <div id="lobby-status" class="lobby-status">WAITING&hellip;</div>
 
         <div class="controls">
           <button id="btn-start" class="pixel-btn primary hidden" type="button">BEGIN INVESTIGATION</button>
+          <button id="btn-add-bot" class="pixel-btn hidden" type="button">SEAT A BOT</button>
           <button id="btn-leave" class="pixel-btn danger" type="button">CLOSE CASE</button>
         </div>
       </div>
@@ -113,6 +114,48 @@
           <button id="btn-back" class="pixel-btn" type="button">BACK TO LOBBY</button>
         </div>
       </div>
+    </section>
+
+    <!-- ============ TV: THE CASE ============ -->
+    <section id="screen-game" class="screen hidden">
+      <header class="masthead">
+        <div class="case-no">CASE NO. 0451 &nbsp;&bull;&nbsp; CHAPTER ONE &mdash; THE RAIN WITNESSES</div>
+        <h1 class="title small">GRAYHAVEN</h1>
+        <div id="game-phase" class="subtitle">THE EVIDENCE</div>
+      </header>
+
+      <div class="panel game-panel">
+        <div id="evidence-box" class="game-box hidden">
+          <div class="field-label">THE EVIDENCE</div>
+          <div id="evidence-list" class="evidence-list"></div>
+        </div>
+
+        <div id="chat-box" class="game-box hidden">
+          <div class="field-label">THE FLOOR IS OPEN &mdash; TALK, LIE, ACCUSE</div>
+          <div id="chat-log" class="chat-log"></div>
+        </div>
+
+        <div id="suspect-box" class="game-box hidden">
+          <div class="field-label">NAME THE MURDERER</div>
+          <div id="suspect-grid" class="suspect-grid"></div>
+          <div id="accuse-progress" class="hint center"></div>
+        </div>
+
+        <div id="verdict-box" class="game-box hidden"></div>
+
+        <div class="controls game-controls">
+          <button id="btn-clue" class="pixel-btn primary hidden" type="button">REVEAL NEXT CLUE</button>
+          <button id="btn-floor" class="pixel-btn hidden" type="button">OPEN THE FLOOR</button>
+          <button id="btn-accuse-phase" class="pixel-btn hidden" type="button">CALL ACCUSATIONS</button>
+          <button id="btn-votes" class="pixel-btn primary hidden" type="button">TAKE THE VOTES</button>
+          <button id="btn-new-case" class="pixel-btn primary hidden" type="button">NEW CASE</button>
+          <button id="btn-close-case" class="pixel-btn danger hidden" type="button">CLOSE CASE</button>
+        </div>
+      </div>
+
+      <footer class="foot">
+        <span class="ver">KEEP THIS SCREEN OPEN &mdash; IT IS THE CASE</span>
+      </footer>
     </section>
 
     <!-- ============ PHONE: JOIN ============ -->
@@ -152,8 +195,16 @@
         <div class="hint center">Eyes up, detective &mdash; the case is on the big screen.</div>
       </div>
 
+      <div id="phone-game" class="panel hidden">
+        <div class="case-no center">CASE 0451 &nbsp;&bull;&nbsp; <span id="pg-phase">THE EVIDENCE</span></div>
+        <div id="role-card" class="role-card hidden"></div>
+        <div id="pg-body" class="pg-body"></div>
+        <div id="pg-status" class="lobby-status">WAITING&hellip;</div>
+        <button id="btn-pg-leave" class="pixel-btn danger" type="button">LEAVE THE CASE</button>
+      </div>
+
       <footer class="foot">
-        <span class="ver">PHONE BUILD v0.2</span>
+        <span class="ver">PHONE BUILD v0.3</span>
       </footer>
     </section>
 

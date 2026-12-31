@@ -1,6 +1,6 @@
 /* ============================================================
    GRAYHAVEN — pixel noir murder mystery
-   big-screen build v0.2 — monochrome, rain, CRT
+   big-screen build v0.3 — monochrome, rain, CRT
    ============================================================ */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -558,3 +558,266 @@ body {
   .controls .pixel-btn { min-width: 100%; }
   .briefing-text { min-height: 240px; }
 }
+
+/* ============================================================
+   CHAPTER ONE — THE CASE (TV + phone game screens)
+   ============================================================ */
+
+/* ---------- shared: evidence ---------- */
+.game-box {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.evidence-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.exhibit {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  background: #0c0c0f;
+  border: 2px solid var(--line);
+  padding: 12px;
+}
+
+.exhibit-tag {
+  flex-shrink: 0;
+  font-size: 7px;
+  color: var(--ink);
+  background: var(--paper);
+  padding: 4px 5px;
+  letter-spacing: 0.08em;
+}
+
+.exhibit-text {
+  font-size: 9px;
+  color: var(--paper);
+  line-height: 2;
+  letter-spacing: 0.03em;
+}
+
+/* ---------- shared: chat ---------- */
+.chat-log {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  background: #0a0a0d;
+  border: 2px solid var(--line);
+  padding: 12px;
+  min-height: 160px;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.chat-line {
+  font-size: 9px;
+  line-height: 1.9;
+  letter-spacing: 0.03em;
+}
+
+.chat-name {
+  color: var(--light);
+  margin-right: 7px;
+}
+
+.chat-text { color: var(--paper); }
+
+.chat-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.chat-row .pixel-input { flex: 1; min-width: 0; }
+
+.chat-send {
+  flex: 0 0 auto;
+  width: auto;
+  padding: 13px 14px;
+}
+
+/* ---------- shared: suspect grid ---------- */
+.suspect-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 9px;
+}
+
+.suspect {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  background: #0c0c0f;
+  border: 2px solid var(--line);
+  padding: 11px 6px 9px;
+  text-align: center;
+}
+
+.suspect canvas {
+  width: 44px;
+  height: 44px;
+  image-rendering: pixelated;
+}
+
+.suspect.tap { cursor: pointer; }
+.suspect.tap:hover { border-color: var(--mid); }
+.suspect.selected { border-color: var(--paper); background: #1a1a20; }
+.suspect.murderer { border-color: var(--white); background: #1a1a20; }
+
+.suspect-name {
+  font-size: 7px;
+  color: var(--paper);
+  letter-spacing: 0.04em;
+  line-height: 1.7;
+}
+
+.suspect-votes {
+  font-size: 7px;
+  color: var(--light);
+  border: 1px solid var(--line);
+  padding: 3px 4px;
+  letter-spacing: 0.05em;
+}
+
+/* ---------- shared: verdict ---------- */
+.verdict-title {
+  font-size: clamp(14px, 4vw, 22px);
+  color: var(--white);
+  text-align: center;
+  letter-spacing: 0.1em;
+  text-shadow: 0 0 14px rgba(235, 235, 242, 0.3);
+  line-height: 1.7;
+}
+
+.verdict-reveal {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  background: #0c0c0f;
+  border: 2px solid var(--line);
+  padding: 16px;
+}
+
+.verdict-avatar canvas {
+  width: 72px;
+  height: 72px;
+  image-rendering: pixelated;
+}
+
+.verdict-who {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.verdict-name {
+  font-size: 13px;
+  color: var(--paper);
+  letter-spacing: 0.06em;
+}
+
+.vote-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vote-line {
+  font-size: 8px;
+  color: var(--light);
+  letter-spacing: 0.05em;
+  line-height: 1.8;
+}
+
+/* ---------- TV: the case screen ---------- */
+.game-panel { gap: 16px; }
+
+.game-controls { margin-top: 4px; }
+
+#accuse-progress { margin-top: 2px; }
+
+/* ---------- phone: the case screen ---------- */
+.pg-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.role-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  background: #0c0c0f;
+  border: 2px solid var(--light);
+  padding: 14px;
+}
+
+.role-card.murderer {
+  border-color: var(--white);
+  background: var(--paper);
+}
+
+.role-card.murderer .role-title { color: var(--ink); }
+.role-card.murderer .role-trait { color: #33333a; }
+.role-card.murderer .role-line { color: #222228; }
+.role-card.murderer .ptag { color: var(--ink); border-color: var(--ink); }
+
+.role-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.role-title {
+  font-size: 11px;
+  color: var(--white);
+  letter-spacing: 0.08em;
+  line-height: 1.6;
+}
+
+.role-trait {
+  font-size: 8px;
+  color: var(--light);
+  letter-spacing: 0.1em;
+}
+
+.role-line {
+  font-size: 8px;
+  color: var(--mid);
+  line-height: 2;
+  letter-spacing: 0.03em;
+}
+
+.role-line.secret { color: var(--light); }
+
+.role-line.mission {
+  color: var(--paper);
+  border-top: 1px solid var(--line);
+  padding-top: 8px;
+  letter-spacing: 0.08em;
+}
+
+.role-card.murderer .role-line.mission {
+  color: var(--ink);
+  border-top-color: #b9b9c0;
+}
+
+/* rumor picker */
+.rumor-box { border: 2px dashed var(--line); padding: 12px; }
+
+.rumor-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.rumor-name { flex: 0 1 auto; }

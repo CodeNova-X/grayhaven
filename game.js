@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.2
+   big-screen build v0.3
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -847,7 +847,8 @@ function makeMqttParser(onEvent) {
 const Net = {
   ws: null,
   myId: uid(),
-  topic: null, // topic we're subscribed to
+  topic: null, // primary topic we publish to (the room)
+  topics: new Set(), // every topic we're subscribed to (room + private deals)
   handler: null, // (msg) => void for incoming messages
   ready: false,
   queue: [],
@@ -880,14 +881,30 @@ const Net = {
     return Promise.resolve();
   },
 
+  // publish to an explicit topic (private role deals never touch the room)
+  publishTo(topic, obj) {
+    obj.from = this.myId;
+    const payload = JSON.stringify(obj);
+    if (this.ready) {
+      this.send(mqttPubPacket(topic, payload, false));
+      return Promise.resolve();
+    }
+    this.queue.push({ topic, payload, retain: false });
+    if (this.queue.length > 40) this.queue.splice(0, this.queue.length - 40);
+    this.connect().catch(() => {});
+    return Promise.resolve();
+  },
+
   subscribe(topic, onMsg) {
-    this.topic = topic;
+    this.topics.add(topic);
+    if (!this.topic) this.topic = topic; // first topic is the room we publish to
     this.handler = onMsg;
     if (this.ready) this.send(mqttSubPacket(topic));
     else this.connect().catch(() => {});
   },
 
   unsubscribe(topic) {
+    this.topics.delete(topic);
     if (this.ready) this.send(mqttUnsubPacket(topic));
   },
 
@@ -949,7 +966,7 @@ const Net = {
         this.ws = ws;
         this.ready = true;
         this.startKeepalive();
-        if (this.topic) this.send(mqttSubPacket(this.topic));
+        for (const t of this.topics) this.send(mqttSubPacket(t));
         const q = this.queue;
         this.queue = [];
         for (const item of q) {
@@ -1026,6 +1043,7 @@ const Net = {
     this.reconnectTimer = null;
     this.ready = false;
     this.queue = [];
+    this.topics.clear();
     this.topic = null;
     this.handler = null;
     if (this.ws) {
@@ -1042,7 +1060,7 @@ const Game = {
   urlCode: '', // room code from the URL (?join= / ?room=)
   isHost: false,
   code: null,
-  state: null, // { phase, host, players:[{id,name,avatar}] }
+  state: null, // { phase, host, players:[{id,name,avatar,isBot}], case:{...} }
   lastStateTs: 0,
   heartbeat: null,
   watchdog: null,
@@ -1050,6 +1068,19 @@ const Game = {
   name: '',
   avatar: 'detective',
   hostLost: false,
+
+  // --- case (chapter one) ---
+  myRole: null, // private 'deal' for this client: { role, trait, alibi, secret }
+  accuseTarget: null, // phone: suspect picked in the accusation grid
+  rumorSel: null, // phone: rumor target being picked ('' = picker open)
+  voted: false, // phone: this client has locked in its accusation
+  rumorUsed: false, // this client (the murderer) has planted its rumor
+  lastPhase: null, // phone: last seen phase (for resetting pick state)
+  localMurdererId: null, // host-only: who killed Victor
+  localSusp: null, // host-only: the bots' suspicion model
+  localAccusations: null, // host-only: votes cast so far
+  rumorPlanted: false, // host-only: rumor already planted this case
+  botTimer: null,
 };
 
 const TIPS = [
@@ -1083,11 +1114,13 @@ function showScreen(name) {
   $('#screen-lobby').classList.toggle('hidden', name !== 'lobby');
   $('#screen-briefing').classList.toggle('hidden', name !== 'briefing');
   $('#screen-phone').classList.toggle('hidden', name !== 'phone');
+  $('#screen-game').classList.toggle('hidden', name !== 'game');
 }
 
 function showPhoneView(which) {
   $('#phone-join').classList.toggle('hidden', which !== 'join');
   $('#phone-seat').classList.toggle('hidden', which !== 'seat');
+  $('#phone-game').classList.toggle('hidden', which !== 'game');
 }
 
 function setConn(mode, text) {
@@ -1208,7 +1241,7 @@ function renderLobby() {
   if (!s) return;
 
   $('#room-code').textContent = Game.code || '----';
-  $('#player-count').textContent = `${s.players.length} / 8`;
+  $('#player-count').textContent = `${s.players.length} / ${SUSPECT_MAX}`;
 
   // the QR is for the host's screen only
   const qrBox = $('#qr-box');
@@ -1224,7 +1257,7 @@ function renderLobby() {
   if (s.players.length === 0) {
     const empty = document.createElement('div');
     empty.className = 'hint';
-    empty.textContent = 'THE CHAIRS ARE EMPTY. SCAN THE QR TO SEAT YOUR CREW.';
+    empty.textContent = 'THE CHAIRS ARE EMPTY. SCAN THE QR, OR SEAT THE BOTS.';
     grid.appendChild(empty);
   }
   for (const p of s.players) {
@@ -1237,6 +1270,12 @@ function renderLobby() {
     nm.textContent = p.name;
     card.appendChild(nm);
 
+    if (p.isBot) {
+      const tag = document.createElement('div');
+      tag.className = 'ptag';
+      tag.textContent = 'BOT';
+      card.appendChild(tag);
+    }
     if (p.id === s.host) {
       const tag = document.createElement('div');
       tag.className = 'ptag host';
@@ -1254,7 +1293,9 @@ function renderLobby() {
 
   const btnStart = $('#btn-start');
   const btnLeave = $('#btn-leave');
+  const btnAddBot = $('#btn-add-bot');
   btnStart.classList.toggle('hidden', !Game.isHost);
+  btnAddBot.classList.toggle('hidden', !Game.isHost || s.players.length >= SUSPECT_MAX);
   btnLeave.textContent = Game.isHost ? 'CLOSE CASE' : 'LEAVE CASE';
 
   let status;
@@ -1265,11 +1306,11 @@ function renderLobby() {
     status = 'SEATED. THE HOST RUNS THE CASE FROM THE BIG SCREEN.';
     btnStart.disabled = true;
   } else if (s.players.length === 0) {
-    status = 'WAITING FOR DETECTIVES\u2026 SCAN THE QR OR SHARE THE CODE.';
+    status = 'WAITING FOR DETECTIVES\u2026 SCAN THE QR OR SEAT THE BOTS.';
     btnStart.disabled = true;
   } else {
     const n = s.players.length;
-    status = `${n} DETECTIVE${n > 1 ? 'S' : ''} AT THE TABLE. BEGIN WHEN YOU ARE.`;
+    status = `${n} AT THE TABLE. BEGIN WHEN YOU ARE.`;
     btnStart.disabled = false;
   }
   $('#lobby-status').textContent = status;
@@ -1300,8 +1341,24 @@ function renderSeat() {
 
 /* ---------------- host logic ---------------- */
 function broadcastState() {
-  Net.publish({ t: 'state', ts: Date.now(), ...Game.state });
-  renderLobby();
+  const s = Game.state;
+  if (!s) return;
+  // sync the roster and the public case state; host-only secrets
+  // (localMurdererId, localSusp, localAccusations) live on Game, not here
+  Net.publish({
+    t: 'state',
+    ts: Date.now(),
+    phase: s.phase,
+    host: s.host,
+    players: s.players,
+    case: s.case || null,
+  });
+  if (s.phase === 'evidence' || s.phase === 'discussion' ||
+      s.phase === 'accusation' || s.phase === 'verdict') {
+    renderGame();
+  } else {
+    renderLobby();
+  }
 }
 
 function onHostMessage(m) {
@@ -1309,13 +1366,18 @@ function onHostMessage(m) {
   if (!s) return;
 
   if (m.t === 'join') {
+    // the case is already open — no new houseguests mid-game
+    if (s.phase !== 'lobby') {
+      Net.publish({ t: 'deny', to: m.id, reason: 'THE CASE IS ALREADY OPEN, DETECTIVE.' });
+      return;
+    }
     const existing = s.players.find((p) => p.id === m.id);
     if (existing) {
       existing.name = cleanName(m.name) || existing.name;
       existing.avatar = m.avatar || existing.avatar;
     } else {
-      if (s.players.length >= 8) {
-        Net.publish({ t: 'deny', to: m.id, reason: 'THE ROOM IS FULL, DETECTIVE.' });
+      if (s.players.length >= SUSPECT_MAX) {
+        Net.publish({ t: 'deny', to: m.id, reason: 'THE HOUSE IS FULL, DETECTIVE.' });
         return;
       }
       let name = cleanName(m.name) || 'Detective';
@@ -1325,13 +1387,633 @@ function onHostMessage(m) {
         while (taken.has((name + ' ' + i).toLowerCase())) i++;
         name += ' ' + i;
       }
-      s.players.push({ id: m.id, name, avatar: m.avatar || 'detective' });
+      s.players.push({ id: m.id, name, avatar: m.avatar || 'detective', isBot: false });
     }
     broadcastState();
   } else if (m.t === 'leave') {
     s.players = s.players.filter((p) => p.id !== m.id);
     broadcastState();
+  } else if (m.t === 'chat') {
+    if (s.phase === 'evidence' || s.phase === 'discussion') {
+      const sender = s.players.find((p) => p.id === m.id);
+      const text = String(m.text || '').replace(/[<>]/g, '').trim().slice(0, 140);
+      if (sender && text) onHumanChat(sender, text);
+    }
+  } else if (m.t === 'accuse') {
+    if (s.phase === 'accusation' && !Game.localAccusations[m.id]) {
+      const target = s.players.find((p) => p.id === m.to);
+      if (target && target.id !== m.id) {
+        Game.localAccusations[m.id] = m.to;
+        broadcastState();
+        maybeAllAccused();
+      }
+    }
+  } else if (m.t === 'rumor') {
+    handleRumor(m);
   }
+}
+
+/* a human (the murderer) plants a rumor: shift the bots' suspicion */
+function handleRumor(m) {
+  const s = Game.state;
+  if (!s || s.phase !== 'discussion') return;
+  if (Game.localMurdererId !== m.id) return; // only the murderer may plant
+  if (Game.rumorPlanted || s.case.rumorPlanted) return; // once per case
+  const target = s.players.find((p) => p.id === m.to);
+  if (!target || target.id === m.id) return;
+  Game.rumorPlanted = true;
+  s.case.rumorPlanted = true;
+  Game.localSusp[target.id] = (Game.localSusp[target.id] || 0) + 2;
+  const me = s.players.find((p) => p.id === m.id);
+  if (me) {
+    addChat(me, `I hesitate to say it\u2026 but I saw ${target.name} loitering near the study that night. Draw your own conclusions.`);
+  }
+  broadcastState();
+}
+
+/* a human speaks: log it, then have a bot or two answer */
+function onHumanChat(sender, text) {
+  addChat(sender, text);
+  broadcastState();
+  const bots = Game.state.players.filter((p) => p.isBot && p.id !== sender.id);
+  if (!bots.length) return;
+  // if the message names a suspect, that suspect answers first
+  const lower = text.toLowerCase();
+  const named = bots.find((p) => lower.includes(p.name.toLowerCase()));
+  const n = named ? 1 : randInt(1, 2);
+  let delay = rand(700, 1500);
+  for (let i = 0; i < n; i++) {
+    const speaker = i === 0 && named ? named : pick(bots);
+    setTimeout(() => {
+      if (!Game.state || (Game.state.phase !== 'discussion' && Game.state.phase !== 'evidence')) return;
+      addChat(speaker, botLineFor(speaker, Game.state.players, Game.localMurdererId, lastRevealedClue()));
+      broadcastState();
+    }, delay);
+    delay += rand(700, 1600);
+  }
+}
+
+function addChat(speaker, text) {
+  const c = Game.state.case;
+  c.chat.push({ id: uid(), from: speaker.id, name: speaker.name, text, isBot: !!speaker.isBot, ts: Date.now() });
+  if (c.chat.length > 80) c.chat.splice(0, c.chat.length - 80);
+}
+
+function lastRevealedClue() {
+  const c = Game.state && Game.state.case;
+  return c && c.cluesRevealed > 0 ? c.clues[c.cluesRevealed - 1] : null;
+}
+
+/* ---------------- case phases (host-driven) ---------------- */
+function revealNextClue() {
+  const s = Game.state;
+  if (!Game.isHost || !s || s.phase !== 'evidence' || !s.case) return;
+  if (s.case.cluesRevealed >= s.case.clues.length) return;
+  s.case.cluesRevealed++;
+  const clue = s.case.clues[s.case.cluesRevealed - 1];
+  // the bots weigh physical evidence (genuine) more than hearsay (planted)
+  Game.localSusp[clue.pointsTo] = (Game.localSusp[clue.pointsTo] || 0) + (clue.genuine ? 2 : 1);
+  Sound.click(520);
+  broadcastState();
+  // one bot mutters about the fresh clue
+  setTimeout(() => {
+    const st = Game.state;
+    if (!st || st.phase !== 'evidence') return;
+    const bots = st.players.filter((p) => p.isBot);
+    if (!bots.length) return;
+    const speaker = pick(bots);
+    addChat(speaker, botLineFor(speaker, st.players, Game.localMurdererId, clue));
+    broadcastState();
+  }, rand(900, 2000));
+}
+
+function openFloor() {
+  const s = Game.state;
+  if (!Game.isHost || !s || s.phase !== 'evidence') return;
+  s.phase = 'discussion';
+  Sound.click(660);
+  broadcastState();
+  scheduleBotChat();
+}
+
+function callAccusations() {
+  const s = Game.state;
+  if (!Game.isHost || !s || s.phase !== 'discussion') return;
+  s.phase = 'accusation';
+  Game.localAccusations = {};
+  Sound.click(760);
+  broadcastState();
+  scheduleBotAccusations();
+}
+
+function takeVotes() {
+  const s = Game.state;
+  if (!Game.isHost || !s || s.phase !== 'accusation' || !s.case) return;
+  // any detective who hasn't named anyone caves to the evidence (no stalemates)
+  for (const p of s.players) {
+    if (!Game.localAccusations[p.id]) {
+      Game.localAccusations[p.id] = botAccusation(p, s.players, Game.localMurdererId, Game.localSusp);
+    }
+  }
+  const result = tallyVotes(Game.localAccusations, Game.localMurdererId);
+  s.case.revealed = true;
+  s.case.murdererId = Game.localMurdererId;
+  s.case.votes = { ...Game.localAccusations };
+  s.case.result = result;
+  s.phase = 'verdict';
+  Sound.thunder();
+  broadcastState();
+}
+
+/* ---------------- the bots ---------------- */
+function scheduleBotChat() {
+  clearTimeout(Game.botTimer);
+  const tick = () => {
+    Game.botTimer = null;
+    const s = Game.state;
+    if (!s || s.phase !== 'discussion') return;
+    const bots = s.players.filter((p) => p.isBot);
+    if (bots.length) {
+      const speaker = pick(bots);
+      addChat(speaker, botLineFor(speaker, s.players, Game.localMurdererId, lastRevealedClue()));
+      broadcastState();
+    }
+    Game.botTimer = setTimeout(tick, rand(2500, 6000));
+  };
+  Game.botTimer = setTimeout(tick, rand(1200, 2600));
+}
+
+function scheduleBotAccusations() {
+  const s = Game.state;
+  if (!s) return;
+  const bots = s.players.filter((p) => p.isBot);
+  let delay = rand(800, 2000);
+  for (const bot of bots) {
+    setTimeout(() => {
+      const st = Game.state;
+      if (!st || st.phase !== 'accusation') return;
+      if (Game.localAccusations[bot.id]) return;
+      Game.localAccusations[bot.id] = botAccusation(bot, st.players, Game.localMurdererId, Game.localSusp);
+      broadcastState();
+    }, delay);
+    delay += rand(600, 1400);
+  }
+}
+
+/* when every seat has named someone, the votes are taken — no stalemates */
+function maybeAllAccused() {
+  const s = Game.state;
+  if (!s || s.phase !== 'accusation') return;
+  if (s.players.every((p) => Game.localAccusations[p.id])) takeVotes();
+}
+
+/* ---------------- game rendering (shared pieces) ---------------- */
+const PHASE_LABEL = {
+  evidence: 'THE EVIDENCE',
+  discussion: 'THE FLOOR IS OPEN',
+  accusation: 'THE ACCUSATION',
+  verdict: 'THE VERDICT',
+};
+
+const EXHIBITS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+
+/* the evidence list: revealed clues only, numbered as exhibits */
+function renderEvidenceList(el, c) {
+  el.textContent = '';
+  const revealed = c.clues.slice(0, c.cluesRevealed);
+  if (!revealed.length) {
+    const empty = document.createElement('div');
+    empty.className = 'hint';
+    empty.textContent = 'THE CASE FILE IS SEALED. PULL THE FIRST EXHIBIT.';
+    el.appendChild(empty);
+    return;
+  }
+  revealed.forEach((clue, i) => {
+    const row = document.createElement('div');
+    row.className = 'exhibit';
+    const tag = document.createElement('span');
+    tag.className = 'exhibit-tag';
+    tag.textContent = 'EXHIBIT ' + (EXHIBITS[i] || i + 1);
+    const txt = document.createElement('span');
+    txt.className = 'exhibit-text';
+    txt.textContent = clue.text;
+    row.appendChild(tag);
+    row.appendChild(txt);
+    el.appendChild(row);
+  });
+}
+
+/* the chat log — newest at the bottom, auto-scrolled */
+function renderChatLog(el, chat) {
+  el.textContent = '';
+  if (!chat.length) {
+    const empty = document.createElement('div');
+    empty.className = 'hint';
+    empty.textContent = 'NOBODY HAS SAID ANYTHING YET.';
+    el.appendChild(empty);
+    return;
+  }
+  for (const line of chat) {
+    const row = document.createElement('div');
+    row.className = 'chat-line';
+    const nm = document.createElement('span');
+    nm.className = 'chat-name';
+    nm.textContent = line.name + ':';
+    const tx = document.createElement('span');
+    tx.className = 'chat-text';
+    tx.textContent = line.text;
+    row.appendChild(nm);
+    row.appendChild(tx);
+    el.appendChild(row);
+  }
+  el.scrollTop = el.scrollHeight;
+}
+
+/* the suspect grid. opts: { interactive, selected, onSelect, voteCounts } */
+function renderSuspectGrid(el, s, opts) {
+  el.textContent = '';
+  for (const p of s.players) {
+    const card = document.createElement('div');
+    card.className = 'suspect';
+    if (opts.interactive) card.classList.add('tap');
+    if (opts.selected === p.id) card.classList.add('selected');
+    card.dataset.id = p.id;
+
+    card.appendChild(makeAvatarCanvas(avatarById(p.avatar).rows, 2));
+
+    const nm = document.createElement('div');
+    nm.className = 'suspect-name';
+    nm.textContent = p.name;
+    card.appendChild(nm);
+
+    if (p.isBot) {
+      const tag = document.createElement('div');
+      tag.className = 'ptag';
+      tag.textContent = 'BOT';
+      card.appendChild(tag);
+    }
+    if (opts.voteCounts && opts.voteCounts[p.id]) {
+      const votes = document.createElement('div');
+      votes.className = 'suspect-votes';
+      votes.textContent = opts.voteCounts[p.id] +
+        (opts.voteCounts[p.id] === 1 ? ' VOTE' : ' VOTES');
+      card.appendChild(votes);
+    }
+    if (opts.revealedMurdererId === p.id) card.classList.add('murderer');
+    el.appendChild(card);
+  }
+}
+
+/* the verdict panel: who did it, and how the room voted */
+function renderVerdictPanel(el, s, c) {
+  el.textContent = '';
+  const murderer = s.players.find((p) => p.id === c.murdererId);
+  const caught = c.result && c.result.caught;
+
+  const title = document.createElement('div');
+  title.className = 'verdict-title';
+  title.textContent = caught ? 'CASE CLOSED' : 'THE MURDERER WALKS FREE';
+  el.appendChild(title);
+
+  const reveal = document.createElement('div');
+  reveal.className = 'verdict-reveal';
+  const av = document.createElement('div');
+  av.className = 'verdict-avatar';
+  if (murderer) av.appendChild(makeAvatarCanvas(avatarById(murderer.avatar).rows, 3));
+  reveal.appendChild(av);
+  const who = document.createElement('div');
+  who.className = 'verdict-who';
+  const line1 = document.createElement('div');
+  line1.className = 'hint';
+  line1.textContent = 'THE MURDERER WAS';
+  const line2 = document.createElement('div');
+  line2.className = 'verdict-name';
+  line2.textContent = murderer ? murderer.name : '??????';
+  who.appendChild(line1);
+  who.appendChild(line2);
+  reveal.appendChild(who);
+  el.appendChild(reveal);
+
+  if (c.votes) {
+    const tally = document.createElement('div');
+    tally.className = 'vote-list';
+    const rows = Object.entries(c.votes)
+      .map(([voterId, accusedId]) => ({
+        voter: s.players.find((p) => p.id === voterId),
+        accused: s.players.find((p) => p.id === accusedId),
+      }))
+      .filter((r) => r.voter && r.accused)
+      .sort((a, b) => a.voter.name.localeCompare(b.voter.name));
+    for (const r of rows) {
+      const line = document.createElement('div');
+      line.className = 'vote-line';
+      line.textContent = r.voter.name + ' \u2192 ' + r.accused.name;
+      tally.appendChild(line);
+    }
+    el.appendChild(tally);
+  }
+}
+
+/* ---------------- game rendering (TV screen) ---------------- */
+function renderGame() {
+  const s = Game.state;
+  if (!s || !s.case) return;
+  const c = s.case;
+
+  $('#game-phase').textContent = PHASE_LABEL[s.phase] || '';
+
+  const evBox = $('#evidence-box');
+  const chatBox = $('#chat-box');
+  const susBox = $('#suspect-box');
+  const verBox = $('#verdict-box');
+  evBox.classList.toggle('hidden', s.phase !== 'evidence');
+  chatBox.classList.toggle('hidden', s.phase !== 'discussion');
+  susBox.classList.toggle('hidden', s.phase !== 'accusation');
+  verBox.classList.toggle('hidden', s.phase !== 'verdict');
+
+  if (s.phase === 'evidence') renderEvidenceList($('#evidence-list'), c);
+  if (s.phase === 'discussion') renderChatLog($('#chat-log'), c.chat);
+  if (s.phase === 'accusation') {
+    const counts = {};
+    for (const v of Object.values(Game.localAccusations || {})) {
+      counts[v] = (counts[v] || 0) + 1;
+    }
+    renderSuspectGrid($('#suspect-grid'), s, { interactive: false, voteCounts: counts });
+    const voted = Object.keys(Game.localAccusations || {}).length;
+    $('#accuse-progress').textContent =
+      voted + ' OF ' + s.players.length + ' HAVE NAMED SOMEONE';
+  }
+  if (s.phase === 'verdict') renderVerdictPanel(verBox, s, c);
+
+  // host controls — only the host drives the case
+  const btnClue = $('#btn-clue');
+  const btnFloor = $('#btn-floor');
+  const btnAccuse = $('#btn-accuse-phase');
+  const btnVotes = $('#btn-votes');
+  const btnNew = $('#btn-new-case');
+  const btnClose = $('#btn-close-case');
+  const hostUI = Game.isHost;
+  btnClue.classList.toggle('hidden', !hostUI || s.phase !== 'evidence');
+  btnFloor.classList.toggle('hidden', !hostUI || s.phase !== 'evidence');
+  btnAccuse.classList.toggle('hidden', !hostUI || s.phase !== 'discussion');
+  btnVotes.classList.toggle('hidden', !hostUI || s.phase !== 'accusation');
+  btnNew.classList.toggle('hidden', !hostUI || s.phase !== 'verdict');
+  btnClose.classList.toggle('hidden', !hostUI || s.phase !== 'verdict');
+  btnClue.disabled = c.cluesRevealed >= c.clues.length;
+  btnClue.textContent = c.cluesRevealed >= c.clues.length
+    ? 'ALL EXHIBITS PULLED' : 'REVEAL NEXT CLUE';
+  btnFloor.disabled = c.cluesRevealed < c.clues.length;
+  const allVoted = s.players.every((p) => (Game.localAccusations || {})[p.id]);
+  btnVotes.disabled = !allVoted;
+}
+
+/* ---------------- game rendering (phone screen) ---------------- */
+function renderPhoneGame() {
+  const s = Game.state;
+  if (!s || !s.case) return;
+  const c = s.case;
+
+  $('#pg-phase').textContent = PHASE_LABEL[s.phase] || '';
+  renderRoleCard($('#role-card'));
+
+  const body = $('#pg-body');
+  body.textContent = '';
+
+  if (s.phase === 'evidence') {
+    const box = document.createElement('div');
+    box.className = 'game-box';
+    const label = document.createElement('div');
+    label.className = 'field-label';
+    label.textContent = 'THE EVIDENCE (' + c.cluesRevealed + ' OF ' + c.clues.length + ' PULLED)';
+    box.appendChild(label);
+    const list = document.createElement('div');
+    list.className = 'evidence-list';
+    renderEvidenceList(list, c);
+    box.appendChild(list);
+    body.appendChild(box);
+    $('#pg-status').textContent = 'EYES ON THE BIG SCREEN, DETECTIVE.';
+  }
+
+  if (s.phase === 'discussion') {
+    const box = document.createElement('div');
+    box.className = 'game-box';
+    const label = document.createElement('div');
+    label.className = 'field-label';
+    label.textContent = 'THE FLOOR IS OPEN';
+    box.appendChild(label);
+    const log = document.createElement('div');
+    log.className = 'chat-log';
+    log.id = 'pg-chat-log';
+    renderChatLog(log, c.chat);
+    box.appendChild(log);
+
+    const row = document.createElement('div');
+    row.className = 'chat-row';
+    const inp = document.createElement('input');
+    inp.className = 'pixel-input';
+    inp.id = 'pg-chat-input';
+    inp.maxLength = 140;
+    inp.autocomplete = 'off';
+    inp.placeholder = 'SAY YOUR PIECE\u2026';
+    const send = document.createElement('button');
+    send.className = 'pixel-btn chat-send';
+    send.id = 'btn-pg-chat-send';
+    send.type = 'button';
+    send.textContent = 'SAY IT';
+    row.appendChild(inp);
+    row.appendChild(send);
+    box.appendChild(row);
+    body.appendChild(box);
+
+    // the murderer's one dirty trick
+    if (Game.myRole && Game.myRole.role === 'murderer' && !Game.rumorUsed) {
+      const rbox = document.createElement('div');
+      rbox.className = 'game-box rumor-box';
+      const rlabel = document.createElement('div');
+      rlabel.className = 'field-label';
+      rlabel.textContent = 'PLANT A RUMOR \u2014 ONCE PER CASE';
+      rbox.appendChild(rlabel);
+      if (Game.rumorSel === null) {
+        const btn = document.createElement('button');
+        btn.className = 'pixel-btn';
+        btn.type = 'button';
+        btn.dataset.act = 'rumor-open';
+        btn.textContent = 'PLANT A RUMOR';
+        rbox.appendChild(btn);
+      } else if (Game.rumorSel === '') {
+        const names = document.createElement('div');
+        names.className = 'rumor-names';
+        for (const p of s.players) {
+          if (p.id === Net.myId) continue;
+          const n = document.createElement('button');
+          n.className = 'foot-btn rumor-name';
+          n.type = 'button';
+          n.dataset.act = 'rumor-pick';
+          n.dataset.id = p.id;
+          n.textContent = p.name;
+          names.appendChild(n);
+        }
+        rbox.appendChild(names);
+      } else {
+        const target = s.players.find((p) => p.id === Game.rumorSel);
+        const btn = document.createElement('button');
+        btn.className = 'pixel-btn primary';
+        btn.type = 'button';
+        btn.dataset.act = 'rumor-plant';
+        btn.dataset.id = Game.rumorSel;
+        btn.textContent = 'PLANT IT ON ' + (target ? target.name : '????');
+        rbox.appendChild(btn);
+        const cancel = document.createElement('button');
+        cancel.className = 'foot-btn wide';
+        cancel.type = 'button';
+        cancel.dataset.act = 'rumor-cancel';
+        cancel.textContent = 'NEVER MIND';
+        rbox.appendChild(cancel);
+      }
+      body.appendChild(rbox);
+    }
+    $('#pg-status').textContent = 'TALK. LIE. ACCUSE. THE HOST CALLS THE VOTES.';
+  }
+
+  if (s.phase === 'accusation') {
+    const box = document.createElement('div');
+    box.className = 'game-box';
+    const label = document.createElement('div');
+    label.className = 'field-label';
+    label.textContent = Game.voted ? 'YOUR ACCUSATION IS LOCKED' : 'NAME THE MURDERER';
+    box.appendChild(label);
+    if (!Game.voted) {
+      const grid = document.createElement('div');
+      grid.className = 'suspect-grid';
+      grid.id = 'pg-suspect-grid';
+      renderSuspectGrid(grid, s, {
+        interactive: true,
+        selected: Game.accuseTarget,
+      });
+      box.appendChild(grid);
+      const btn = document.createElement('button');
+      btn.className = 'pixel-btn primary';
+      btn.type = 'button';
+      btn.id = 'btn-pg-accuse';
+      btn.disabled = !Game.accuseTarget;
+      btn.textContent = Game.accuseTarget ? 'LOCK IT IN' : 'PICK A SUSPECT';
+      box.appendChild(btn);
+    } else {
+      const locked = document.createElement('div');
+      locked.className = 'hint center';
+      locked.textContent = 'YOU SAID YOUR PIECE. NOW WAIT FOR THE ROOM.';
+      box.appendChild(locked);
+    }
+    body.appendChild(box);
+    $('#pg-status').textContent = 'THE ROOM IS NAMING NAMES\u2026';
+  }
+
+  if (s.phase === 'verdict') {
+    const box = document.createElement('div');
+    box.className = 'game-box';
+    renderVerdictPanel(box, s, c);
+    body.appendChild(box);
+    $('#pg-status').textContent = 'CASE CLOSED. THE HOST WILL SEND YOU BACK.';
+  }
+}
+
+/* your secret role, face-down until the deal arrives */
+function renderRoleCard(el) {
+  el.textContent = '';
+  const role = Game.myRole;
+  if (!role) {
+    el.classList.add('hidden');
+    return;
+  }
+  el.classList.remove('hidden');
+  el.classList.toggle('murderer', role.role === 'murderer');
+
+  const head = document.createElement('div');
+  head.className = 'role-head';
+  const title = document.createElement('div');
+  title.className = 'role-title';
+  title.textContent = role.role === 'murderer' ? 'YOU ARE THE MURDERER' : 'YOU ARE INNOCENT';
+  head.appendChild(title);
+  const tag = document.createElement('div');
+  tag.className = 'ptag';
+  tag.textContent = role.role === 'murderer' ? 'HUSH' : 'CLEAN';
+  head.appendChild(tag);
+  el.appendChild(head);
+
+  const trait = document.createElement('div');
+  trait.className = 'role-trait';
+  trait.textContent = 'YOU ARE ' + (role.trait || 'A HOUSEGUEST').toUpperCase();
+  el.appendChild(trait);
+
+  if (role.alibi) {
+    const alibi = document.createElement('div');
+    alibi.className = 'role-line';
+    alibi.textContent = 'ALIBI \u2014 ' + role.alibi;
+    el.appendChild(alibi);
+  }
+  if (role.secret) {
+    const secret = document.createElement('div');
+    secret.className = 'role-line secret';
+    secret.textContent = 'SECRET \u2014 ' + role.secret;
+    el.appendChild(secret);
+  }
+  if (role.role === 'murderer') {
+    const mission = document.createElement('div');
+    mission.className = 'role-line mission';
+    mission.textContent = 'MISDIRECT THE ROOM. SURVIVE THE VOTES.';
+    el.appendChild(mission);
+  }
+}
+
+/* ---------------- phone senders ---------------- */
+function sendChat(text) {
+  const t = String(text || '').replace(/[<>]/g, '').trim().slice(0, 140);
+  if (!t || !Game.state) return;
+  Net.publish({ t: 'chat', id: Net.myId, text: t });
+}
+
+function sendAccuse(to) {
+  const s = Game.state;
+  if (!s || s.phase !== 'accusation' || Game.voted) return;
+  const target = s.players.find((p) => p.id === to);
+  if (!target || target.id === Net.myId) return;
+  Game.accuseTarget = to;
+  Game.voted = true;
+  Net.publish({ t: 'accuse', id: Net.myId, to });
+  Sound.click(820);
+  renderPhoneGame();
+}
+
+function sendRumor(to) {
+  const s = Game.state;
+  if (!s || s.phase !== 'discussion' || Game.rumorUsed) return;
+  const target = s.players.find((p) => p.id === to);
+  if (!target || target.id === Net.myId) return;
+  Game.rumorUsed = true;
+  Game.rumorSel = null;
+  Net.publish({ t: 'rumor', id: Net.myId, to });
+  Sound.click(300);
+  renderPhoneGame();
+}
+
+/* ---------------- lobby: seat a bot ---------------- */
+function addBot() {
+  const s = Game.state;
+  if (!Game.isHost || !s || s.phase !== 'lobby') return;
+  if (s.players.length >= SUSPECT_MAX) return;
+  const used = s.players.map((p) => p.avatar);
+  const free = BOT_PERSONAS.filter((p) => !used.includes(p.avatar));
+  const persona = free.length ? pick(free) : pick(BOT_PERSONAS);
+  let name = persona.name;
+  const taken = new Set(s.players.map((p) => p.name.toLowerCase()));
+  if (taken.has(name.toLowerCase())) {
+    let i = 2;
+    while (taken.has((name + ' ' + i).toLowerCase())) i++;
+    name += ' ' + i;
+  }
+  s.players.push({ id: uid(), name, avatar: persona.avatar, isBot: true });
+  Sound.click(700);
+  broadcastState();
 }
 
 function probeCodeQuiet(code) {
@@ -1427,6 +2109,8 @@ async function joinRoom(codeRaw) {
   setConn('wait', 'KNOCKING\u2026');
 
   Net.subscribe(ROOM_PREFIX + code, onGuestMessage);
+  // private channel for the secret role deal — never published to the room
+  Net.subscribe(ROOM_PREFIX + code + '-deal-' + Net.myId, onGuestMessage);
   // publish() never rejects: it queues while the socket is still coming up
   await Net.publish({ t: 'join', id: Net.myId, name: getName(), avatar: Game.avatar });
 
@@ -1467,15 +2151,43 @@ function onGuestMessage(m) {
     Game.state = m;
     Game.hostLost = false;
     setConn('live', 'LIVE');
+    const inGame = ['evidence', 'discussion', 'accusation', 'verdict'].includes(m.phase);
+    if (Game.lastPhase !== m.phase) {
+      Game.lastPhase = m.phase;
+      Game.accuseTarget = null;
+      Game.rumorSel = null;
+      Game.voted = false;
+      if (!inGame) Game.myRole = null; // back in the lobby: roles are dealt again next case
+    }
     if (Game.mode === 'phone') {
       showScreen('phone');
-      showPhoneView('seat');
-      renderSeat();
+      if (inGame) {
+        showPhoneView('game');
+        renderPhoneGame();
+      } else {
+        showPhoneView('seat');
+        renderSeat();
+      }
+    } else if (inGame) {
+      if ($('#screen-game').classList.contains('hidden')) showScreen('game');
+      renderGame();
     } else if (m.phase === 'briefing') {
       if ($('#screen-briefing').classList.contains('hidden')) showBriefing();
     } else {
       if ($('#screen-lobby').classList.contains('hidden')) showScreen('lobby');
       renderLobby();
+    }
+  } else if (m.t === 'deal' && m.to === Net.myId) {
+    // your secret role, dealt privately — never broadcast to the room
+    Game.myRole = { role: m.role, trait: m.trait, alibi: m.alibi, secret: m.secret };
+    Game.rumorUsed = false;
+    Game.voted = false;
+    Game.accuseTarget = null;
+    Game.rumorSel = null;
+    if (Game.mode === 'phone') {
+      showScreen('phone');
+      showPhoneView('game');
+      renderPhoneGame();
     }
   } else if (m.t === 'deny' && m.to === Net.myId) {
     setBusy(false);
@@ -1497,18 +2209,80 @@ function startGame() {
   if (!Game.isHost || !Game.state) return;
   if (Game.state.phase !== 'lobby' || Game.state.players.length === 0) return;
   Sound.click(880);
-  Game.state.phase = 'briefing';
+
+  // six houseguests: keep the humans who joined, fill the rest with bots
+  const suspects = buildSuspects(Game.state.players);
+  const murdererId = pick(suspects).id;
+
+  // host-only secrets (never travel in the public state until the verdict)
+  Game.localMurdererId = murdererId;
+  Game.localSusp = {};
+  Game.localAccusations = {};
+  Game.rumorPlanted = false;
+
+  Game.state.players = suspects.map((s) => ({
+    id: s.id, name: s.name, avatar: s.avatar, isBot: s.isBot,
+  }));
+  Game.state.phase = 'evidence';
+  Game.state.case = {
+    clues: generateClues(suspects, murdererId),
+    cluesRevealed: 0,
+    chat: [],
+    rumorPlanted: false,
+    revealed: false,
+    murdererId: null, // set only at the verdict
+    votes: null,
+    result: null,
+  };
+
+  dealRoles(suspects, murdererId);
   broadcastState();
-  showBriefing();
+  showScreen('game');
+  Sound.thunder();
+}
+
+/* send each human detective their secret role over a PRIVATE topic, so the
+   murderer's identity never rides the shared room channel where anyone
+   could sniff it */
+function dealRoles(suspects, murdererId) {
+  for (const s of suspects) {
+    if (s.isBot) continue;
+    Net.publishTo(ROOM_PREFIX + Game.code + '-deal-' + s.id, {
+      t: 'deal',
+      to: s.id,
+      role: s.id === murdererId ? 'murderer' : 'innocent',
+      trait: s.trait || 'a houseguest',
+      alibi: s.alibi || '',
+      secret: s.secret || '',
+    });
+  }
 }
 
 function returnToLobby() {
   if (!Game.isHost || !Game.state) return;
   Sound.click(500);
   Game.state.phase = 'lobby';
+  Game.state.case = null;
+  resetCaseState();
   broadcastState();
   showScreen('lobby');
   renderLobby();
+}
+
+/* wipe everything the case dealt, so the next round is clean */
+function resetCaseState() {
+  Game.myRole = null;
+  Game.accuseTarget = null;
+  Game.rumorSel = null;
+  Game.voted = false;
+  Game.rumorUsed = false;
+  Game.lastPhase = null;
+  Game.localMurdererId = null;
+  Game.localSusp = null;
+  Game.localAccusations = null;
+  Game.rumorPlanted = false;
+  clearTimeout(Game.botTimer);
+  Game.botTimer = null;
 }
 
 function leaveRoom() {
@@ -1524,6 +2298,7 @@ function leaveRoom() {
   clearInterval(Game.watchdog);
   clearTimeout(Game.joinTimeout);
   Game.heartbeat = Game.watchdog = Game.joinTimeout = null;
+  resetCaseState();
   Net.close();
   Game.isHost = false;
   Game.code = null;
@@ -1585,6 +2360,185 @@ function finishBriefing() {
   typingTimer = null;
   $('#briefing-text').textContent = BRIEFING_TEXT;
   $('#casefile-foot').classList.remove('hidden');
+}
+
+/* ============================================================
+   CHAPTER ONE — THE RAIN WITNESSES
+
+   A social-deduction murder mystery. Six houseguests are shaken
+   down for the night at Ashford Manor; one of them is the
+   murderer. The rest have to work out who — and the murderer has
+   every reason to point at someone else. Bots fill the empty
+   seats so the case is always a full six, and they lie, deflect
+   and accuse exactly like the humans do.
+
+   The host tab runs the case: it deals the roles, reveals the
+   clues, drives the bots and calls the verdict. What every
+   player sees syncs through the same retained state message;
+   each detective's secret role travels as a private 'deal'.
+
+   The deduction has a fair, learnable tell: GENUINE clues are
+   physical evidence (they describe things), PLANTED clues are
+   hearsay (someone "swears", "recalls", "saw"). Innocent bots
+   weigh the physical clues more heavily — a sharp detective can
+   learn to do the same.
+   ============================================================ */
+
+const SUSPECT_MAX = 6;
+
+function shuffle(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = randInt(0, i);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/* --- the houseguests the bots can be --- */
+const BOT_PERSONAS = [
+  { name: 'SILAS GREAVES', avatar: 'sergeant', trait: 'the estate lawyer',
+    alibi: 'I was in the study all evening, going through Victor\u2019s papers. Business, nothing more.',
+    secret: 'I\u2019ve forged Victor\u2019s signature on more than one deed.' },
+  { name: 'EVELYN CROSS', avatar: 'widow', trait: 'the young widow',
+    alibi: 'I was in my room reading. I barely knew the man, whatever they\u2019re saying.',
+    secret: 'I\u2019ve been meeting someone else every night this week.' },
+  { name: 'THEO BRANDT', avatar: 'reporter', trait: 'the journalist',
+    alibi: 'Chasing a story, as ever. I came and went when I pleased.',
+    secret: 'I was squeezing Victor for small change too. It\u2019s only a habit.' },
+  { name: 'AGATHA REYES', avatar: 'detective', trait: 'the spirit medium',
+    alibi: 'I was alone with the spirits, as I am every night of my life.',
+    secret: 'I\u2019ve been taking Victor\u2019s money for years, and his silence.' },
+  { name: 'STANISLAV KROK', avatar: 'kid', trait: 'the nephew with debts',
+    alibi: 'I was away from the house. Cool air, clear head, that\u2019s all.',
+    secret: 'I owed Victor more than he knew — and far more than I had.' },
+  { name: 'MIRANDA VALE', avatar: 'cat', trait: 'the actress in hiding',
+    alibi: 'I never left my room. The rain was entertainment enough.',
+    secret: 'I\u2019ve lived on Victor\u2019s generosity — and his discretion — for a year.' },
+];
+
+/* alibi + secret for the human seats — they're houseguests too */
+const GUEST_FLAVOR = [
+  { alibi: 'I was in the billiard room giving Victor his lesson. He lost as always.',
+    secret: 'I\u2019ve been borrowing against Victor\u2019s name behind his back.' },
+  { alibi: 'I was in the conservatory, smoking. The rain cut my walk short.',
+    secret: 'I know where the ledger really is, and I\u2019ve been thinking about that.' },
+  { alibi: 'I was in the pantry seeing to the decanters. One drink for the road.',
+    secret: 'I\u2019ve been meeting Victor\u2019s "associate" — and I\u2019d rather you didn\u2019t.' },
+];
+
+const ROOMS = ['the library', 'the conservatory', 'the card room', 'the billiard room', 'the sunroom', 'the pantry'];
+const HOURS = ['nine', 'ten', 'eleven', 'midnight'];
+
+/* --- the evidence --- */
+const GENUINE_CLUES = [
+  'The study window was latched from the inside. {name} says they never went near it.',
+  'A wet shoe-print, size ten, ran from the safe to the door — then stopped dead. There was no exit.',
+  'The missing ledger page smelled of pipe ash. {name}\u2019s pipe was the only one lit all night.',
+  'The safe was opened with the combination. Only Victor — and {name} — ever knew it.',
+  'Two sips of brandy, gone cold on the sideboard. The victim poured for a guest who stayed very late.',
+  'Mud on the rug, but none on the step. Whoever tracked it crossed the study, not the hall.',
+];
+const PLANTED_CLUES = [
+  'A houseguest swears the voices raised in the corridor were {name}\u2019s, and the victim\u2019s.',
+  'The cook recalls {name} in the pantry that night — "looking for something."',
+  'Someone saw {name} slip Victor a note just before the lights went out.',
+  'The gardener says {name} stood out in the rain for an age. An age.',
+  'A cufflink from {name}\u2019s coat was found beside the safe.',
+  'The chauffeur swears {name}\u2019s car was due back at midnight. It never came back.',
+];
+
+/* --- what the bots say on the floor --- */
+const INNOCENT_LINES = [
+  'I was in {room} from {hour} till {hour}. I\u2019ve nothing to hide, detective.',
+  'I\u2019ve told you my piece. Now who\u2019s going to stop performing and start talking?',
+  'Poor Victor. He made a great many enemies, but I\u2019m not among them.',
+  'I keep thinking about {other}. {other} had reasons, and {other} had the nerve.',
+  'I\u2019d trust the evidence over anyone\u2019s pretty story. Including my own.',
+  'I was alone for a while. Grief does strange things to a person — to all of us.',
+];
+const MURDERER_LINES = [
+  'I wouldn\u2019t put too much weight on rumour. Questions are for people with something to hide.',
+  'I\u2019ll say what no one else will — {other} was unsteady all night. I\u2019m sorry to be the one to say it.',
+  'I was in {room}, and I\u2019ll say it again, and I\u2019ll say it calmly. I\u2019ve nothing to answer for.',
+  'Careful, detective. The wrong accusation in this house is a bullet with no gun behind it.',
+  'I\u2019m as shocked as any of you. Which is more than {other} can say for themselves.',
+  'I didn\u2019t kill Victor. But I\u2019ll tell you who did, if you\u2019re man enough to hear it.',
+];
+const MURDERER_CLUE_DEFLECT = 'That "evidence"? Half the city\u2019s prints are in that house. It proves nothing at all.';
+const INNOCENT_CLUE_NOTE = 'That clue keeps haunting me. It fits too well — and I don\u2019trust a thing that fits.';
+const INNOCENT_DEFEND_SELF = 'Me? That clue is twisted. I was elsewhere, and I\u2019ll prove it to your face.';
+const MURDERER_ACCUSE_NOTE = 'If you ask me, {other} has been lying about where they were. I noticed it at dinner.';
+
+/* Build the six suspects: keep the humans who joined, fill the rest with bots. */
+function buildSuspects(players) {
+  const suspects = players.slice(0, SUSPECT_MAX).map((p) => {
+    if (p.isBot) return p;
+    const f = pick(GUEST_FLAVOR);
+    return { ...p, trait: 'a houseguest', alibi: f.alibi, secret: f.secret };
+  });
+  while (suspects.length < SUSPECT_MAX) {
+    const used = suspects.map((s) => s.avatar);
+    const free = BOT_PERSONAS.filter((p) => !used.includes(p.avatar));
+    const persona = free.length ? pick(free) : pick(BOT_PERSONAS);
+    suspects.push({ id: uid(), name: persona.name, avatar: persona.avatar, isBot: true,
+      trait: persona.trait, alibi: persona.alibi, secret: persona.secret });
+  }
+  return suspects.slice(0, SUSPECT_MAX);
+}
+
+/* 3 genuine clues (physical) point at the murderer, 3 planted (hearsay) frame innocents. */
+function generateClues(suspects, murdererId) {
+  const murderer = suspects.find((s) => s.id === murdererId);
+  const innocents = suspects.filter((s) => s.id !== murdererId);
+  const clues = [];
+  for (const tpl of shuffle(GENUINE_CLUES).slice(0, 3)) {
+    clues.push({ text: tpl.replaceAll('{name}', murderer.name), pointsTo: murdererId, genuine: true });
+  }
+  const targets = shuffle(innocents).slice(0, 3);
+  const planted = shuffle(PLANTED_CLUES);
+  for (let i = 0; i < 3; i++) {
+    clues.push({ text: planted[i].replaceAll('{name}', targets[i].name), pointsTo: targets[i].id, genuine: false });
+  }
+  return shuffle(clues);
+}
+
+/* A bot's line on the floor. The murderer deflects; the innocent talks straight. */
+function botLineFor(speaker, suspects, murdererId, lastClue) {
+  const isMurderer = speaker.id === murdererId;
+  const other = pick(suspects.filter((s) => s.id !== speaker.id));
+  const fill = (str) => str
+    .replaceAll('{other}', other.name)
+    .replaceAll('{room}', pick(ROOMS))
+    .replaceAll('{hour}', pick(HOURS));
+
+  if (lastClue && Math.random() < 0.6) {
+    if (lastClue.pointsTo === speaker.id) {
+      return fill(isMurderer ? MURDERER_CLUE_DEFLECT : INNOCENT_DEFEND_SELF);
+    }
+    const base = fill(pick(isMurderer ? MURDERER_LINES : INNOCENT_LINES));
+    return isMurderer ? base : base + ' ' + fill(INNOCENT_CLUE_NOTE);
+  }
+  return fill(pick(isMurderer ? MURDERER_LINES : INNOCENT_LINES));
+}
+
+/* Who a bot accuses. Innocents follow the (noisy) evidence; the murderer frames someone. */
+function botAccusation(voter, suspects, murdererId, susp) {
+  const others = suspects.filter((s) => s.id !== voter.id);
+  if (voter.id === murdererId) return pick(others).id;
+  const ranked = others.slice().sort((a, b) => (susp[b.id] || 0) - (susp[a.id] || 0));
+  if (Math.random() < 0.2 && ranked[1]) return ranked[1].id; // humans misread the room
+  return ranked[0].id;
+}
+
+function tallyVotes(accusations, murdererId) {
+  const counts = {};
+  for (const accused of Object.values(accusations)) counts[accused] = (counts[accused] || 0) + 1;
+  let accusedId = null, best = -1;
+  for (const id of Object.keys(counts)) {
+    if (counts[id] > best || (counts[id] === best && Math.random() < 0.5)) { accusedId = id; best = counts[id]; }
+  }
+  return { accusedId, caught: accusedId === murdererId, counts };
 }
 
 /* ---------------- prefs ---------------- */
@@ -1738,6 +2692,15 @@ function initTV() {
     if (e.target.id !== 'btn-back' && typingTimer) finishBriefing();
   });
 
+  // --- chapter one: the case screen (host-driven) ---
+  $('#btn-add-bot').addEventListener('click', addBot);
+  $('#btn-clue').addEventListener('click', revealNextClue);
+  $('#btn-floor').addEventListener('click', openFloor);
+  $('#btn-accuse-phase').addEventListener('click', callAccusations);
+  $('#btn-votes').addEventListener('click', takeVotes);
+  $('#btn-new-case').addEventListener('click', returnToLobby);
+  $('#btn-close-case').addEventListener('click', () => { Sound.click(360); leaveRoom(); });
+
   $('#btn-copy-code').addEventListener('click', (e) =>
     copyText(Game.code || '', e.currentTarget, 'COPIED'));
   $('#btn-copy-link').addEventListener('click', (e) =>
@@ -1785,6 +2748,49 @@ function initPhone() {
   $('#btn-phone-leave').addEventListener('click', () => {
     Sound.click(360);
     leaveRoom();
+  });
+
+  // --- chapter one: the case screen (phone) ---
+  $('#btn-pg-leave').addEventListener('click', () => {
+    Sound.click(360);
+    leaveRoom();
+  });
+
+  // the phone game body is rebuilt every render, so use delegation
+  const pgBody = $('#pg-body');
+  pgBody.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-act], .suspect.tap, #btn-pg-accuse, #btn-pg-chat-send');
+    if (!el) return;
+
+    // tap a suspect in the accusation grid
+    if (el.classList.contains('suspect')) {
+      Game.accuseTarget = el.dataset.id;
+      Sound.click(620);
+      renderPhoneGame();
+      return;
+    }
+    if (el.id === 'btn-pg-accuse' && Game.accuseTarget) {
+      sendAccuse(Game.accuseTarget);
+      return;
+    }
+    if (el.id === 'btn-pg-chat-send') {
+      const inp = $('#pg-chat-input');
+      if (inp && inp.value.trim()) { sendChat(inp.value); inp.value = ''; }
+      return;
+    }
+
+    const act = el.dataset.act;
+    if (act === 'rumor-open') { Game.rumorSel = ''; Sound.click(400); renderPhoneGame(); }
+    else if (act === 'rumor-pick') { Game.rumorSel = el.dataset.id; Sound.click(500); renderPhoneGame(); }
+    else if (act === 'rumor-plant') { sendRumor(el.dataset.id); }
+    else if (act === 'rumor-cancel') { Game.rumorSel = null; Sound.click(360); renderPhoneGame(); }
+  });
+  pgBody.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && e.target.id === 'pg-chat-input') {
+      e.preventDefault();
+      const inp = $('#pg-chat-input');
+      if (inp && inp.value.trim()) { sendChat(inp.value); inp.value = ''; }
+    }
   });
 }
 
