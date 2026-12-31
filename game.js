@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.4.8
+   big-screen build v0.5.0
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -1817,6 +1817,7 @@ function onHostMessage(m) {
         if (s.phase === 'discussion' && pa && pa.to === m.id) {
           // the witness stand: this line is the answer to the question
           s.case.pendingAnswer = null;
+          clearTimeout(Game.witnessTimer);
           addChat(sender, text, 'answer');
           broadcastState();
         } else {
@@ -1854,7 +1855,9 @@ function handleRumor(m) {
   if (!target || target.id === m.id) return;
   Game.rumorPlanted = true;
   s.case.rumorPlanted = true;
-  Game.localSusp[target.id] = (Game.localSusp[target.id] || 0) + 2;
+  // the whisper lands on the whole room: it lifts the target and drags
+  // suspicion off the murderer, giving the room a new name to lean on
+  rumorShiftInto(Game.localSusp, s.players, Game.localMurdererId, target.id);
   const me = s.players.find((p) => p.id === m.id);
   if (me) {
     addChat(me, `I hesitate to say it\u2026 but I saw ${target.name} loitering near the study that night. Draw your own conclusions.`);
@@ -1917,6 +1920,8 @@ function handleQuestion(m) {
   if (!s || s.phase !== 'discussion' || !s.case) return;
   const asked = s.case.asked || (s.case.asked = {});
   if (asked[m.id]) return; // one question per detective, per case
+  // no second question while a witness is already on the stand
+  if (s.case.pendingAnswer) return;
   const asker = s.players.find((p) => p.id === m.id);
   const target = s.players.find((p) => p.id === m.to);
   if (!asker || !target || target.id === m.id) return;
@@ -1926,7 +1931,9 @@ function handleQuestion(m) {
     // the answer lands after a beat — the room leans in
     setTimeout(() => {
       const st = Game.state;
-      if (!st || st.phase !== 'discussion' || !st.case) return;
+      // the answer lands even if the floor slipped into the naming - it is
+      // still on the record, and the room still hears it if it can
+      if (!st || st.phase === 'verdict' || !st.case) return;
       const t = st.players.find((p) => p.id === target.id);
       if (!t) return;
       addChat(t, botAnswerFor(t, st.players), 'answer');
@@ -1935,8 +1942,25 @@ function handleQuestion(m) {
   } else {
     // a human turns and faces the floor: their phone becomes the stand
     s.case.pendingAnswer = { from: m.id, to: target.id };
+    scheduleWitnessTimeout();
   }
   broadcastState();
+}
+
+/* a witness who never answers hangs the floor open and swallows the next line
+   they type. Fifteen seconds of silence and the house speaks for them. */
+function scheduleWitnessTimeout() {
+  const s = Game.state;
+  if (!s || !s.case) return;
+  clearTimeout(Game.witnessTimer);
+  Game.witnessTimer = setTimeout(() => {
+    const st = Game.state;
+    if (!st || !st.case || !st.case.pendingAnswer || st.phase !== 'discussion') return;
+    const w = st.players.find((p) => p.id === st.case.pendingAnswer.to);
+    st.case.pendingAnswer = null;
+    if (w) addChat(HOUSE, w.name + ' keeps their counsel. THE WITNESS STAYS SILENT.');
+    broadcastState();
+  }, 15000);
 }
 
 /* the suspect's answer: innocents speak for themselves; the murderer
@@ -1993,8 +2017,8 @@ function revealNextClue() {
   if (s.case.cluesRevealed >= s.case.clues.length) return;
   s.case.cluesRevealed++;
   const clue = s.case.clues[s.case.cluesRevealed - 1];
-  // the bots weigh physical evidence (genuine) more than hearsay (planted)
-  Game.localSusp[clue.pointsTo] = (Game.localSusp[clue.pointsTo] || 0) + (clue.genuine ? 2 : 1);
+  // every innocent detective weighs the fresh exhibit on their private board
+  weighClueInto(Game.localSusp, s.players, Game.localMurdererId, clue);
   Sound.click(520);
   broadcastState();
   // one bot mutters about the fresh clue
@@ -2039,7 +2063,7 @@ function takeVotes() {
       Game.localAccusations[p.id] = botAccusation(p, s.players, Game.localMurdererId, Game.localSusp);
     }
   }
-  const result = tallyVotes(Game.localAccusations, Game.localMurdererId);
+  const result = tallyVotes(Game.localAccusations, Game.localMurdererId, s.case.pins);
   s.case.revealed = true;
   s.case.murdererId = Game.localMurdererId;
   s.case.votes = { ...Game.localAccusations };
@@ -2483,10 +2507,11 @@ function renderVerdictPanel(el, s, c) {
   el.textContent = '';
   const murderer = s.players.find((p) => p.id === c.murdererId);
   const caught = c.result && c.result.caught;
+  const mistrial = c.result && c.result.mistrial;
 
   const title = document.createElement('div');
   title.className = 'verdict-title';
-  title.textContent = caught ? 'CASE CLOSED' : 'THE MURDERER WALKS FREE';
+  title.textContent = mistrial ? 'MISTRIAL' : caught ? 'CASE CLOSED' : 'THE MURDERER WALKS FREE';
   el.appendChild(title);
 
   const reveal = document.createElement('div');
@@ -2929,14 +2954,24 @@ function renderPhoneGame() {
     const mine = c.votes ? c.votes[Net.myId] : null;
     const you = document.createElement('div');
     you.className = 'hint verdict-you';
-    if (!mine) {
+    const mistrial = c.result && c.result.mistrial;
+    const caught = c.result && c.result.caught;
+    const myRole = Game.myRole ? Game.myRole.role : 'innocent';
+    if (mistrial) {
+      you.textContent = 'THE ROOM COULD NOT AGREE. A MISTRIAL - THE MURDERER WALKS.';
+    } else if (myRole === 'murderer') {
+      you.textContent = caught
+        ? 'THE ROOM SAW THROUGH YOU. THERE WAS NO ESCAPE.'
+        : 'YOU WALKED FREE. THE RAIN WILL REMEMBER.';
+    } else if (!mine) {
       you.textContent = 'YOU KEPT YOUR COUNSEL TO THE END.';
     } else if (mine === c.murdererId) {
       you.textContent = 'YOU NAMED THE MURDERER. THEY WILL REMEMBER YOUR NAME.';
     } else {
       const named = s.players.find((p) => p.id === mine);
       you.textContent =
-        'YOU NAMED ' + (named ? named.name : '??????') + '. THE WRONG FACE WALKS.';
+        'YOU NAMED ' + (named ? named.name : '??????') +
+        (caught ? ' - BUT THE ROOM FOUND THE TRUTH.' : '. THE WRONG FACE WALKS.');
     }
     box.appendChild(you);
     body.appendChild(box);
@@ -3398,7 +3433,7 @@ function startGame() {
 
   // host-only secrets (never travel in the public state until the verdict)
   Game.localMurdererId = murdererId;
-  Game.localSusp = {};
+  Game.localSusp = seedSuspicion(suspects); // every seat is dealt a private hunch
   Game.localAccusations = {};
   Game.rumorPlanted = false;
   Game.localAlibi = {}; // host-only: each suspect's stated alibi, for answers
@@ -3495,6 +3530,8 @@ function resetCaseState() {
   Game.rumorPlanted = false;
   clearTimeout(Game.botTimer);
   Game.botTimer = null;
+  clearTimeout(Game.witnessTimer);
+  Game.witnessTimer = null;
   stopIntro();
   stopTyping();
   Game.introStep = 0;
@@ -3666,7 +3703,7 @@ const PLANTED_CLUES = [
   { room: 'the pantry', text: 'The cook recalls {name} in the pantry that night — "looking for something."' },
   { room: null, text: 'Someone saw {name} slip Victor a note just before the lights went out.' },
   { room: null, text: 'The gardener says {name} stood out in the rain for an age. An age.' },
-  { room: 'the study', text: 'A cufflink from {name}\u2019s coat was found beside the safe.' },
+  { room: 'the study', text: 'Someone swears they picked a cufflink up beside the safe - and names {name} as its owner.' },
   { room: null, text: 'The chauffeur swears {name}\u2019s car was due back at midnight. It never came back.' },
 ];
 
@@ -3797,21 +3834,101 @@ function botLineFor(speaker, suspects, murdererId, lastClue, recent) {
   return line;
 }
 
-/* Who a bot accuses. Innocents follow the (noisy) evidence; the murderer frames someone. */
-function botAccusation(voter, suspects, murdererId, susp) {
-  const others = suspects.filter((s) => s.id !== voter.id);
-  if (voter.id === murdererId) return pick(others).id;
-  const ranked = others.slice().sort((a, b) => (susp[b.id] || 0) - (susp[a.id] || 0));
-  if (Math.random() < 0.2 && ranked[1]) return ranked[1].id; // humans misread the room
-  return ranked[0].id;
+/* ---------------- the room's private theories ----------------
+   The bots are reliable detectives, not oracles. Each innocent weighs the
+   evidence with a private suspicion - some don't trust a thing that fits too
+   well, some over-read a frame - and every seat is dealt a gut hunch toward
+   one suspect before the first exhibit is even pulled. The noise is the whole
+   point: the bloc can be wrong, the verdict stays uncertain, and a good human
+   murderer can genuinely turn the room. */
+const SUSPECT_NOISE = {
+  doubtGenuine: 0.44,   // a detective discounts a genuine exhibit that "fits too well"
+  halfGenuine: 0.20,    // ...or only half-believes it
+  overReadPlanted: 0.44,// ...or over-reads a planted frame as fact
+  hunchWeight: 2,       // a private pull toward one suspect, whatever the evidence says
+  misread: 0.08,        // outright loses the thread and names at random
+  rumorLift: 4,         // the murderer's whisper lifts its target this much
+  rumorDrag: 2,         // ...and drags suspicion off the murderer this much
+};
+
+/* Deal every seat a gut hunch: a private pull toward one other suspect, seeded
+   before the first clue, so no two detectives read the same room. */
+function seedSuspicion(suspects) {
+  const susp = {};
+  for (const s of suspects) {
+    const others = suspects.filter((o) => o.id !== s.id);
+    if (others.length) susp[s.id] = { [pick(others).id]: SUSPECT_NOISE.hunchWeight };
+  }
+  return susp;
 }
 
-function tallyVotes(accusations, murdererId) {
+/* Fold one fresh exhibit into every innocent detective's private board. Pure -
+   the same routine runs in the game and in the headless balance sim. */
+function weighClueInto(susp, suspects, murdererId, clue) {
+  for (const s of suspects) {
+    if (s.id === murdererId) continue;
+    const mine = susp[s.id] || (susp[s.id] = {});
+    let w = clue.genuine ? 2 : 1;
+    const r = Math.random();
+    if (clue.genuine) {
+      if (r < SUSPECT_NOISE.doubtGenuine) continue; // they don't buy it at all
+      if (r < SUSPECT_NOISE.doubtGenuine + SUSPECT_NOISE.halfGenuine) w = 1;
+    } else if (r < SUSPECT_NOISE.overReadPlanted) {
+      w = 2; // a frame read as fact
+    }
+    mine[clue.pointsTo] = (mine[clue.pointsTo] || 0) + w;
+  }
+}
+
+/* The murderer's whisper lands on the whole room: it lifts the target and drags
+   suspicion off the murderer. Strong enough to matter - not a giveaway. */
+function rumorShiftInto(susp, suspects, murdererId, targetId) {
+  for (const s of suspects) {
+    if (s.id === murdererId) continue;
+    const mine = susp[s.id] || (susp[s.id] = {});
+    mine[targetId] = (mine[targetId] || 0) + SUSPECT_NOISE.rumorLift;
+    mine[murdererId] = Math.max(0, (mine[murdererId] || 0) - SUSPECT_NOISE.rumorDrag);
+  }
+}
+
+/* Who a bot accuses. Innocents follow their private board - evidence and hunch -
+   with a little jitter so even a clear read can slip; the murderer frames someone. */
+function botAccusation(voter, suspects, murdererId, susp) {
+  const others = suspects.filter((s) => s.id !== voter.id);
+  if (!others.length) return voter.id;
+  if (voter.id === murdererId) return pick(others).id;
+  const mine = (susp && susp[voter.id]) || {};
+  if (Math.random() < SUSPECT_NOISE.misread) return pick(others).id;
+  const scored = others.map((s) => ({ id: s.id, score: (mine[s.id] || 0) + Math.random() * 0.4 }));
+  scored.sort((a, b) => b.score - a.score);
+  return scored[0].id;
+}
+
+function tallyVotes(accusations, murdererId, pins) {
   const counts = {};
   for (const accused of Object.values(accusations)) counts[accused] = (counts[accused] || 0) + 1;
-  let accusedId = null, best = -1;
+  let accusedId = null, best = -1, tied = false;
   for (const id of Object.keys(counts)) {
-    if (counts[id] > best || (counts[id] === best && Math.random() < 0.5)) { accusedId = id; best = counts[id]; }
+    if (counts[id] > best) { accusedId = id; best = counts[id]; tied = false; }
+    else if (counts[id] === best) tied = true;
+  }
+  // a dead heat is broken by the board: the suspect the room has pinned the
+  // most theories on is the one the house leans toward. No pins, no consensus:
+  // a mistrial, and the murderer walks. No coin flips, no arbitrary winner.
+  if (tied) {
+    const pinCounts = {};
+    for (const pin of pins || []) pinCounts[pin.to] = (pinCounts[pin.to] || 0) + 1;
+    const tiedIds = Object.keys(counts).filter((id) => counts[id] === best);
+    let top = null, topPins = -1, forTop = 0;
+    for (const id of tiedIds) {
+      const pc = pinCounts[id] || 0;
+      if (pc > topPins) { top = id; topPins = pc; forTop = 1; }
+      else if (pc === topPins) forTop++;
+    }
+    if (top && topPins > 0 && forTop === 1) {
+      return { accusedId: top, caught: top === murdererId, counts };
+    }
+    return { accusedId: null, caught: false, mistrial: true, counts };
   }
   return { accusedId, caught: accusedId === murdererId, counts };
 }
