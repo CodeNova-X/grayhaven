@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.6.2
+   big-screen build v0.6.3
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -1076,7 +1076,8 @@ const Music = {
       this.melMap = new Map(this.melody.map(([s, f, d]) => [s, [f, d]]));
       this.counterMap = new Map(this.counter.map(([s, f, d]) => [s, [f, d]]));
       this.playing = true;
-      this.step = 0;
+      // the step is deliberately NOT reset here: a switched-in score resumes
+      // where the loop left off instead of restarting from the top
       this.nextTime = Sound.ctx.currentTime + 0.12;
       this.timer = setInterval(() => this.pump(), 60);
       this.pump();
@@ -1120,7 +1121,7 @@ const Music = {
    seamless — the track never empties out and never clicks. If the file
    cannot be loaded, it falls back to the code score so the house is never
    silent. The owner can A/B this against the procedural score.            */
-const TRACK_SRC = 'music/noir.mp3?v=62';
+const TRACK_SRC = 'music/noir.mp3?v=63';
 const Track = {
   buffer: null,
   bus: null,
@@ -1278,14 +1279,27 @@ function stopMusic() {
   Music.stop();
 }
 
-function toggleMusicMode() {
-  Game.musicMode = Game.musicMode === 'track' ? 'code' : 'track';
-  try { localStorage.setItem('gh-music', Game.musicMode); } catch {}
+/* Smooth A/B: bring the incoming score up while the outgoing one is still
+   down-fading, so the switch morphs instead of hole-and-restart. Each engine
+   keeps its own place — the code score resumes where the loop left off — so
+   neither version lurches back to the top when you flip. */
+function switchMusic(toMode) {
+  if (toMode === Game.musicMode) return;
+  Game.musicMode = toMode;
+  try { localStorage.setItem('gh-music', toMode); } catch {}
   updateMusicButtons();
-  if (Sound.on) {
-    stopMusic();
-    startMusic();
+  if (!Sound.on) return;
+  if (toMode === 'code') {
+    Music.start(); // up: the code score fades its notes in
+    Track.stop();  // down: the recording ramps out underneath
+  } else {
+    Track.start(); // up: the recording swells in
+    Music.stop();  // down: the code score ramps out underneath
   }
+}
+
+function toggleMusicMode() {
+  switchMusic(Game.musicMode === 'track' ? 'code' : 'track');
 }
 
 function updateMusicButtons() {
