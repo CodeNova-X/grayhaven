@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.5.0
+   big-screen build v0.5.1
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -819,13 +819,49 @@ const Sound = {
   },
 };
 
-/* ---------------- music: a procedural 8-bit noir loop ----------------
+/* ---------------- the score: a dense procedural noir loop ----------------
    No audio files — every note is scheduled with WebAudio.
-   A minor, 66 BPM, one 32-step (4-bar) loop: Am | F | C | E7.
-   Channels: triangle bass, quiet square arpeggio, square melody with a
-   muffled dotted-eighth echo (the "rain on the window"), and soft noise
-   ticks for a brushed-drum feel. The G# in the E7 bar leans toward the
-   tonic so the loop resolves when it starts over.                        */
+   A minor, 66 BPM, one 32-step (4-bar) loop: Am9 | Fmaj7 | Cadd9 | E7.
+   The track never empties out: a sustained pad swells under every bar, a
+   walking bass moves on every beat with a semitone approach into the next
+   chord, a quiet ninth-tinted arpeggio pulses on every eighth, and the
+   melody is legato — its notes overlap so the line never lifts off. A low
+   boom marks each bar (the dread under the floor) and brushed ticks keep
+   the brushed-drum feel. The G# in the E7 bar is the leading tone: it is
+   held across the loop boundary and resolves to the tonic A when the
+   score starts over.                                                     
+
+   The score data lives at top level so the headless harness can verify it
+   (coverage: every step of the loop has something sounding under it).   */
+const NOIR_CHORDS = [
+  // bass: root | fifth (above) | lead: semitone approach into the next bar
+  // arp: chord tones incl. the color tone (9th / maj7 / b7); pad: sustained
+  { bass: 110.00, fifth: 164.81, lead: 82.41,
+    arp: [220.00, 261.63, 329.63, 246.94], pad: [220.00, 261.63, 329.63] }, // Am9
+  { bass: 87.31, fifth: 130.81, lead: 123.47,
+    arp: [174.61, 220.00, 261.63, 329.63], pad: [174.61, 220.00, 261.63] }, // Fmaj7
+  { bass: 130.81, fifth: 196.00, lead: 87.31,
+    arp: [196.00, 261.63, 329.63, 293.66], pad: [164.81, 196.00, 261.63] }, // Cadd9
+  { bass: 82.41, fifth: 123.47, lead: 103.83,
+    arp: [164.81, 207.65, 246.94, 293.66], pad: [207.65, 246.94, 293.66] }, // E7
+];
+const NOIR_ARP_PAT = [0, 1, 2, 3, 2, 3, 1, 2];
+// [step, freq, durInSteps] — 32 steps per loop (8 eighth-notes per bar).
+// Consecutive notes overlap: the melody is one continuous line.
+const NOIR_MELODY = [
+  [0, 440.00, 4],   // A4 — the tonic, open
+  [4, 523.25, 2],   // C5
+  [6, 493.88, 2],   // B4 — the ninth over Am
+  [8, 440.00, 4],   // A4
+  [12, 349.23, 2],  // F4
+  [14, 329.63, 2],  // E4 — the maj7 over F
+  [16, 392.00, 3],  // G4 — the fifth over C
+  [19, 440.00, 3],  // A4 — the ninth over C
+  [22, 523.25, 2],  // C5 — the root over C
+  [24, 493.88, 3],  // B4 — the fifth over E7
+  [27, 415.30, 5],  // G#4 — held across the loop; resolves to A4
+];
+
 const Music = {
   playing: false,
   timer: null,
@@ -837,25 +873,9 @@ const Music = {
   echoNodes: [],
   melMap: null,
 
-  // bass: [root, fifth]; arp: chord tones, one octave-ish up
-  chords: [
-    { bass: 110.00, fifth: 82.41, arp: [220.00, 261.63, 329.63, 440.00] }, // Am
-    { bass: 87.31, fifth: 130.81, arp: [174.61, 220.00, 261.63, 349.23] }, // F
-    { bass: 130.81, fifth: 98.00, arp: [196.00, 261.63, 329.63, 392.00] }, // C
-    { bass: 82.41, fifth: 123.47, arp: [164.81, 207.65, 246.94, 293.66] }, // E7
-  ],
-  arpPat: [0, 1, 2, 3, 2, 1, 0, 1],
-  // [step, freq, durInSteps] — 32 steps per loop (8 eighth-notes per bar)
-  melody: [
-    [0, 220.00, 6],  // A3
-    [6, 329.63, 2],  // E4
-    [8, 261.63, 4],  // C4
-    [14, 220.00, 2], // A3
-    [16, 329.63, 6], // E4
-    [22, 392.00, 2], // G4
-    [24, 246.94, 4], // B3
-    [30, 207.65, 2], // G#3 — leans home
-  ],
+  chords: NOIR_CHORDS,
+  arpPat: NOIR_ARP_PAT,
+  melody: NOIR_MELODY,
 
   stepDur() {
     return 60 / this.bpm / 2; // eighth-note
@@ -921,6 +941,7 @@ const Music = {
     o.stop(t + dur + 0.1);
   },
 
+  /* a soft brushed-drum tick */
   tick(t, gain) {
     try {
       const ctx = Sound.ctx;
@@ -940,24 +961,69 @@ const Music = {
     } catch {}
   },
 
+  /* the sustained pad: detuned triangles swelling under the whole bar —
+     the glue that keeps the track from ever emptying out */
+  pad(freqs, t, dur) {
+    const ctx = Sound.ctx;
+    for (const f of freqs) {
+      const o = ctx.createOscillator();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(f, t);
+      o.detune.setValueAtTime(rand(-5, 5), t);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.linearRampToValueAtTime(0.026, t + 0.35); // slow swell, no click
+      g.gain.setValueAtTime(0.026, t + dur - 0.35);
+      g.gain.linearRampToValueAtTime(0.0001, t + dur);
+      o.connect(g);
+      g.connect(this.bus);
+      o.start(t);
+      o.stop(t + dur + 0.05);
+    }
+  },
+
+  /* the low boom on every bar — sine diving 58 -> 36 Hz, felt not heard */
+  boom(t) {
+    try {
+      const ctx = Sound.ctx;
+      const o = ctx.createOscillator();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(58, t);
+      o.frequency.exponentialRampToValueAtTime(36, t + 0.4);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.05, t + 0.03);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.55);
+      o.connect(g);
+      g.connect(this.bus);
+      o.start(t);
+      o.stop(t + 0.6);
+    } catch {}
+  },
+
   playStep(step, t) {
     const sd = this.stepDur();
     const bar = Math.floor(step / 8);
     const e = step % 8;
     const ch = this.chords[bar];
 
-    // bass on beats 1 and 3
-    if (e === 0) this.tone(ch.bass, t, 'triangle', 0.12, sd * 1.9, 500, false);
-    if (e === 4) this.tone(ch.fifth, t, 'triangle', 0.09, sd * 1.7, 500, false);
+    // the pad swells under the whole bar
+    if (e === 0) this.pad(ch.pad, t, sd * 8);
 
-    // quiet arpeggio pulse
-    this.tone(ch.arp[this.arpPat[e]], t, 'square', 0.016, sd * 0.55, 1300, false);
+    // walking bass: root, fifth, then a semitone approach into the next bar
+    if (e === 0) this.tone(ch.bass, t, 'triangle', 0.10, sd * 3.7, 500, false);
+    if (e === 4) this.tone(ch.fifth, t, 'triangle', 0.075, sd * 3.7, 500, false);
+    if (e === 7) this.tone(ch.lead, t, 'triangle', 0.06, sd * 0.95, 500, false);
 
-    // melody (gets the echo)
+    // quiet ninth-tinted arpeggio pulse on every eighth
+    this.tone(ch.arp[this.arpPat[e]], t, 'square', 0.015, sd * 0.55, 1300, false);
+
+    // the legato melody (gets the echo) — notes overlap, the line never lifts
     const m = this.melMap.get(step);
-    if (m) this.tone(m[0], t, 'square', 0.06, m[1] * sd * 0.92, 2400, true);
+    if (m) this.tone(m[0], t, 'square', 0.055, m[1] * sd * 1.06, 2200, true);
 
-    // soft brushed ticks
+    // the dread under the floor, and the brushed ticks
+    if (e === 0) this.boom(t);
     if (e === 2) this.tick(t, 0.01);
     if (e === 6) this.tick(t, 0.014);
   },
@@ -2336,6 +2402,43 @@ function renderEvidenceList(el, c) {
   });
 }
 
+/* the murmur ticker: while the exhibits are being pulled the chat log is
+   dark, but the bots are still talking about the fresh clue — one line at
+   a time, under the evidence list, so the room is never silently waiting. */
+function renderMurmurTicker(c) {
+  let box = $('#murmur-box');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'murmur-box';
+    box.className = 'murmur-box hidden';
+    const list = $('#evidence-list');
+    list.parentNode.insertBefore(box, list.nextSibling);
+  }
+  const chat = c.chat || [];
+  const last = chat.length ? chat[chat.length - 1] : null;
+  const key = last ? c.id + ':' + last.id : 'none';
+  if (box.dataset.mKey === key) return; // the heartbeat re-renders must not restart it
+  box.dataset.mKey = key;
+  box.textContent = '';
+  if (!last) {
+    box.classList.add('hidden');
+    return;
+  }
+  box.classList.remove('hidden');
+  const tag = document.createElement('span');
+  tag.className = 'murmur-tag';
+  tag.textContent = 'THE ROOM MUTTERS';
+  box.appendChild(tag);
+  const who = document.createElement('span');
+  who.className = 'murmur-who';
+  who.textContent = last.name;
+  box.appendChild(who);
+  const tx = document.createElement('span');
+  tx.className = 'murmur-text';
+  tx.textContent = last.text;
+  box.appendChild(tx);
+}
+
 /* ---------------- story mode: the stage ----------------
    The big screen's discussion view: the whole cast stands in a row,
    the current speaker is under the spotlight, and their line types
@@ -2633,7 +2736,10 @@ function renderGame() {
   boardBox.classList.toggle('hidden', s.phase !== 'discussion');
 
   if (s.phase === 'intro') renderIntroFrame(introBox);
-  if (s.phase === 'evidence') renderEvidenceList($('#evidence-list'), c);
+  if (s.phase === 'evidence') {
+    renderEvidenceList($('#evidence-list'), c);
+    renderMurmurTicker(c); // the bots still whisper while the log is dark
+  }
   if (s.phase === 'discussion') {
     renderStage($('#stage'), s, c);
     renderChatLog($('#chat-log'), c.chat, s.players);

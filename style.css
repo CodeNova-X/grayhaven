@@ -1,6 +1,6 @@
 /* ============================================================
    GRAYHAVEN — pixel noir murder mystery
-   big-screen build v0.5.0 — monochrome, rain, CRT
+   big-screen build v0.5.1 — monochrome, rain, CRT
    ============================================================ */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -628,6 +628,47 @@ body {
 
 @keyframes slamIn {
   0% { opacity: 0; transform: scale(1.05) translateY(-8px); }
+  100% { opacity: 1; transform: none; }
+}
+
+/* the murmur ticker — bot chatter under the evidence list while the
+   chat log is dark (the case is being pulled, the room is not silent) */
+.murmur-box {
+  display: flex;
+  gap: 10px;
+  align-items: baseline;
+  margin-top: 12px;
+  background: #0a0a0d;
+  border: 2px solid var(--line);
+  padding: 10px 12px;
+  animation: murmurIn 0.5s ease-out;
+}
+
+.murmur-tag {
+  flex-shrink: 0;
+  font-size: 7px;
+  color: var(--ink);
+  background: #16161b;
+  padding: 4px 5px;
+  letter-spacing: 0.08em;
+}
+
+.murmur-who {
+  flex-shrink: 0;
+  font-size: 8px;
+  color: var(--mid);
+  letter-spacing: 0.06em;
+}
+
+.murmur-text {
+  font-size: 8px;
+  color: var(--paper);
+  line-height: 1.9;
+  letter-spacing: 0.03em;
+}
+
+@keyframes murmurIn {
+  0% { opacity: 0; transform: translateY(4px); }
   100% { opacity: 1; transform: none; }
 }
 
