@@ -50,9 +50,10 @@ const PAL = {
   w: '#f2f2f5', // white
 };
 
-// Normalise rows to exactly 16 chars so a stray typo can't break the art.
+// Normalise rows to a common width so a stray typo can't break the art.
 function normalizeRows(rows) {
-  return rows.map((r) => (r + '................').slice(0, 16));
+  const w = Math.max(...rows.map((r) => r.length));
+  return rows.map((r) => (r + '.'.repeat(w)).slice(0, w));
 }
 
 function drawSprite(ctx, rows, x, y, scale = 1) {
@@ -69,8 +70,8 @@ function drawSprite(ctx, rows, x, y, scale = 1) {
 
 function makeAvatarCanvas(rows, scale) {
   const cv = document.createElement('canvas');
-  cv.width = 16 * scale;
-  cv.height = 16 * scale;
+  cv.width = rows[0].length * scale;
+  cv.height = rows.length * scale;
   drawSprite(cv.getContext('2d'), rows, 0, 0, scale);
   return cv;
 }
@@ -79,133 +80,391 @@ const AVATARS = [
   {
     id: 'detective',
     name: 'MARLOWE',
+    tagline: "He\u2019s solved better cases in worse weather.",
     rows: normalizeRows([
-      '................',
-      '.....kkkkkk.....',
-      '....kddddddk....',
-      '....kddddddk....',
-      '.kkkkkkkkkkkkkk.',
-      '....kppppppk....',
-      '....kpkppkpk....',
-      '....kppppppk....',
-      '....kpgmmgpk....',
-      '..kkddddddddkk..',
-      '.kdddkppppkdddk.',
-      '.kddkppppppkddk.',
-      '.kdkppppppppkdk.',
-      '.kdkppppppppkdk.',
-      '.kdkppppppppkdk.',
-      '.kkkkkkkkkkkkkk.',
+      '................................',
+      '...........kkkkkkkkkk...........',
+      '...........kddddddddk...........',
+      '...........kdkkkkkkdk...........',
+      '...........kddddddddk...........',
+      '...........kddddddddk...........',
+      '...........kggggggggk...........',
+      '......kkkkkkkkkkkkkkkkkkkk......',
+      '........kkkkkkkkkkkkkkkk........',
+      '.........kpppppppppsssk.........',
+      '.........kpppppppppsssk.........',
+      '.........kkkkkkkkkkkkkk.........',
+      '.........kpppppppppsssk..m......',
+      '.........kpppppppppsssk.m.......',
+      '.........kpppppppppsssk.........',
+      '.........kpppkkkkkkswwwww.......',
+      '..........kppppppppssk..........',
+      '...........kkppppppkk...........',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '..........ggkddddddkgg..........',
+      '..........ggdddggdddgg..........',
+      '.........kggdddggddddgk.........',
+      '........kddddddggddddddk........',
+      '.......kdddddddggdddddddk.......',
+      '......kddddddddggddddddddk......',
+      '.....kdddddddddggdddddddddk.....',
+      '....kddddddddddggddddddddddk....',
+      '...kdddddddddddggdddddddddddk...',
+      '..kkkkkkkkkkkkkggkkkkkkkkkkkkk..',
     ]),
   },
   {
     id: 'reporter',
     name: 'VIVIAN',
+    tagline: "She\u2019d trade a secret for a byline. Anyone\u2019s.",
     rows: normalizeRows([
-      '................',
-      '....kkkkkkkk....',
-      '...kddddddddk...',
-      '...kdppppppdk...',
-      '...kdkppppkdk...',
-      '...kdppppppdk...',
-      '...kdpgmmgpdk...',
-      '...kdppppppdk...',
-      '....kppppppk....',
-      '..kksssssssskk..',
-      '.kddksssssskddk.',
-      '.kddkppppppkddk.',
-      '.kdkppppppppkdk.',
-      '.kdkppppppppkdk.',
-      '.kdkppppppppkdk.',
-      '.kkkkkkkkkkkkkk.',
+      '................................',
+      '................................',
+      '................................',
+      '........dddddddddddddddd........',
+      '........dddddddddddddddd........',
+      '........dddddddddddddddd........',
+      '........dddddddddddddddd........',
+      '........dddddddddddddddd........',
+      '........dddddddddddddddd........',
+      '........ddpppppppppsssdd........',
+      '........ddpppppppppsssdd........',
+      '........ddppwwpppppkssdd........',
+      '........ddppkppppppkssdd........',
+      '........ddpppppppppsssdd........',
+      '........dkpppppppppssskd........',
+      '........dkppppggggpssskd........',
+      '..........kppppppppssk..........',
+      '...........kkppppppkk...........',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '...........kggggggggk...........',
+      '..........kggggggggggk..........',
+      '.........kggggggggggggk.........',
+      '........wwgggggggggggggk........',
+      '.......kwwggggggggggggggk.......',
+      '......kggggggggggggggggggk......',
+      '.....kggggggggggggggggggggk.....',
+      '....kggggggggggggggggggggggk....',
+      '...kggggggggggggggggggggggggk...',
+      '..kkkkkkkkkkkkkgkkkkkkkkkkkkkk..',
     ]),
   },
   {
     id: 'sergeant',
     name: 'HOLLOWAY',
+    tagline: "Twenty years on the force. He\u2019s seen this house before.",
     rows: normalizeRows([
-      '................',
-      '....kkkkkkkk....',
-      '...kkkkkkkkkk...',
-      '...kkkkwwkkkk...',
-      '..kkkkkkkkkkkk..',
-      '...kppppppppk...',
-      '...kpkppppkpk...',
-      '...kppppppppk...',
-      '...kpddddddpk...',
-      '....kppppppk....',
-      '..kkddddddddkk..',
-      '.kdddkppppkdddk.',
-      '.kddkkppppkkddk.',
-      '.kdkkppppppkkdk.',
-      '.kdkppppppppkdk.',
-      '.kkkkkkkkkkkkkk.',
+      '................................',
+      '................................',
+      '................................',
+      '..........dddddddddddd..........',
+      '..........dddddddddddd..........',
+      '..........ddddwwwwdddd..........',
+      '..........dddddddddddd..........',
+      '.........dddddddddddddd.........',
+      '.......kkkkkkkkkkkkkkkkkk.......',
+      '.........kpppppppppsssk.........',
+      '.........kpppppppppsssk.........',
+      '.........kpkkkppppkkksk.........',
+      '.........kppkppppppkssk.........',
+      '.........kpppppppppsssk.........',
+      '.........kpppppppppsssk.........',
+      '.........kpppkkkkkksssk.........',
+      '..........kppppppppssk..........',
+      '...........kkppppppkk...........',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '...........kkddkdddkk...........',
+      '..........kddddkdddddk..........',
+      '.........ggggddkdddgggg.........',
+      '........wwdddddwwddddddk........',
+      '.......kwwdddddkddddddddk.......',
+      '......kddddddddkdddddddddk......',
+      '.....kdddddddddkddddddddddk.....',
+      '....kddddddddddkdddddddddddk....',
+      '...kdddddddddddkddddddddddddk...',
+      '..kkkkkkkkkkkkkkkkkkkkkkkkkkkk..',
     ]),
   },
   {
     id: 'widow',
     name: 'CORDELIA',
+    tagline: "Mourning in black. Everyone knows why — or doesn\u2019t.",
     rows: normalizeRows([
-      '......kkkk......',
-      '....kkkkkkkk....',
-      '...kddddddddk...',
-      '...kdppppppdk...',
-      '...kdkppppkdk...',
-      '...kdppppppdk...',
-      '...kdpgmmgpdk...',
-      '....kppppppk....',
-      '.....kppppk.....',
-      '..wkwkwkwkwkwk..',
-      '..kkddddddddkk..',
-      '.kdddkppppkdddk.',
-      '.kddkppppppkddk.',
-      '.kdkppppppppkdk.',
-      '.kdkppppppppkdk.',
-      '.kkkkkkkkkkkkkk.',
+      '................................',
+      '................................',
+      '...........kkkkkkkkkk...........',
+      '...........kkkkkkkkkk...........',
+      '...........kkkkkkkkkk...........',
+      '...........kkkkkkkkkk...........',
+      '...........kkkkkkkkkk...........',
+      '......kkkkkkkkkkkkkkkkkkkk......',
+      '.........kpppppppppsssk.........',
+      '.........kpppppppppsssk.........',
+      '.........kkpkpkpkpksksk.........',
+      '.........kppwwpppppkssk.........',
+      '.........kkpkpkpkpkkksk.........',
+      '.........kpppppppppsssk.........',
+      '.........kpppppppppsssk.........',
+      '.........kppppggggpsssk.........',
+      '..........kppppppppssk..........',
+      '...........kkppppppkk...........',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '............wkwpwpw.............',
+      '...........kkwwwwwwkk...........',
+      '..........kkkkkgkkkkkk..........',
+      '.........kkkkkkgkkkkkkk.........',
+      '........kkkkkkkgkkkkkkkk........',
+      '.......kkkkkkkkgkkkkkkkkk.......',
+      '......kkkkkkkkkgkkkkkkkkkk......',
+      '.....kkkkkkkkkkgkkkkkkkkkkk.....',
+      '....kkkkkkkkkkkgkkkkkkkkkkkk....',
+      '...kkkkkkkkkkkkgkkkkkkkkkkkkk...',
+      '..kkkkkkkkkkkkkgkkkkkkkkkkkkkk..',
     ]),
   },
   {
     id: 'kid',
     name: 'SPOTTS',
+    tagline: "Too young to be here. Too knowing to be innocent.",
     rows: normalizeRows([
-      '................',
-      '.....kkkkkk.....',
-      '....kkkkkkkk....',
-      '...kkkkkkkkkk...',
-      '...kppppppppk...',
-      '...kpkppppkpk...',
-      '...kppppppppk...',
-      '...kppgmmgppk...',
-      '....kppppppk....',
-      '..kksssssssskk..',
-      '.kmmkppppppkmmk.',
-      '.ksmkppppppkmsk.',
-      '.kdkppppppppkdk.',
-      '.kdkppppppppkdk.',
-      '.kdkppppppppkdk.',
-      '.kkkkkkkkkkkkkk.',
+      '................................',
+      '................................',
+      '................................',
+      '..........gggggggggggg..........',
+      '..........ggddddddddgg..........',
+      '..........gggggggggggg..........',
+      '..........gggggggggggg..........',
+      '..........gggggggggggg..........',
+      '.......dddddddddddddddddd.......',
+      '.........kpppppppppsssk.........',
+      '.........kpppppppppsssk.........',
+      '.........kppwwpppppkssk.........',
+      '.........kppkppppppkssk.........',
+      '.........kpppppppppsssk.........',
+      '.........kpppgppppgsssk.........',
+      '.........kppppggggpsssk.........',
+      '..........kppppppppssk..........',
+      '...........kkppppppkk...........',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '...........kggggggggk...........',
+      '..........kggggggggggk..........',
+      '.........kggggggggggggk.........',
+      '........kggggggggggggggk........',
+      '.......kggggggggggggggggk.......',
+      '......kggggggggggggggggggk......',
+      '.....kggggggggggggggggggggk.....',
+      '....kggggggggggggggggggggggk....',
+      '...kggggggggggggggggggggggggk...',
+      '..kkkkkkkkkkkkkgkkkkkkkkkkkkkk..',
+    ]),
+  },
+  {
+    id: 'butler',
+    name: 'BUTLER',
+    tagline: "He kept this house\u2019s secrets. Now there\u2019s one more.",
+    rows: normalizeRows([
+      '................................',
+      '................................',
+      '................................',
+      '..........ggddddddddgg..........',
+      '.........gggggggggggggg.........',
+      '..........gggggggggggg..........',
+      '..........kkkkkkkkkkkk..........',
+      '..........kppppppppssk..........',
+      '.........kpppppppppsssk.........',
+      '.........kpppppppppsssk.........',
+      '.........kpppppppppsssk.........',
+      '.........kppwwpppppkssk.........',
+      '.........kppkppppppkssk.........',
+      '.........kpppppppppsssk.........',
+      '.........kpppppppppsssk.........',
+      '.........kppppggggpsssk.........',
+      '..........kppppppppssk..........',
+      '...........kkppppppkk...........',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '.............kkwwkk.............',
+      '...........kkkkwwkkkk...........',
+      '..........kkkkkkkkkkkk..........',
+      '.........kkkkkkwwkkkkkk.........',
+      '........kkkkkkkkkkkkkkkk........',
+      '.......kkkkkkkkkkkkkkkkkk.......',
+      '......kkkkkkkkkkkkkkkkkkkk......',
+      '.....kkkkkkkkkkkkkkkkkkkkkk.....',
+      '....kkkkkkkkkkkkkkkkkkkkkkkk....',
+      '...kkkkkkkkkkkkkkkkkkkkkkkkkk...',
+      '..kkkkkkkkkkkkkkkkkkkkkkkkkkkk..',
+    ]),
+  },
+  {
+    id: 'doctor',
+    name: 'DOCTOR',
+    tagline: "He signed the death certificate. He\u2019ll sign anything.",
+    rows: normalizeRows([
+      '................................',
+      '................................',
+      '................................',
+      '..........ggddddddddgg..........',
+      '.........gggggggggggggg.........',
+      '..........gggggggggggg..........',
+      '..........kkkkkkkkkkkk..........',
+      '..........kppppppppssk..........',
+      '.........kpppppppppsssk.........',
+      '.........kpppppppppsssk.........',
+      '.........kkkkkkkkkkkkkk.........',
+      '.........kpwwwpkkpwwwsk.........',
+      '.........kpkkkppppkkksk.........',
+      '.........kpppppppppsssk.........',
+      '.........kpppppppppsssk.........',
+      '.........kppppggggpsssk.........',
+      '..........kppppppppssk..........',
+      '...........kkppppppkk...........',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '...........kssssssssk...........',
+      '..........kppppspppppk..........',
+      '.........kpppppsppppppk.........',
+      '........kppppppspppppppk........',
+      '.......kpppppppsppppppppk.......',
+      '......kppppppppspppppppppk......',
+      '.....kpppppppppsppppppppppk.....',
+      '....kppppppppppspppppppppppk....',
+      '...kpppppppppppsppppppppppppk...',
+      '..kkkkkkkkkkkkkskkkkkkkkkkkkkk..',
+    ]),
+  },
+  {
+    id: 'vera',
+    name: 'VERA',
+    tagline: "Born in this house. In debt to it.",
+    rows: normalizeRows([
+      '..............dddd..............',
+      '..............dddd..............',
+      '..............dddd..............',
+      '..........dddddddddddd..........',
+      '..........dddddddddddd..........',
+      '..........dddddddddddd..........',
+      '..........dddddddddddd..........',
+      '..........dddddddddddd..........',
+      '.........dddddddddddddd.........',
+      '.........kpppppppppsssk.........',
+      '.........kpppppppppsssk.........',
+      '.........kppwwpppppkssk.........',
+      '.........kppkppppppkssk.........',
+      '.........kpppppppppsssk.........',
+      '.........kpppppppppsssk.........',
+      '........wkppppggggpssskw........',
+      '..........kppppppppssk..........',
+      '...........kkppppppkk...........',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '...........kkwwwwwwkk...........',
+      '..........kggggggggggk..........',
+      '.........kggggggggggggk.........',
+      '........kggggggggggggggk........',
+      '.......kggggggggggggggggk.......',
+      '......kggggggggggggggggggk......',
+      '.....kggggggggggggggggggggk.....',
+      '....kggggggggggggggggggggggk....',
+      '...kggggggggggggggggggggggggk...',
+      '..kkkkkkkkkkkkkgkkkkkkkkkkkkkk..',
+    ]),
+  },
+  {
+    id: 'stranger',
+    name: 'STRANGER',
+    tagline: "No one invited them. No one remembers them arriving.",
+    rows: normalizeRows([
+      '................................',
+      '................................',
+      '........kkkkkkkkkkkkkkkk........',
+      '........kddddddddddddddk........',
+      '........kddddddddddddddk........',
+      '........kddddddddddddddk........',
+      '........kddddddddddddddk........',
+      '........kddddddddddddddk........',
+      '........kkkkkkkkkkkkkkkk........',
+      '........ddpppppppppsssdd........',
+      '........ddpppppppppsssdd........',
+      '........dkkkkkkkkkkkkkkd........',
+      '........ddpppppppppsssdd........',
+      '........ddpppppppppsssdd........',
+      '........ddpppppppppsssdd........',
+      '........ddppppggggpsssdd........',
+      '........ddkppppppppsskdd........',
+      '........dd.kkppppppkk.dd........',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '.............kppppk.............',
+      '...........kggggggggk...........',
+      '..........kddddgdddddk..........',
+      '.........kdddddgddddddk.........',
+      '........kddddddgdddddddk........',
+      '.......kdddddddgddddddddk.......',
+      '......kddddddddgdddddddddk......',
+      '.....kdddddddddgddddddddddk.....',
+      '....kddddddddddgdddddddddddk....',
+      '...kdddddddddddgddddddddddddk...',
+      '..kkkkkkkkkkkkkgkkkkkkkkkkkkkk..',
     ]),
   },
   {
     id: 'cat',
     name: 'WHISKERS',
+    tagline: "The only witness who wasn\u2019t paid to talk.",
     rows: normalizeRows([
-      '................',
-      '....dddddddd....',
-      '....dddddddd....',
-      '....dkkkkkkd....',
-      '.kkkkkkkkkkkkkk.',
-      '..kwkkkkkkkkwk..',
-      '..kkkkkkkkkkkk..',
-      '...kkkkkkkkkk...',
-      '...kkkkkkkkkk...',
-      '..kkkkkkkkkkkk..',
-      '..kkkkkkkkkkkk..',
-      '.kkkkkkkkkkkkkk.',
-      '.kkkkkkkkkkkkkk.',
-      '.kkkkkkkkkkkkkk.',
-      '.kkkkkkkkkkkkkk.',
-      '.kkkkkkkkkkkkkk.',
+      '................................',
+      '................................',
+      '................................',
+      '.......dd..............dd.......',
+      '......dddd............dddd......',
+      '......dddddd........dddddd......',
+      '.....dddddddddddddddddddddd.....',
+      '.....dkwkdddddddddddkwkdddd.....',
+      '.....dkwkdddddddddddkwkdddd.....',
+      '.....dddddddddddddddddddddd.....',
+      '.....ddddddddwwwwdddddddddd.....',
+      '.....dddddddwwwwwwwwddddddd.....',
+      '.k...ddddddwwkkwwwwdddd...k.....',
+      '.kk..ddddddwwwwwwwwddd..kk......',
+      '.k...dddddddwwwwwwddd...k.......',
+      '.....ddddddddwwwwdddddd.........',
+      '......ddddddddddddd.............',
+      '.......kkdddddddkk..............',
+      '.........kkkkkkk................',
+      '................................',
+      '................................',
+      '................................',
+      '................................',
+      '................................',
+      '................................',
+      '................................',
+      '................................',
+      '................................',
+      '................................',
+      '................................',
+      '................................',
+      '................................',
     ]),
   },
 ];
@@ -1081,6 +1340,10 @@ const Game = {
   localAccusations: null, // host-only: votes cast so far
   rumorPlanted: false, // host-only: rumor already planted this case
   botTimer: null,
+
+  // --- story mode: the cast intro ---
+  introStep: 0, // which beat of the introduction is on screen
+  introTimer: null,
 };
 
 const TIPS = [
@@ -1353,7 +1616,7 @@ function broadcastState() {
     players: s.players,
     case: s.case || null,
   });
-  if (s.phase === 'evidence' || s.phase === 'discussion' ||
+  if (s.phase === 'intro' || s.phase === 'evidence' || s.phase === 'discussion' ||
       s.phase === 'accusation' || s.phase === 'verdict') {
     renderGame();
   } else {
@@ -1569,11 +1832,105 @@ function maybeAllAccused() {
 
 /* ---------------- game rendering (shared pieces) ---------------- */
 const PHASE_LABEL = {
+  intro: 'THE CAST',
   evidence: 'THE EVIDENCE',
   discussion: 'THE FLOOR IS OPEN',
   accusation: 'THE ACCUSATION',
   verdict: 'THE VERDICT',
 };
+
+/* the voice of the house — a line of narration under each phase */
+const PHASE_NARRATION = {
+  intro: 'The rain keeps falling. So do the alibis.',
+  evidence: 'The exhibits are on the table. The dead don\u2019t lie \u2014 but their houses do.',
+  discussion: 'Six voices in a locked house. Every word is a performance.',
+  accusation: 'The naming. Choose carefully \u2014 the wrong face walks free.',
+  verdict: 'The room holds its breath. The rain finally speaks.',
+};
+
+/* ---------------- story mode: the cast introduction ---------------- */
+const INTRO_OPENING =
+  'ASHFORD MANOR. 2:47 AM. The rain has not stopped for three days — ' +
+  'and Victor Ashford is not going to stop it either.';
+const INTRO_CLOSING =
+  'SIX HOUSEGUESTS. ONE OF THEM ENDED VICTOR ASHFORD\u2019S LIFE. ' +
+  'THE RAIN SAW EVERYTHING.';
+
+function introTotal() {
+  const s = Game.state;
+  return 1 + (s && s.players ? s.players.length : 0) + 1; // opening + cast + closing
+}
+
+function startIntro() {
+  stopIntro();
+  Game.introStep = 0;
+  renderIntro();
+  Game.introTimer = setInterval(() => {
+    if (Game.introStep < introTotal() - 1) {
+      Game.introStep++;
+      renderIntro();
+      Sound.click(300 + Game.introStep * 40);
+    } else {
+      stopIntro();
+      renderIntro(); // re-render so the host's continue button enables
+    }
+  }, 1800);
+}
+
+function stopIntro() {
+  clearInterval(Game.introTimer);
+  Game.introTimer = null;
+}
+
+/* re-render whichever screen is live (called as the intro advances) */
+function renderIntro() {
+  if (!Game.state || Game.state.phase !== 'intro') return;
+  if (Game.mode === 'phone') renderPhoneGame();
+  else renderGame();
+}
+
+/* the current introduction beat, for TV + phone */
+function renderIntroFrame(el) {
+  const s = Game.state;
+  el.textContent = '';
+  const step = Game.introStep;
+  const wrap = document.createElement('div');
+  wrap.className = 'intro-frame';
+
+  if (step === 0) {
+    const t = document.createElement('div');
+    t.className = 'intro-title';
+    t.textContent = 'CHAPTER ONE \u2014 THE RAIN WITNESSES';
+    const n = document.createElement('div');
+    n.className = 'intro-text';
+    n.textContent = INTRO_OPENING;
+    wrap.appendChild(t);
+    wrap.appendChild(n);
+  } else if (step <= s.players.length) {
+    const p = s.players[step - 1];
+    const card = document.createElement('div');
+    card.className = 'intro-card';
+    card.appendChild(makeAvatarCanvas(avatarById(p.avatar).rows, 3));
+    const who = document.createElement('div');
+    who.className = 'intro-who';
+    const nm = document.createElement('div');
+    nm.className = 'intro-name';
+    nm.textContent = p.name;
+    const tag = document.createElement('div');
+    tag.className = 'intro-tagline';
+    tag.textContent = avatarById(p.avatar).tagline || '';
+    who.appendChild(nm);
+    who.appendChild(tag);
+    card.appendChild(who);
+    wrap.appendChild(card);
+  } else {
+    const n = document.createElement('div');
+    n.className = 'intro-text';
+    n.textContent = INTRO_CLOSING;
+    wrap.appendChild(n);
+  }
+  el.appendChild(wrap);
+}
 
 const EXHIBITS = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
 
@@ -1603,8 +1960,9 @@ function renderEvidenceList(el, c) {
   });
 }
 
-/* the chat log — newest at the bottom, auto-scrolled */
-function renderChatLog(el, chat) {
+/* the chat log — visual-novel style: each line carries the speaker's face.
+   Newest at the bottom, auto-scrolled. */
+function renderChatLog(el, chat, players) {
   el.textContent = '';
   if (!chat.length) {
     const empty = document.createElement('div');
@@ -1616,14 +1974,24 @@ function renderChatLog(el, chat) {
   for (const line of chat) {
     const row = document.createElement('div');
     row.className = 'chat-line';
+    const sp = players ? players.find((p) => p.id === line.from) : null;
+    if (sp) {
+      const av = document.createElement('div');
+      av.className = 'chat-avatar';
+      av.appendChild(makeAvatarCanvas(avatarById(sp.avatar).rows, 1));
+      row.appendChild(av);
+    }
+    const body = document.createElement('div');
+    body.className = 'chat-body';
     const nm = document.createElement('span');
     nm.className = 'chat-name';
-    nm.textContent = line.name + ':';
+    nm.textContent = line.name;
     const tx = document.createElement('span');
     tx.className = 'chat-text';
     tx.textContent = line.text;
-    row.appendChild(nm);
-    row.appendChild(tx);
+    body.appendChild(nm);
+    body.appendChild(tx);
+    row.appendChild(body);
     el.appendChild(row);
   }
   el.scrollTop = el.scrollHeight;
@@ -1679,7 +2047,7 @@ function renderVerdictPanel(el, s, c) {
   reveal.className = 'verdict-reveal';
   const av = document.createElement('div');
   av.className = 'verdict-avatar';
-  if (murderer) av.appendChild(makeAvatarCanvas(avatarById(murderer.avatar).rows, 3));
+  if (murderer) av.appendChild(makeAvatarCanvas(avatarById(murderer.avatar).rows, 2));
   reveal.appendChild(av);
   const who = document.createElement('div');
   who.className = 'verdict-who';
@@ -1721,18 +2089,22 @@ function renderGame() {
   const c = s.case;
 
   $('#game-phase').textContent = PHASE_LABEL[s.phase] || '';
+  $('#story-narration').textContent = PHASE_NARRATION[s.phase] || '';
 
   const evBox = $('#evidence-box');
   const chatBox = $('#chat-box');
   const susBox = $('#suspect-box');
   const verBox = $('#verdict-box');
+  const introBox = $('#intro-box');
   evBox.classList.toggle('hidden', s.phase !== 'evidence');
   chatBox.classList.toggle('hidden', s.phase !== 'discussion');
   susBox.classList.toggle('hidden', s.phase !== 'accusation');
   verBox.classList.toggle('hidden', s.phase !== 'verdict');
+  introBox.classList.toggle('hidden', s.phase !== 'intro');
 
+  if (s.phase === 'intro') renderIntroFrame(introBox);
   if (s.phase === 'evidence') renderEvidenceList($('#evidence-list'), c);
-  if (s.phase === 'discussion') renderChatLog($('#chat-log'), c.chat);
+  if (s.phase === 'discussion') renderChatLog($('#chat-log'), c.chat, s.players);
   if (s.phase === 'accusation') {
     const counts = {};
     for (const v of Object.values(Game.localAccusations || {})) {
@@ -1752,7 +2124,12 @@ function renderGame() {
   const btnVotes = $('#btn-votes');
   const btnNew = $('#btn-new-case');
   const btnClose = $('#btn-close-case');
+  const btnBegin = $('#btn-begin-case');
   const hostUI = Game.isHost;
+  btnBegin.classList.toggle('hidden', !hostUI || s.phase !== 'intro');
+  // the continue button only lights up once the whole cast has been shown
+  btnBegin.disabled =
+    Game.introTimer !== null || Game.introStep < introTotal() - 1;
   btnClue.classList.toggle('hidden', !hostUI || s.phase !== 'evidence');
   btnFloor.classList.toggle('hidden', !hostUI || s.phase !== 'evidence');
   btnAccuse.classList.toggle('hidden', !hostUI || s.phase !== 'discussion');
@@ -1774,10 +2151,17 @@ function renderPhoneGame() {
   const c = s.case;
 
   $('#pg-phase').textContent = PHASE_LABEL[s.phase] || '';
+  $('#pg-narration').textContent = PHASE_NARRATION[s.phase] || '';
   renderRoleCard($('#role-card'));
 
   const body = $('#pg-body');
   body.textContent = '';
+
+  if (s.phase === 'intro') {
+    renderIntroFrame(body);
+    $('#pg-status').textContent = 'THE CAST IS TAKING THE STAGE\u2026';
+    return;
+  }
 
   if (s.phase === 'evidence') {
     const box = document.createElement('div');
@@ -1804,7 +2188,7 @@ function renderPhoneGame() {
     const log = document.createElement('div');
     log.className = 'chat-log';
     log.id = 'pg-chat-log';
-    renderChatLog(log, c.chat);
+    renderChatLog(log, c.chat, s.players);
     box.appendChild(log);
 
     const row = document.createElement('div');
@@ -2151,13 +2535,15 @@ function onGuestMessage(m) {
     Game.state = m;
     Game.hostLost = false;
     setConn('live', 'LIVE');
-    const inGame = ['evidence', 'discussion', 'accusation', 'verdict'].includes(m.phase);
+    const inGame = ['intro', 'evidence', 'discussion', 'accusation', 'verdict'].includes(m.phase);
     if (Game.lastPhase !== m.phase) {
       Game.lastPhase = m.phase;
       Game.accuseTarget = null;
       Game.rumorSel = null;
       Game.voted = false;
       if (!inGame) Game.myRole = null; // back in the lobby: roles are dealt again next case
+      if (m.phase === 'intro') startIntro();
+      else stopIntro();
     }
     if (Game.mode === 'phone') {
       showScreen('phone');
@@ -2223,7 +2609,7 @@ function startGame() {
   Game.state.players = suspects.map((s) => ({
     id: s.id, name: s.name, avatar: s.avatar, isBot: s.isBot,
   }));
-  Game.state.phase = 'evidence';
+  Game.state.phase = 'intro';
   Game.state.case = {
     clues: generateClues(suspects, murdererId),
     cluesRevealed: 0,
@@ -2238,7 +2624,19 @@ function startGame() {
   dealRoles(suspects, murdererId);
   broadcastState();
   showScreen('game');
+  startIntro();
   Sound.thunder();
+}
+
+/* the host ends the introduction and opens the evidence */
+function beginInvestigation() {
+  const s = Game.state;
+  if (!Game.isHost || !s || s.phase !== 'intro') return;
+  Sound.click(700);
+  stopIntro();
+  s.phase = 'evidence';
+  broadcastState();
+  renderGame();
 }
 
 /* send each human detective their secret role over a PRIVATE topic, so the
@@ -2283,6 +2681,8 @@ function resetCaseState() {
   Game.rumorPlanted = false;
   clearTimeout(Game.botTimer);
   Game.botTimer = null;
+  stopIntro();
+  Game.introStep = 0;
 }
 
 function leaveRoom() {
@@ -2694,6 +3094,7 @@ function initTV() {
 
   // --- chapter one: the case screen (host-driven) ---
   $('#btn-add-bot').addEventListener('click', addBot);
+  $('#btn-begin-case').addEventListener('click', beginInvestigation);
   $('#btn-clue').addEventListener('click', revealNextClue);
   $('#btn-floor').addEventListener('click', openFloor);
   $('#btn-accuse-phase').addEventListener('click', callAccusations);

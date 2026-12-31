@@ -557,6 +557,9 @@ body {
   .avatar canvas { width: 40px; height: 40px; }
   .controls .pixel-btn { min-width: 100%; }
   .briefing-text { min-height: 240px; }
+  .intro-card { flex-direction: column; gap: 12px; padding: 14px; }
+  .intro-card canvas { width: 72px; height: 72px; }
+  .intro-who { align-items: center; text-align: center; }
 }
 
 /* ============================================================
@@ -614,18 +617,115 @@ body {
   overflow-y: auto;
 }
 
+/* visual-novel line: face + name + speech */
 .chat-line {
+  display: flex;
+  gap: 9px;
+  align-items: flex-start;
   font-size: 9px;
   line-height: 1.9;
   letter-spacing: 0.03em;
 }
 
+.chat-avatar {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--line);
+  background: #0c0c0f;
+  overflow: hidden;
+}
+
+.chat-avatar canvas {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
+  display: block;
+}
+
+.chat-body { flex: 1; min-width: 0; }
+
 .chat-name {
   color: var(--light);
   margin-right: 7px;
+  letter-spacing: 0.06em;
 }
 
 .chat-text { color: var(--paper); }
+
+/* ---------- story mode: the cast introduction ---------- */
+.story-narration {
+  font-size: 8px;
+  color: var(--mid);
+  letter-spacing: 0.08em;
+  text-align: center;
+  line-height: 1.9;
+  margin-top: 6px;
+  font-style: italic;
+}
+
+.intro-frame {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  padding: 18px 8px;
+  min-height: 260px;
+  justify-content: center;
+}
+
+.intro-title {
+  font-size: clamp(12px, 3.4vw, 18px);
+  color: var(--white);
+  letter-spacing: 0.14em;
+  text-align: center;
+  text-shadow: 0 0 14px rgba(235, 235, 242, 0.25);
+}
+
+.intro-text {
+  font-size: 10px;
+  color: var(--light);
+  line-height: 2.1;
+  letter-spacing: 0.05em;
+  text-align: center;
+  max-width: 52ch;
+}
+
+.intro-card {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  background: #0c0c0f;
+  border: 2px solid var(--line);
+  padding: 16px 22px;
+}
+
+.intro-card canvas {
+  width: 96px;
+  height: 96px;
+  image-rendering: pixelated;
+}
+
+.intro-who {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.intro-name {
+  font-size: 14px;
+  color: var(--paper);
+  letter-spacing: 0.08em;
+}
+
+.intro-tagline {
+  font-size: 9px;
+  color: var(--light);
+  line-height: 1.9;
+  letter-spacing: 0.04em;
+  max-width: 34ch;
+}
 
 .chat-row {
   display: flex;
@@ -706,8 +806,8 @@ body {
 }
 
 .verdict-avatar canvas {
-  width: 72px;
-  height: 72px;
+  width: 64px;
+  height: 64px;
   image-rendering: pixelated;
 }
 

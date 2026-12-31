@@ -91,8 +91,12 @@ Keep the host's tab open — the room lives in that tab.
 - [x] Procedural 8-bit noir music + rain (WebAudio)
 - [x] Chapter One: secret murderer, genuine vs. planted clues, bot suspects,
       chat, rumor-planting, accusation vote and verdict
+- [x] Story mode: cinematic cast introduction, visual-novel dialogue with
+      speaker portraits, and narration under every phase
+- [x] Ten hand-built 32&times;32 portraits (detective, reporter, sergeant, widow,
+      kid, butler, doctor, heiress, stranger, and the cat)
 - [ ] Evidence board: clues, suspects, alibis
-- [ ] More chapters, more portraits, more rain
+- [ ] More chapters, more rain
 
 ## Files
 

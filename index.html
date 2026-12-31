@@ -122,9 +122,12 @@
         <div class="case-no">CASE NO. 0451 &nbsp;&bull;&nbsp; CHAPTER ONE &mdash; THE RAIN WITNESSES</div>
         <h1 class="title small">GRAYHAVEN</h1>
         <div id="game-phase" class="subtitle">THE EVIDENCE</div>
+        <div id="story-narration" class="story-narration"></div>
       </header>
 
       <div class="panel game-panel">
+        <div id="intro-box" class="game-box hidden"></div>
+
         <div id="evidence-box" class="game-box hidden">
           <div class="field-label">THE EVIDENCE</div>
           <div id="evidence-list" class="evidence-list"></div>
@@ -144,6 +147,7 @@
         <div id="verdict-box" class="game-box hidden"></div>
 
         <div class="controls game-controls">
+          <button id="btn-begin-case" class="pixel-btn primary hidden" type="button">BEGIN THE INVESTIGATION</button>
           <button id="btn-clue" class="pixel-btn primary hidden" type="button">REVEAL NEXT CLUE</button>
           <button id="btn-floor" class="pixel-btn hidden" type="button">OPEN THE FLOOR</button>
           <button id="btn-accuse-phase" class="pixel-btn hidden" type="button">CALL ACCUSATIONS</button>
@@ -197,6 +201,7 @@
 
       <div id="phone-game" class="panel hidden">
         <div class="case-no center">CASE 0451 &nbsp;&bull;&nbsp; <span id="pg-phase">THE EVIDENCE</span></div>
+        <div id="pg-narration" class="story-narration"></div>
         <div id="role-card" class="role-card hidden"></div>
         <div id="pg-body" class="pg-body"></div>
         <div id="pg-status" class="lobby-status">WAITING&hellip;</div>
