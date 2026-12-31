@@ -2,13 +2,14 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.6.0
+   big-screen build v0.6.1
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
    - Animated monochrome city scene (canvas, low-res + upscale)
    - Six pixel detective portraits
-   - Procedural 8-bit noir music + rain (all WebAudio, no files)
+   - Two noir scores, A/B-switchable: a procedural WebAudio loop and a
+     recorded instrumental (music/noir.mp3); plus rain
    - Multiplayer over public MQTT brokers (host-authoritative;
      the host tab is the room). ntfy.sh was the first choice, but it
      403-blocks every publish that comes from a web page, by design.
@@ -810,10 +811,10 @@ const Sound = {
     this.on = v;
     if (v) {
       if (!this.startRain()) this.on = false;
-      else { Music.start(); Narration.setEnabled(true); }
+      else { startMusic(); Narration.setEnabled(true); }
     } else {
       this.stopRain();
-      Music.stop();
+      stopMusic();
       Narration.setEnabled(false);
     }
     return this.on;
@@ -862,6 +863,15 @@ const NOIR_MELODY = [
   [24, 493.88, 3],  // B4 — the fifth over E7
   [27, 415.30, 5],  // G#4 — held across the loop; resolves to A4
 ];
+// [step, freq, durInSteps] — a sparse low counter-line (cello register) that
+// answers the melody. It does NOT tile the loop: a few long notes drifting
+// under the bars, the inner voice that keeps the score from feeling thin.
+const NOIR_COUNTER = [
+  [0, 220.00, 8],   // A3 — the low tonic, answers the melody's A4
+  [10, 174.61, 6],  // F3 — drifts under the Fmaj7
+  [18, 196.00, 6],  // G3 — the fifth over Cadd9
+  [26, 164.81, 6],  // E3 — under E7, leans back toward the tonic
+];
 
 const Music = {
   playing: false,
@@ -873,10 +883,12 @@ const Music = {
   echoIn: null,
   echoNodes: [],
   melMap: null,
+  counterMap: null,
 
   chords: NOIR_CHORDS,
   arpPat: NOIR_ARP_PAT,
   melody: NOIR_MELODY,
+  counter: NOIR_COUNTER,
 
   stepDur() {
     return 60 / this.bpm / 2; // eighth-note
@@ -963,24 +975,31 @@ const Music = {
   },
 
   /* the sustained pad: detuned triangles swelling under the whole bar —
-     the glue that keeps the track from ever emptying out */
+     the glue that keeps the track from ever emptying out. A shared lowpass
+     glues the voices into one warm bed, and the root gets a second, detuned
+     voice so the chorus is thicker. */
   pad(freqs, t, dur) {
     const ctx = Sound.ctx;
-    for (const f of freqs) {
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.value = 1400;
+    lp.connect(this.bus);
+    const voices = freqs.concat([freqs[0]]); // the root again — a thicker chorus
+    voices.forEach((f) => {
       const o = ctx.createOscillator();
       o.type = 'triangle';
       o.frequency.setValueAtTime(f, t);
-      o.detune.setValueAtTime(rand(-5, 5), t);
+      o.detune.setValueAtTime(rand(-7, 7), t);
       const g = ctx.createGain();
       g.gain.setValueAtTime(0.0001, t);
-      g.gain.linearRampToValueAtTime(0.026, t + 0.35); // slow swell, no click
-      g.gain.setValueAtTime(0.026, t + dur - 0.35);
+      g.gain.linearRampToValueAtTime(0.022, t + 0.4); // slow swell, no click
+      g.gain.setValueAtTime(0.022, t + dur - 0.4);
       g.gain.linearRampToValueAtTime(0.0001, t + dur);
       o.connect(g);
-      g.connect(this.bus);
+      g.connect(lp);
       o.start(t);
       o.stop(t + dur + 0.05);
-    }
+    });
   },
 
   /* the low boom on every bar — sine diving 58 -> 36 Hz, felt not heard */
@@ -1023,6 +1042,10 @@ const Music = {
     const m = this.melMap.get(step);
     if (m) this.tone(m[0], t, 'square', 0.055, m[1] * sd * 1.06, 2200, true);
 
+    // the low counter-line answers the melody — sparse, long, mournful
+    const c = this.counterMap.get(step);
+    if (c) this.tone(c[0], t, 'triangle', 0.05, c[1] * sd * 1.04, 700, false);
+
     // the dread under the floor, and the brushed ticks
     if (e === 0) this.boom(t);
     if (e === 2) this.tick(t, 0.01);
@@ -1046,6 +1069,7 @@ const Music = {
     try {
       if (Sound.ctx.state === 'suspended') Sound.ctx.resume();
       this.melMap = new Map(this.melody.map(([s, f, d]) => [s, [f, d]]));
+      this.counterMap = new Map(this.counter.map(([s, f, d]) => [s, [f, d]]));
       this.playing = true;
       this.step = 0;
       this.nextTime = Sound.ctx.currentTime + 0.12;
@@ -1084,6 +1108,188 @@ const Music = {
     }
   },
 };
+
+/* ---------------- the track: the house orchestra (recorded score) ----------
+   A real generated noir instrumental (music/noir.mp3), played through
+   WebAudio. The engine crossfades the tail into the head so the loop is
+   seamless — the track never empties out and never clicks. If the file
+   cannot be loaded, it falls back to the code score so the house is never
+   silent. The owner can A/B this against the procedural score.            */
+const TRACK_SRC = 'music/noir.mp3?v=61';
+const Track = {
+  buffer: null,
+  bus: null,
+  playing: false,
+  sources: [],
+  timer: null,
+  loadPromise: null,
+  nextStart: 0,
+  XFADE: 2.5,
+  PEAK: 0.85,
+
+  ensureBus() {
+    if (this.bus) return true;
+    if (!Sound.ensure()) return false;
+    try {
+      this.bus = Sound.ctx.createGain();
+      this.bus.gain.value = this.PEAK;
+      this.bus.connect(Sound.master);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  load() {
+    if (this.buffer) return Promise.resolve(this.buffer);
+    if (this.loadPromise) return this.loadPromise;
+    if (!Sound.ensure()) return Promise.resolve(null);
+    this.loadPromise = fetch(TRACK_SRC)
+      .then((r) => {
+        if (!r.ok) throw new Error('http ' + r.status);
+        return r.arrayBuffer();
+      })
+      .then((arr) => Sound.ctx.decodeAudioData(arr))
+      .then((buf) => {
+        this.buffer = buf;
+        return buf;
+      })
+      .catch(() => {
+        this.loadPromise = null;
+        this.buffer = null;
+        return null;
+      });
+    return this.loadPromise;
+  },
+
+  /* one looping voice of the track: a source plus its crossfade envelope.
+     Linear ramps keep the in+out gains summing to ~1, so the crossfade has
+     no loudness dip in the middle. */
+  spawn(t0, fadeIn) {
+    const ctx = Sound.ctx;
+    const src = ctx.createBufferSource();
+    src.buffer = this.buffer;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    if (fadeIn > 0.05) g.gain.linearRampToValueAtTime(1, t0 + fadeIn);
+    else g.gain.setValueAtTime(1, t0);
+    src.connect(g);
+    g.connect(this.bus);
+    src.start(t0);
+    const rec = { src, gain: g, t0 };
+    this.sources.push(rec);
+    return rec;
+  },
+
+  /* keep one voice always scheduled: as the current one nears its end, fade
+     it out while the next fades in, so the loop point is a smooth crossfade
+     rather than a click or a hole */
+  tick() {
+    if (!this.playing || !this.buffer) return;
+    const ctx = Sound.ctx;
+    const dur = this.buffer.duration;
+    const period = dur - this.XFADE;
+    const horizon = ctx.currentTime + this.XFADE + 2.0;
+    if (this.sources.length === 0) {
+      this.nextStart = ctx.currentTime + 0.08;
+      this.spawn(this.nextStart, 1.4);
+    }
+    let last = this.sources[this.sources.length - 1];
+    while (last.t0 + period < horizon) {
+      const nt = last.t0 + period;
+      try {
+        last.gain.gain.cancelScheduledValues(nt);
+        last.gain.gain.setValueAtTime(1, nt);
+        last.gain.gain.linearRampToValueAtTime(0.0001, nt + this.XFADE);
+        last.src.stop(nt + this.XFADE + 0.15);
+      } catch {}
+      last = this.spawn(nt, this.XFADE);
+    }
+    this.sources = this.sources.filter((r) => r.t0 + dur > ctx.currentTime - 1);
+  },
+
+  start() {
+    this.playing = true;
+    if (!this.ensureBus()) {
+      this.playing = false;
+      return false;
+    }
+    try {
+      if (Sound.ctx.state === 'suspended') Sound.ctx.resume();
+    } catch {}
+    if (this.timer) return true;
+    if (this.buffer) {
+      this.tick();
+      this.timer = setInterval(() => this.tick(), 350);
+      return true;
+    }
+    this.load().then((buf) => {
+      if (!this.playing) return;
+      if (!buf) {
+        // the recorded score could not be loaded — fall back to the code score
+        this.playing = false;
+        if (Game.musicMode === 'track' && Sound.on) Music.start();
+        return;
+      }
+      this.tick();
+      this.timer = setInterval(() => this.tick(), 350);
+    });
+    return true;
+  },
+
+  stop() {
+    this.playing = false;
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+    const ctx = Sound.ctx;
+    const now = ctx ? ctx.currentTime : 0;
+    for (const r of this.sources) {
+      try {
+        r.gain.gain.cancelScheduledValues(now);
+        r.gain.gain.setValueAtTime(Math.max(r.gain.gain.value, 0.0001), now);
+        r.gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.5);
+        r.src.stop(now + 0.7);
+      } catch {}
+    }
+    this.sources = [];
+  },
+};
+
+/* ---------------- the music switch: code score vs recorded track ----------
+   'code' is the procedural WebAudio loop; 'track' is the recorded
+   instrumental. Both run forever; the choice is remembered between visits. */
+function startMusic() {
+  if (Game.musicMode === 'track') {
+    if (!Track.start()) Music.start();
+    return;
+  }
+  Music.start();
+}
+
+function stopMusic() {
+  Track.stop();
+  Music.stop();
+}
+
+function toggleMusicMode() {
+  Game.musicMode = Game.musicMode === 'track' ? 'code' : 'track';
+  try { localStorage.setItem('gh-music', Game.musicMode); } catch {}
+  updateMusicButtons();
+  if (Sound.on) {
+    stopMusic();
+    startMusic();
+  }
+}
+
+function updateMusicButtons() {
+  const label = 'MUSIC: ' + (Game.musicMode === 'track' ? 'TRACK' : 'CODE');
+  for (const sel of ['#btn-music', '#btn-music-game']) {
+    const el = $(sel);
+    if (el) el.textContent = label;
+  }
+}
 
 /* ---------------- voice: the house speaks (Web Speech API) ----------------
    No audio files, no key, no server — the browser's own speech engine reads
@@ -1606,6 +1812,7 @@ const Game = {
   joinTimeout: null,
   name: '',
   avatar: 'detective',
+  musicMode: 'track', // 'code' = procedural score, 'track' = recorded instrumental
   hostLost: false,
 
   // --- case (chapter one) ---
@@ -4209,6 +4416,7 @@ function savePrefs() {
     localStorage.setItem('gh-name', Game.name);
     localStorage.setItem('gh-avatar', Game.avatar);
     localStorage.setItem('gh-sound', Sound.on ? '1' : '0');
+    localStorage.setItem('gh-music', Game.musicMode);
   } catch {}
 }
 
@@ -4216,12 +4424,14 @@ function loadPrefs() {
   try {
     Game.name = localStorage.getItem('gh-name') || '';
     Game.avatar = localStorage.getItem('gh-avatar') || 'detective';
+    Game.musicMode = localStorage.getItem('gh-music') === 'code' ? 'code' : 'track';
     const sound = localStorage.getItem('gh-sound') === '1';
     if (sound) {
       // AudioContext needs a user gesture; just hint at the toggle.
       $('#btn-sound').textContent = 'SOUND: TAP TO ENABLE';
     }
     if (!AVATARS.some((a) => a.id === Game.avatar)) Game.avatar = 'detective';
+    updateMusicButtons();
   } catch {}
 }
 
@@ -4376,6 +4586,16 @@ function initTV() {
     savePrefs();
   });
 
+  // A/B the two scores: procedural (code) vs recorded instrumental (track)
+  $('#btn-music').addEventListener('click', () => {
+    Sound.click(520);
+    toggleMusicMode();
+  });
+  $('#btn-music-game').addEventListener('click', () => {
+    Sound.click(520);
+    toggleMusicMode();
+  });
+
   // rotating noir one-liners
   setInterval(cycleTip, 7000);
 }
@@ -4505,9 +4725,9 @@ function init() {
   // rain keeps falling; resumes when you come back
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
-      if (Music.playing) Music.stop();
+      stopMusic();
     } else if (Sound.on) {
-      Music.start();
+      startMusic();
     }
   });
 

@@ -3,8 +3,10 @@
 A monochrome, pixel-art murder mystery in the spirit of the old black-and-white
 detective shows. Rain never stops. Nobody tells the truth.
 
-**Current build: v0.6.0 — Everyone Is a Suspect.** The pivot: nobody is a pure
-spectator any more. Every seat is dealt a private **objective** — the murderer
+**Current build: v0.6.1 — Two Scores.** Two pieces of music, one switch: a
+**recorded noir instrumental** that loops seamlessly, or the original
+**procedural score** written in code — flip MUSIC on the big screen to A/B them.
+The v0.6.0 pivot stands: nobody is a pure spectator any more. Every seat is dealt a private **objective** — the murderer
 slips away, a couple of houseguests are hiding something and must survive the
 vote, the rest must name the killer — and the verdict reveals what each of you
 was playing at and whether you pulled it off. With sound on, **the house speaks**:
@@ -103,7 +105,10 @@ The repo is already set up: **Settings → Pages → Deploy from a branch →
 
 Keep the host's tab open — the room lives in that tab.
 
-## Known limits (v0.6.0)
+## Known limits (v0.6.1)
+
+- The recorded score (`music/noir.mp3`) is an optional audio file; if it can't
+  load, the game falls back to the procedural score, so the house is never silent.
 
 - The host tab is the server; if it closes, the room dissolves (guests get a
   "HOST LOST" warning). Backgrounded tabs may be throttled by the browser, so
