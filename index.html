@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GRAYHAVEN — A Pixel Noir Murder Mystery</title>
+  <meta name="description" content="A pixel-art noir murder mystery. Gather your crew, share a room code, find the killer.">
+  <meta name="theme-color" content="#050506">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="scene"></canvas>
+  <div id="flash"></div>
+  <div id="crt"></div>
+
+  <main id="ui">
+
+    <!-- ============ MENU ============ -->
+    <section id="screen-menu" class="screen">
+      <header class="masthead">
+        <div class="case-no">CASE NO. 0451 &nbsp;&bull;&nbsp; GRAYHAVEN P.D. &nbsp;&bull;&nbsp; HOMICIDE</div>
+        <h1 class="title">GRAYHAVEN</h1>
+        <div class="subtitle">A PIXEL NOIR MURDER MYSTERY</div>
+        <div class="tagline" id="tip">&ldquo;Three suspects. One body. The rain won&rsquo;t stop.&rdquo;</div>
+      </header>
+
+      <div class="panel">
+        <div class="tabs">
+          <button id="tab-create" class="tab active" type="button">OPEN A CASE</button>
+          <button id="tab-join" class="tab" type="button">JOIN A CASE</button>
+        </div>
+
+        <label class="field-label" for="inp-name">DETECTIVE NAME</label>
+        <input id="inp-name" class="pixel-input" maxlength="16" autocomplete="off"
+               spellcheck="false" placeholder="e.g. Marlowe">
+
+        <div class="field-label">CHOOSE YOUR PORTRAIT</div>
+        <div id="avatar-row" class="avatar-row"></div>
+
+        <div id="create-form" class="form-block">
+          <button id="btn-create" class="pixel-btn primary" type="button">OPEN THE CASE FILE</button>
+          <div class="hint">You&rsquo;ll get a room code. Share it with your crew &mdash; they join from any browser. No accounts, no installs.</div>
+        </div>
+
+        <div id="join-form" class="form-block hidden">
+          <label class="field-label" for="inp-code">ROOM CODE</label>
+          <input id="inp-code" class="pixel-input code-input" maxlength="4" autocomplete="off"
+                 spellcheck="false" placeholder="XXXX">
+          <button id="btn-join" class="pixel-btn primary" type="button">KNOCK ON THE DOOR</button>
+          <div id="join-error" class="error hidden"></div>
+        </div>
+      </div>
+
+      <footer class="foot">
+        <span id="conn" class="conn"><span class="dot"></span><span id="conn-text">OFFLINE</span></span>
+        <button id="btn-sound" class="foot-btn" type="button">SOUND: OFF</button>
+        <span class="ver">LOBBY BUILD v0.1</span>
+      </footer>
+    </section>
+
+    <!-- ============ LOBBY ============ -->
+    <section id="screen-lobby" class="screen hidden">
+      <header class="masthead">
+        <div class="case-no">CASE NO. 0451 &nbsp;&bull;&nbsp; THE CREW ASSEMBLES</div>
+        <h1 class="title small">GRAYHAVEN</h1>
+      </header>
+
+      <div class="panel">
+        <div class="field-label">ROOM CODE &mdash; SHARE IT WITH YOUR CREW</div>
+        <div id="room-code" class="room-code">----</div>
+        <div class="code-actions">
+          <button id="btn-copy-code" class="foot-btn" type="button">COPY CODE</button>
+          <button id="btn-copy-link" class="foot-btn" type="button">COPY JOIN LINK</button>
+        </div>
+        <div class="hint">Friends: open this page, choose <b>JOIN A CASE</b>, type the code.</div>
+
+        <div class="field-label">DETECTIVES <span id="player-count" class="count">0 / 8</span></div>
+        <div id="players" class="players"></div>
+
+        <div id="lobby-status" class="lobby-status">WAITING&hellip;</div>
+
+        <div class="controls">
+          <button id="btn-ready" class="pixel-btn" type="button">I&rsquo;M READY</button>
+          <button id="btn-start" class="pixel-btn primary hidden" type="button">BEGIN INVESTIGATION</button>
+          <button id="btn-leave" class="pixel-btn danger" type="button">LEAVE</button>
+        </div>
+      </div>
+
+      <footer class="foot">
+        <span id="conn2" class="conn"><span class="dot"></span><span id="conn2-text">LIVE</span></span>
+        <span class="ver">KEEP THIS TAB OPEN &mdash; YOU ARE THE CASE</span>
+      </footer>
+    </section>
+
+    <!-- ============ BRIEFING ============ -->
+    <section id="screen-briefing" class="screen hidden">
+      <div class="panel casefile" id="casefile">
+        <div class="casefile-head">CASE FILE 0451 &mdash; HOMICIDE &mdash; ASHFORD MANOR</div>
+        <div id="briefing-text" class="briefing-text"></div>
+        <div id="casefile-foot" class="casefile-foot hidden">
+          <div class="chapter">CHAPTER ONE &mdash; THE RAIN WITNESSES</div>
+          <div class="note">The full investigation begins in the next build, detective.<br>Evidence, suspects and accusations are coming.</div>
+          <button id="btn-back" class="pixel-btn" type="button">BACK TO LOBBY</button>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <noscript>
+    <div class="noscript">GRAYHAVEN needs JavaScript to run. Enable it, detective.</div>
+  </noscript>
+
+  <script src="game.js"></script>
+</body>
+</html>

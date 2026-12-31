@@ -1,0 +1,1178 @@
+'use strict';
+
+/* ============================================================
+   GRAYHAVEN — a pixel noir murder mystery
+   lobby build v0.1
+
+   - Animated monochrome city scene (canvas, low-res + upscale)
+   - Rain, fog, lightning, a lamplight silhouette
+   - Six pixel detective portraits
+   - Lobby with room codes; multiplayer over the free,
+     account-free ntfy.sh relay (host-authoritative)
+   ============================================================ */
+
+/* ---------------- tiny helpers ---------------- */
+const $ = (sel, el = document) => el.querySelector(sel);
+const $$ = (sel, el = document) => Array.from(el.querySelectorAll(sel));
+const rand = (a, b) => a + Math.random() * (b - a);
+const randInt = (a, b) => Math.floor(rand(a, b + 1));
+const pick = (arr) => arr[randInt(0, arr.length - 1)];
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O/1/I/L
+const makeCode = () =>
+  Array.from({ length: 4 }, () => pick(CODE_ALPHABET)).join('');
+const uid = () =>
+  Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-4);
+
+function cleanName(raw) {
+  return String(raw || '')
+    .replace(/[<>"'`&\\]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 16);
+}
+
+/* ---------------- pixel sprites ---------------- */
+const PAL = {
+  k: '#0b0b0d', // ink / outline
+  d: '#26262b', // dark
+  g: '#4a4a52', // mid-dark
+  m: '#77777f', // mid
+  s: '#a8a8b0', // light
+  p: '#d6d6da', // pale
+  w: '#f2f2f5', // white
+};
+
+// Normalise rows to exactly 16 chars so a stray typo can't break the art.
+function normalizeRows(rows) {
+  return rows.map((r) => (r + '................').slice(0, 16));
+}
+
+function drawSprite(ctx, rows, x, y, scale = 1) {
+  for (let ry = 0; ry < rows.length; ry++) {
+    const row = rows[ry];
+    for (let rx = 0; rx < row.length; rx++) {
+      const c = row[rx];
+      if (c === '.') continue;
+      ctx.fillStyle = PAL[c] || '#f0f';
+      ctx.fillRect(x + rx * scale, y + ry * scale, scale, scale);
+    }
+  }
+}
+
+function makeAvatarCanvas(rows, scale) {
+  const cv = document.createElement('canvas');
+  cv.width = 16 * scale;
+  cv.height = 16 * scale;
+  drawSprite(cv.getContext('2d'), rows, 0, 0, scale);
+  return cv;
+}
+
+const AVATARS = [
+  {
+    id: 'detective',
+    name: 'MARLOWE',
+    rows: normalizeRows([
+      '................',
+      '.....kkkkkk.....',
+      '....kddddddk....',
+      '....kddddddk....',
+      '.kkkkkkkkkkkkkk.',
+      '....kppppppk....',
+      '....kpkppkpk....',
+      '....kppppppk....',
+      '....kpgmmgpk....',
+      '..kkddddddddkk..',
+      '.kdddkppppkdddk.',
+      '.kddkppppppkddk.',
+      '.kdkppppppppkdk.',
+      '.kdkppppppppkdk.',
+      '.kdkppppppppkdk.',
+      '.kkkkkkkkkkkkkk.',
+    ]),
+  },
+  {
+    id: 'reporter',
+    name: 'VIVIAN',
+    rows: normalizeRows([
+      '................',
+      '....kkkkkkkk....',
+      '...kddddddddk...',
+      '...kdppppppdk...',
+      '...kdkppppkdk...',
+      '...kdppppppdk...',
+      '...kdpgmmgpdk...',
+      '...kdppppppdk...',
+      '....kppppppk....',
+      '..kksssssssskk..',
+      '.kddksssssskddk.',
+      '.kddkppppppkddk.',
+      '.kdkppppppppkdk.',
+      '.kdkppppppppkdk.',
+      '.kdkppppppppkdk.',
+      '.kkkkkkkkkkkkkk.',
+    ]),
+  },
+  {
+    id: 'sergeant',
+    name: 'HOLLOWAY',
+    rows: normalizeRows([
+      '................',
+      '....kkkkkkkk....',
+      '...kkkkkkkkkk...',
+      '...kkkkwwkkkk...',
+      '..kkkkkkkkkkkk..',
+      '...kppppppppk...',
+      '...kpkppppkpk...',
+      '...kppppppppk...',
+      '...kpddddddpk...',
+      '....kppppppk....',
+      '..kkddddddddkk..',
+      '.kdddkppppkdddk.',
+      '.kddkkppppkkddk.',
+      '.kdkkppppppkkdk.',
+      '.kdkppppppppkdk.',
+      '.kkkkkkkkkkkkkk.',
+    ]),
+  },
+  {
+    id: 'widow',
+    name: 'CORDELIA',
+    rows: normalizeRows([
+      '......kkkk......',
+      '....kkkkkkkk....',
+      '...kddddddddk...',
+      '...kdppppppdk...',
+      '...kdkppppkdk...',
+      '...kdppppppdk...',
+      '...kdpgmmgpdk...',
+      '....kppppppk....',
+      '.....kppppk.....',
+      '..wkwkwkwkwkwk..',
+      '..kkddddddddkk..',
+      '.kdddkppppkdddk.',
+      '.kddkppppppkddk.',
+      '.kdkppppppppkdk.',
+      '.kdkppppppppkdk.',
+      '.kkkkkkkkkkkkkk.',
+    ]),
+  },
+  {
+    id: 'kid',
+    name: 'SPOTTS',
+    rows: normalizeRows([
+      '................',
+      '.....kkkkkk.....',
+      '....kkkkkkkk....',
+      '...kkkkkkkkkk...',
+      '...kppppppppk...',
+      '...kpkppppkpk...',
+      '...kppppppppk...',
+      '...kppgmmgppk...',
+      '....kppppppk....',
+      '..kksssssssskk..',
+      '.kmmkppppppkmmk.',
+      '.ksmkppppppkmsk.',
+      '.kdkppppppppkdk.',
+      '.kdkppppppppkdk.',
+      '.kdkppppppppkdk.',
+      '.kkkkkkkkkkkkkk.',
+    ]),
+  },
+  {
+    id: 'cat',
+    name: 'WHISKERS',
+    rows: normalizeRows([
+      '................',
+      '....dddddddd....',
+      '....dddddddd....',
+      '....dkkkkkkd....',
+      '.kkkkkkkkkkkkkk.',
+      '..kwkkkkkkkkwk..',
+      '..kkkkkkkkkkkk..',
+      '...kkkkkkkkkk...',
+      '...kkkkkkkkkk...',
+      '..kkkkkkkkkkkk..',
+      '..kkkkkkkkkkkk..',
+      '.kkkkkkkkkkkkkk.',
+      '.kkkkkkkkkkkkkk.',
+      '.kkkkkkkkkkkkkk.',
+      '.kkkkkkkkkkkkkk.',
+      '.kkkkkkkkkkkkkk.',
+    ]),
+  },
+];
+
+const avatarById = (id) =>
+  AVATARS.find((a) => a.id === id) || AVATARS[0];
+
+/* ---------------- the city scene ---------------- */
+const sceneCv = $('#scene');
+const sceneCtx = sceneCv.getContext('2d');
+const flashEl = $('#flash');
+const PX = 4; // css pixels per game pixel
+
+let SW = 0, SH = 0; // scene size in game pixels
+let farBuildings = [], nearBuildings = [];
+let drops = [], fogs = [];
+let lampX = 0, figX = 0, groundY = 0;
+let flashLevel = 0, nextFlash = rand(5, 12);
+let lastT = performance.now();
+
+function makeBuilding(x, h, w, layer) {
+  const windows = [];
+  const step = layer === 'far' ? 5 : 6;
+  for (let wy = 3; wy < h - 4; wy += step) {
+    for (let wx = 2; wx < w - 3; wx += step) {
+      if (Math.random() < (layer === 'far' ? 0.1 : 0.14)) {
+        windows.push({ x: wx, y: wy, ph: rand(0, Math.PI * 2), sp: rand(0.3, 1.4) });
+      }
+    }
+  }
+  return { x, h, w, windows, layer };
+}
+
+function makeDrop(anywhere) {
+  return {
+    x: rand(-6, SW + 6),
+    y: anywhere ? rand(-SH, groundY || SH) : rand(-24, -2),
+    v: rand(70, 130),
+    len: randInt(3, 6),
+    a: rand(0.13, 0.3),
+  };
+}
+
+function buildCity() {
+  farBuildings = [];
+  nearBuildings = [];
+
+  let x = -4;
+  while (x < SW + 8) {
+    const w = randInt(14, 30);
+    const h = randInt(Math.max(8, Math.floor(SH * 0.18)), Math.max(12, Math.floor(SH * 0.38)));
+    farBuildings.push(makeBuilding(x, h, w, 'far'));
+    x += w + randInt(0, 3);
+  }
+
+  x = -6;
+  while (x < SW + 8) {
+    const w = randInt(18, 40);
+    const h = randInt(Math.max(12, Math.floor(SH * 0.3)), Math.max(18, Math.floor(SH * 0.55)));
+    nearBuildings.push(makeBuilding(x, h, w, 'near'));
+    x += w + randInt(2, 6);
+  }
+
+  lampX = Math.floor(SW * 0.72);
+  figX = lampX - 16;
+  groundY = SH - Math.max(14, Math.floor(SH * 0.09));
+
+  const count = Math.floor((SW * SH) / 850);
+  drops = Array.from({ length: count }, () => makeDrop(true));
+
+  fogs = [
+    { y: Math.floor(SH * 0.52), h: randInt(6, 10), v: rand(2, 4), a: 0.05, off: rand(0, 200) },
+    { y: Math.floor(SH * 0.68), h: randInt(8, 14), v: rand(3, 6), a: 0.06, off: rand(0, 200) },
+  ];
+}
+
+function resizeScene() {
+  SW = Math.max(120, Math.ceil(window.innerWidth / PX));
+  SH = Math.max(80, Math.ceil(window.innerHeight / PX));
+  sceneCv.width = SW;
+  sceneCv.height = SH;
+  buildCity();
+}
+
+function drawBuilding(ctx, b, gy, t) {
+  const top = gy - b.h;
+  ctx.fillStyle = b.layer === 'far' ? '#0d0d10' : '#0a0a0c';
+  ctx.fillRect(b.x, top, b.w, b.h);
+  ctx.fillStyle = b.layer === 'far' ? '#131318' : '#101014';
+  ctx.fillRect(b.x, top, b.w, 1);
+  ctx.fillStyle =
+    b.layer === 'far' ? 'rgba(125,125,138,0.35)' : 'rgba(165,165,178,0.5)';
+  for (const w of b.windows) {
+    if (Math.sin(t * w.sp + w.ph) < -0.25) continue; // most stay dark
+    ctx.fillRect(b.x + w.x, top + w.y, 2, 2);
+  }
+}
+
+function drawLamp(ctx, t) {
+  const cx = lampX + 1;
+  const topY = groundY - 40;
+  const flick = 0.85 + 0.15 * Math.sin(t * 7.3) * Math.sin(t * 3.1);
+
+  // light cone (pixel trapezoid, row by row)
+  const rows = groundY - (topY + 3);
+  ctx.fillStyle = `rgba(222,222,232,${0.05 * flick})`;
+  for (let i = 0; i < rows; i++) {
+    const wdt = 6 + Math.floor(((34 - 6) * i) / rows);
+    ctx.fillRect(cx - Math.floor(wdt / 2), topY + 3 + i, wdt, 1);
+  }
+  ctx.fillStyle = `rgba(232,232,242,${0.05 * flick})`;
+  for (let i = 0; i < rows; i++) {
+    const wdt = 3 + Math.floor(((16 - 3) * i) / rows);
+    ctx.fillRect(cx - Math.floor(wdt / 2), topY + 3 + i, wdt, 1);
+  }
+
+  // pole + head
+  ctx.fillStyle = '#101014';
+  ctx.fillRect(lampX, topY, 2, groundY - topY);
+  ctx.fillStyle = '#1a1a20';
+  ctx.fillRect(lampX - 3, topY - 2, 8, 3);
+  // bulb
+  ctx.fillStyle = `rgba(235,235,244,${0.8 * flick})`;
+  ctx.fillRect(lampX - 1, topY + 1, 4, 2);
+
+  // pool of light on the wet ground
+  ctx.fillStyle = `rgba(205,205,216,${0.1 * flick})`;
+  ctx.fillRect(cx - 14, groundY, 28, 2);
+  ctx.fillStyle = `rgba(205,205,216,${0.05 * flick})`;
+  ctx.fillRect(cx - 18, groundY + 2, 36, 1);
+}
+
+function drawFigure(ctx) {
+  const fx = figX, gy = groundY;
+  const ink = '#050507', rim = '#23232b';
+
+  // umbrella
+  ctx.fillStyle = ink;
+  ctx.fillRect(fx - 5, gy - 17, 12, 2);
+  ctx.fillRect(fx - 4, gy - 18, 10, 1);
+  ctx.fillRect(fx - 3, gy - 19, 8, 1);
+  ctx.fillStyle = rim; // rim light
+  ctx.fillRect(fx + 6, gy - 17, 1, 2);
+  // pole
+  ctx.fillStyle = ink;
+  ctx.fillRect(fx + 1, gy - 15, 1, 8);
+  // head + coat + legs
+  ctx.fillRect(fx - 2, gy - 9, 3, 3);
+  ctx.fillRect(fx - 2, gy - 6, 6, 4);
+  ctx.fillStyle = rim;
+  ctx.fillRect(fx + 3, gy - 6, 1, 4);
+  ctx.fillStyle = ink;
+  ctx.fillRect(fx - 1, gy - 2, 1, 2);
+  ctx.fillRect(fx + 1, gy - 2, 1, 2);
+}
+
+function triggerFlash() {
+  flashLevel = 1;
+  if (Sound.on) Sound.thunder(rand(0.4, 1.6));
+}
+
+function drawScene(now) {
+  const dt = clamp((now - lastT) / 1000, 0, 0.1);
+  lastT = now;
+  const t = now / 1000;
+  const ctx = sceneCtx;
+
+  // sky bands
+  const bands = ['#060608', '#08080a', '#0a0a0d', '#0d0d10', '#101014'];
+  const bh = Math.ceil(SH / bands.length);
+  bands.forEach((c, i) => {
+    ctx.fillStyle = c;
+    ctx.fillRect(0, i * bh, SW, bh);
+  });
+
+  // horizon glow behind the city
+  ctx.fillStyle = '#15151a';
+  ctx.fillRect(0, groundY - 26, SW, 26);
+
+  for (const b of farBuildings) drawBuilding(ctx, b, groundY, t);
+  for (const b of nearBuildings) drawBuilding(ctx, b, groundY, t);
+
+  // wet street
+  ctx.fillStyle = '#07070a';
+  ctx.fillRect(0, groundY, SW, SH - groundY);
+
+  drawLamp(ctx, t);
+  drawFigure(ctx);
+
+  // rain
+  ctx.fillStyle = '#c8c8d2';
+  for (const d of drops) {
+    d.y += d.v * dt;
+    d.x += d.v * dt * 0.16;
+    if (d.y > groundY + 4 || d.x > SW + 8) Object.assign(d, makeDrop(false));
+    ctx.globalAlpha = d.a;
+    ctx.fillRect(Math.floor(d.x), Math.floor(d.y), 1, d.len);
+  }
+  ctx.globalAlpha = 1;
+
+  // drifting fog
+  for (const f of fogs) {
+    f.off += f.v * dt;
+    const wdt = Math.floor(SW * 0.55);
+    const x = (f.off % (SW + wdt)) - wdt;
+    ctx.fillStyle = `rgba(150,150,162,${f.a})`;
+    ctx.fillRect(Math.floor(x), f.y, wdt, f.h);
+  }
+
+  // lightning
+  nextFlash -= dt;
+  if (nextFlash <= 0) {
+    triggerFlash();
+    nextFlash = rand(9, 22);
+  }
+  if (flashLevel > 0.01) flashLevel *= Math.exp(-dt * 5);
+  else flashLevel = 0;
+  flashEl.style.opacity = String(flashLevel * 0.4);
+
+  requestAnimationFrame(drawScene);
+}
+
+/* ---------------- sound (WebAudio, all generated) ---------------- */
+const Sound = {
+  ctx: null,
+  on: false,
+  master: null,
+  rain: null,
+
+  ensure() {
+    if (this.ctx) return true;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return false;
+      this.ctx = new AC();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.5;
+      this.master.connect(this.ctx.destination);
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  noiseBuffer(seconds) {
+    const len = Math.floor(this.ctx.sampleRate * seconds);
+    const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    return buf;
+  },
+
+  startRain() {
+    if (!this.ensure()) return false;
+    if (this.ctx.state === 'suspended') this.ctx.resume();
+    if (this.rain) return true;
+    try {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuffer(2);
+      src.loop = true;
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 900;
+      const gain = this.ctx.createGain();
+      gain.gain.value = 0;
+      src.connect(lp).connect(gain).connect(this.master);
+      src.start();
+      gain.gain.linearRampToValueAtTime(0.07, this.ctx.currentTime + 1.5);
+      this.rain = { src, gain };
+      return true;
+    } catch {
+      return false;
+    }
+  },
+
+  stopRain() {
+    if (!this.rain) return;
+    try {
+      const { src, gain } = this.rain;
+      gain.gain.linearRampToValueAtTime(0, this.ctx.currentTime + 0.4);
+      setTimeout(() => { try { src.stop(); } catch {} }, 600);
+    } catch {}
+    this.rain = null;
+  },
+
+  thunder(delay = 0) {
+    if (!this.on || !this.ensure()) return;
+    try {
+      const ctx = this.ctx;
+      const t0 = ctx.currentTime + delay;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer(3);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = 160;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.5, t0 + 0.15);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + rand(1.8, 3));
+      src.connect(lp).connect(g).connect(this.master);
+      src.start(t0);
+      src.stop(t0 + 3.2);
+    } catch {}
+  },
+
+  click(freq = 660) {
+    if (!this.on || !this.ensure()) return;
+    try {
+      const ctx = this.ctx;
+      const t0 = ctx.currentTime;
+      const o = ctx.createOscillator();
+      o.type = 'square';
+      o.frequency.setValueAtTime(freq, t0);
+      o.frequency.exponentialRampToValueAtTime(freq * 0.4, t0 + 0.07);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.06, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.08);
+      o.connect(g).connect(this.master);
+      o.start(t0);
+      o.stop(t0 + 0.09);
+    } catch {}
+  },
+
+  setOn(v) {
+    this.on = v;
+    if (v) {
+      if (!this.startRain()) this.on = false;
+    } else {
+      this.stopRain();
+    }
+    return this.on;
+  },
+};
+
+/* ---------------- networking (ntfy.sh relay) ---------------- */
+const RELAY = 'https://ntfy.sh';
+const ROOM_PREFIX = 'grayhaven-case-';
+
+const Net = {
+  es: null,
+  topic: null,
+  myId: uid(),
+
+  publish(obj) {
+    obj.from = this.myId;
+    return fetch(`${RELAY}/${this.topic}`, {
+      method: 'POST',
+      body: JSON.stringify(obj),
+      keepalive: true,
+    }).then((r) => {
+      if (!r.ok) throw new Error('relay ' + r.status);
+    });
+  },
+
+  subscribe(onMsg) {
+    this.close();
+    this.es = new EventSource(`${RELAY}/${this.topic}/sse`);
+    this.es.onmessage = (e) => {
+      let m;
+      try { m = JSON.parse(e.data); } catch { return; }
+      if (m && m.from !== this.myId) onMsg(m);
+    };
+    return this.es;
+  },
+
+  close() {
+    if (this.es) { this.es.close(); this.es = null; }
+  },
+};
+
+/* ---------------- game state ---------------- */
+const Game = {
+  isHost: false,
+  code: null,
+  state: null, // { phase, host, players:[{id,name,avatar,ready}] }
+  lastStateTs: 0,
+  heartbeat: null,
+  watchdog: null,
+  joinTimeout: null,
+  myReady: false,
+  name: '',
+  avatar: 'detective',
+  hostLost: false,
+};
+
+const TIPS = [
+  '\u201CThree suspects. One body. The rain won\u2019t stop.\u201D',
+  '\u201CEveryone lies. Some of them in pixel.\u201D',
+  '\u201CSix people were in that house. None of them are telling the truth.\u201D',
+  '\u201CThe ledger is missing. So is half the story.\u201D',
+  '\u201CA murder solves itself. The trick is proving who.\u201D',
+];
+
+/* ---------------- screens ---------------- */
+function showScreen(name) {
+  $('#screen-menu').classList.toggle('hidden', name !== 'menu');
+  $('#screen-lobby').classList.toggle('hidden', name !== 'lobby');
+  $('#screen-briefing').classList.toggle('hidden', name !== 'briefing');
+}
+
+function setConn(mode, text) {
+  for (const id of ['conn', 'conn2']) {
+    const el = $('#' + id);
+    if (!el) continue;
+    el.classList.toggle('live', mode === 'live');
+    el.classList.toggle('err', mode === 'err');
+  }
+  $('#conn-text').textContent = text;
+  const c2 = $('#conn2-text');
+  if (c2) c2.textContent = text;
+}
+
+function showJoinError(msg) {
+  const el = $('#join-error');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+}
+
+function hideJoinError() {
+  $('#join-error').classList.add('hidden');
+}
+
+/* ---------------- avatar picker ---------------- */
+function buildAvatarRow() {
+  const row = $('#avatar-row');
+  AVATARS.forEach((a) => {
+    const div = document.createElement('div');
+    div.className = 'avatar' + (a.id === Game.avatar ? ' selected' : '');
+    div.dataset.id = a.id;
+    div.appendChild(makeAvatarCanvas(a.rows, 3));
+    const label = document.createElement('span');
+    label.textContent = a.name;
+    div.appendChild(label);
+    div.addEventListener('click', () => {
+      Sound.click(520);
+      $$('.avatar').forEach((el) => el.classList.remove('selected'));
+      div.classList.add('selected');
+      Game.avatar = a.id;
+      savePrefs();
+    });
+    row.appendChild(div);
+  });
+}
+
+/* ---------------- lobby rendering ---------------- */
+function renderLobby() {
+  const s = Game.state;
+  if (!s) return;
+
+  $('#room-code').textContent = Game.code || '----';
+  $('#player-count').textContent = `${s.players.length} / 8`;
+
+  const grid = $('#players');
+  grid.textContent = '';
+  for (const p of s.players) {
+    const card = document.createElement('div');
+    card.className = 'player';
+    card.appendChild(makeAvatarCanvas(avatarById(p.avatar).rows, 2));
+
+    const nm = document.createElement('div');
+    nm.className = 'pname';
+    nm.textContent = p.name;
+    card.appendChild(nm);
+
+    if (p.id === s.host) {
+      const tag = document.createElement('div');
+      tag.className = 'ptag host';
+      tag.textContent = 'HOST';
+      card.appendChild(tag);
+    }
+    if (p.id === Net.myId) {
+      const tag = document.createElement('div');
+      tag.className = 'ptag';
+      tag.textContent = 'YOU';
+      card.appendChild(tag);
+    }
+    if (p.ready) {
+      const tag = document.createElement('div');
+      tag.className = 'ptag ready';
+      tag.textContent = 'READY';
+      card.appendChild(tag);
+    }
+    grid.appendChild(card);
+  }
+
+  // ready button (everyone)
+  const me = s.players.find((p) => p.id === Net.myId);
+  Game.myReady = me ? me.ready : false;
+  const btnReady = $('#btn-ready');
+  btnReady.textContent = Game.myReady ? 'STAND DOWN' : 'I\u2019M READY';
+
+  // start button (host only)
+  const btnStart = $('#btn-start');
+  btnStart.classList.toggle('hidden', !Game.isHost);
+
+  const allReady = s.players.length >= 2 && s.players.every((p) => p.ready);
+  let status;
+  if (Game.hostLost) {
+    status = 'HOST LOST \u2014 THEIR TAB MAY HAVE CLOSED.';
+    btnStart.disabled = true;
+    btnReady.disabled = true;
+  } else if (s.players.length < 2) {
+    status = 'WAITING FOR DETECTIVES\u2026 SHARE THE CODE.';
+    btnStart.disabled = true;
+    btnReady.disabled = false;
+  } else if (!allReady) {
+    status = 'WAITING FOR EVERYONE TO READY UP.';
+    btnStart.disabled = true;
+    btnReady.disabled = false;
+  } else {
+    status = 'ALL ABOARD, DETECTIVE. BEGIN WHEN YOU ARE.';
+    btnStart.disabled = false;
+    btnReady.disabled = false;
+  }
+  $('#lobby-status').textContent = status;
+}
+
+/* ---------------- host logic ---------------- */
+function broadcastState() {
+  Net.publish({ t: 'state', ...Game.state }).catch(() => {});
+  renderLobby();
+}
+
+function onHostMessage(m) {
+  const s = Game.state;
+  if (!s) return;
+
+  if (m.t === 'join') {
+    const existing = s.players.find((p) => p.id === m.id);
+    if (existing) {
+      existing.name = cleanName(m.name) || existing.name;
+      existing.avatar = m.avatar || existing.avatar;
+    } else {
+      if (s.players.length >= 8) {
+        Net.publish({ t: 'deny', to: m.id, reason: 'THE ROOM IS FULL, DETECTIVE.' }).catch(() => {});
+        return;
+      }
+      let name = cleanName(m.name) || 'Detective';
+      const taken = new Set(s.players.map((p) => p.name.toLowerCase()));
+      if (taken.has(name.toLowerCase())) {
+        let i = 2;
+        while (taken.has((name + ' ' + i).toLowerCase())) i++;
+        name += ' ' + i;
+      }
+      s.players.push({ id: m.id, name, avatar: m.avatar || 'detective', ready: false });
+    }
+    broadcastState();
+  } else if (m.t === 'ready') {
+    const p = s.players.find((p) => p.id === m.id);
+    if (p) { p.ready = !!m.ready; broadcastState(); }
+  } else if (m.t === 'leave') {
+    s.players = s.players.filter((p) => p.id !== m.id);
+    broadcastState();
+  }
+}
+
+function probeCodeQuiet(code) {
+  // Subscribe briefly: if anyone is already publishing on this code, it's taken.
+  return new Promise((resolve) => {
+    Net.topic = ROOM_PREFIX + code;
+    let heard = false;
+    Net.subscribe(() => { heard = true; });
+    setTimeout(() => {
+      Net.close();
+      resolve(!heard);
+    }, 1300);
+  });
+}
+
+async function createRoom() {
+  const name = getName();
+  setBusy(true);
+  try {
+    for (let attempt = 0; attempt < 6; attempt++) {
+      const code = makeCode();
+      const quiet = await probeCodeQuiet(code);
+      if (quiet) {
+        hostRoom(code, name);
+        return;
+      }
+    }
+    showJoinError('COULD NOT FIND A QUIET ROOM CODE \u2014 TRY AGAIN.');
+    setConn('off', 'OFFLINE');
+  } finally {
+    setBusy(false);
+  }
+}
+
+function hostRoom(code, name) {
+  Game.isHost = true;
+  Game.code = code;
+  Game.hostLost = false;
+  Net.topic = ROOM_PREFIX + code;
+  Game.state = {
+    phase: 'lobby',
+    host: Net.myId,
+    players: [{ id: Net.myId, name, avatar: Game.avatar, ready: true }],
+  };
+
+  Net.subscribe(onHostMessage);
+  Net.publish({ t: 'state', ...Game.state }).catch(() => {});
+
+  clearInterval(Game.heartbeat);
+  Game.heartbeat = setInterval(() => {
+    Net.publish({ t: 'state', ...Game.state }).catch(() => setConn('err', 'RELAY UNREACHABLE'));
+  }, 3500);
+
+  setConn('live', 'LIVE \u2014 YOU ARE THE HOST');
+  showScreen('lobby');
+  renderLobby();
+}
+
+/* ---------------- guest logic ---------------- */
+async function joinRoom(codeRaw) {
+  const code = String(codeRaw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  hideJoinError();
+  if (code.length !== 4) {
+    showJoinError('CODE MUST BE 4 CHARACTERS.');
+    return;
+  }
+
+  setBusy(true);
+  Game.isHost = false;
+  Game.code = code;
+  Game.hostLost = false;
+  Game.state = null;
+  Net.topic = ROOM_PREFIX + code;
+  setConn('wait', 'KNOCKING\u2026');
+
+  Net.subscribe(onGuestMessage);
+  try {
+    await Net.publish({ t: 'join', id: Net.myId, name: getName(), avatar: Game.avatar });
+  } catch {
+    setBusy(false);
+    setConn('off', 'OFFLINE');
+    showJoinError('CANNOT REACH THE RELAY \u2014 CHECK YOUR CONNECTION.');
+    return;
+  }
+
+  clearTimeout(Game.joinTimeout);
+  Game.joinTimeout = setTimeout(() => {
+    if (!Game.state) {
+      setBusy(false);
+      leaveRoom(false);
+      showJoinError('NO ROOM FOUND AT THAT CODE. MAKE SURE THE HOST IS ONLINE.');
+      setConn('off', 'OFFLINE');
+    }
+  }, 10000);
+
+  clearInterval(Game.watchdog);
+  Game.watchdog = setInterval(() => {
+    if (Game.state && Date.now() - Game.lastStateTs > 20000) {
+      Game.hostLost = true;
+      setConn('err', 'HOST LOST');
+      renderLobby();
+    }
+  }, 2000);
+  // NOTE: the join button stays disabled ("KNOCKING…") until the
+  // host answers, the code fails, or the 10s timeout fires.
+}
+
+function onGuestMessage(m) {
+  if (m.t === 'state') {
+    setBusy(false);
+    Game.lastStateTs = Date.now();
+    Game.state = m;
+    Game.hostLost = false;
+    setConn('live', 'LIVE');
+    if (m.phase === 'briefing') {
+      if ($('#screen-briefing').classList.contains('hidden')) showBriefing();
+    } else {
+      if ($('#screen-lobby').classList.contains('hidden')) showScreen('lobby');
+      renderLobby();
+    }
+  } else if (m.t === 'deny' && m.to === Net.myId) {
+    setBusy(false);
+    clearTimeout(Game.joinTimeout);
+    leaveRoom(false);
+    showJoinError(m.reason || 'THE HOST TURNED YOU AWAY.');
+    setConn('off', 'OFFLINE');
+  } else if (m.t === 'closed') {
+    setBusy(false);
+    clearTimeout(Game.joinTimeout);
+    leaveRoom(false);
+    showJoinError('THE HOST CLOSED THE CASE.');
+    setConn('off', 'OFFLINE');
+  }
+}
+
+/* ---------------- ready / start / leave ---------------- */
+function toggleReady() {
+  Sound.click(Game.myReady ? 420 : 700);
+  if (Game.isHost) {
+    const p = Game.state.players.find((p) => p.id === Net.myId);
+    if (p) p.ready = !p.ready;
+    broadcastState();
+  } else {
+    Net.publish({ t: 'ready', id: Net.myId, ready: !Game.myReady }).catch(() => {});
+    // optimistic flip until the host's state echo confirms
+    const me = Game.state && Game.state.players.find((p) => p.id === Net.myId);
+    if (me) me.ready = !Game.myReady;
+    Game.myReady = !Game.myReady;
+    renderLobby();
+  }
+}
+
+function startGame() {
+  if (!Game.isHost || !Game.state) return;
+  Sound.click(880);
+  Game.state.phase = 'briefing';
+  broadcastState();
+  showBriefing();
+}
+
+function returnToLobby() {
+  if (!Game.isHost || !Game.state) return;
+  Sound.click(500);
+  Game.state.phase = 'lobby';
+  broadcastState();
+  showScreen('lobby');
+  renderLobby();
+}
+
+function leaveRoom(toMenu = true) {
+  if (Game.state && !Game.isHost) {
+    Net.publish({ t: 'leave', id: Net.myId }).catch(() => {});
+  } else if (Game.state && Game.isHost) {
+    Net.publish({ t: 'closed' }).catch(() => {});
+  }
+  clearInterval(Game.heartbeat);
+  clearInterval(Game.watchdog);
+  clearTimeout(Game.joinTimeout);
+  Game.heartbeat = Game.watchdog = Game.joinTimeout = null;
+  Net.close();
+  Game.isHost = false;
+  Game.code = null;
+  Game.state = null;
+  Game.myReady = false;
+  Game.hostLost = false;
+  if (toMenu) {
+    showScreen('menu');
+    setConn('off', 'OFFLINE');
+  }
+}
+
+/* ---------------- briefing ---------------- */
+const BRIEFING_TEXT =
+`GRAYHAVEN, 1962.
+
+The rain hasn't stopped for nine days.
+
+Tonight it washed the city's worst-kept
+secret out of the gutters:
+
+VICTOR ASHFORD \u2014 publisher,
+philanthropist, blackmailer \u2014
+found cold in the study of Ashford Manor.
+
+The safe hangs open. The ledger is gone.
+Six people were in the house tonight.
+Only one of them is lying.
+
+Your move, detective.`;
+
+let typingTimer = null;
+
+function showBriefing() {
+  showScreen('briefing');
+  const btn = $('#btn-back');
+  btn.textContent = Game.isHost ? 'BACK TO LOBBY' : 'WAITING FOR HOST\u2026';
+  btn.disabled = !Game.isHost;
+
+  const el = $('#briefing-text');
+  $('#casefile-foot').classList.add('hidden');
+  clearInterval(typingTimer);
+  let i = 0;
+  el.textContent = '';
+  typingTimer = setInterval(() => {
+    i += 2;
+    if (i >= BRIEFING_TEXT.length) {
+      finishBriefing();
+      return;
+    }
+    el.textContent = BRIEFING_TEXT.slice(0, i) + '\u2588';
+  }, 30);
+}
+
+function finishBriefing() {
+  clearInterval(typingTimer);
+  typingTimer = null;
+  $('#briefing-text').textContent = BRIEFING_TEXT;
+  $('#casefile-foot').classList.remove('hidden');
+}
+
+/* ---------------- prefs ---------------- */
+function savePrefs() {
+  try {
+    localStorage.setItem('gh-name', Game.name);
+    localStorage.setItem('gh-avatar', Game.avatar);
+    localStorage.setItem('gh-sound', Sound.on ? '1' : '0');
+  } catch {}
+}
+
+function loadPrefs() {
+  try {
+    Game.name = localStorage.getItem('gh-name') || '';
+    Game.avatar = localStorage.getItem('gh-avatar') || 'detective';
+    const sound = localStorage.getItem('gh-sound') === '1';
+    if (sound) {
+      // AudioContext needs a user gesture; just hint at the toggle.
+      $('#btn-sound').textContent = 'SOUND: TAP TO ENABLE';
+    }
+    if (!AVATARS.some((a) => a.id === Game.avatar)) Game.avatar = 'detective';
+  } catch {}
+}
+
+function getName() {
+  const n = cleanName($('#inp-name').value) || 'Detective';
+  Game.name = n;
+  $('#inp-name').value = n;
+  savePrefs();
+  return n;
+}
+
+/* ---------------- misc UI ---------------- */
+function setBusy(on) {
+  $('#btn-create').disabled = on;
+  $('#btn-join').disabled = on;
+  $('#btn-create').textContent = on ? 'OPENING\u2026' : 'OPEN THE CASE FILE';
+  $('#btn-join').textContent = on ? 'KNOCKING\u2026' : 'KNOCK ON THE DOOR';
+}
+
+function selectTab(which) {
+  $('#tab-create').classList.toggle('active', which === 'create');
+  $('#tab-join').classList.toggle('active', which === 'join');
+  $('#create-form').classList.toggle('hidden', which !== 'create');
+  $('#join-form').classList.toggle('hidden', which !== 'join');
+  hideJoinError();
+}
+
+function copyText(text, btn, doneLabel) {
+  const finish = () => {
+    const old = btn.textContent;
+    btn.textContent = doneLabel;
+    setTimeout(() => { btn.textContent = old; }, 1200);
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(text).then(finish).catch(() => { fallbackCopy(text); finish(); });
+  } else {
+    fallbackCopy(text);
+    finish();
+  }
+}
+
+function fallbackCopy(text) {
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  try { document.execCommand('copy'); } catch {}
+  document.body.removeChild(ta);
+}
+
+function joinLink() {
+  return location.origin + location.pathname + '?room=' + (Game.code || '');
+}
+
+function makeFavicon() {
+  const rows = normalizeRows([
+    '................',
+    '....kkkkkk......',
+    '...kggggk.......',
+    '..kgsggggk......',
+    '..kggggggk......',
+    '...kggggk.......',
+    '....kkkkk.......',
+    '......kd........',
+    '.......kd.......',
+    '........kd......',
+    '.........kd.....',
+    '..........kd....',
+    '...........kd...',
+    '............k...',
+    '................',
+    '................',
+  ]);
+  const cv = document.createElement('canvas');
+  cv.width = 16;
+  cv.height = 16;
+  drawSprite(cv.getContext('2d'), rows, 0, 0, 1);
+  const link = document.createElement('link');
+  link.rel = 'icon';
+  link.type = 'image/png';
+  link.href = cv.toDataURL();
+  document.head.appendChild(link);
+}
+
+let tipIndex = 0;
+function cycleTip() {
+  const el = $('#tip');
+  el.style.opacity = '0';
+  setTimeout(() => {
+    tipIndex = (tipIndex + 1) % TIPS.length;
+    el.textContent = TIPS[tipIndex];
+    el.style.opacity = '1';
+  }, 600);
+}
+
+/* ---------------- wiring ---------------- */
+function init() {
+  loadPrefs();
+  buildAvatarRow();
+  makeFavicon();
+  resizeScene();
+  requestAnimationFrame(drawScene);
+  window.addEventListener('resize', resizeScene);
+
+  $('#inp-name').value = Game.name;
+
+  // deep link: ?room=CODE
+  const params = new URLSearchParams(location.search);
+  const roomParam = (params.get('room') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+  if (roomParam) {
+    selectTab('join');
+    $('#inp-code').value = roomParam;
+  }
+
+  $('#tab-create').addEventListener('click', () => { Sound.click(600); selectTab('create'); });
+  $('#tab-join').addEventListener('click', () => { Sound.click(600); selectTab('join'); });
+
+  $('#btn-create').addEventListener('click', () => { Sound.click(760); createRoom(); });
+  $('#btn-join').addEventListener('click', () => { Sound.click(760); joinRoom($('#inp-code').value); });
+
+  $('#inp-code').addEventListener('input', (e) => {
+    e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4);
+  });
+  $('#inp-code').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') joinRoom(e.target.value);
+  });
+  $('#inp-name').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !$('#create-form').classList.contains('hidden')) createRoom();
+  });
+
+  $('#btn-ready').addEventListener('click', toggleReady);
+  $('#btn-start').addEventListener('click', startGame);
+  $('#btn-leave').addEventListener('click', () => { Sound.click(360); leaveRoom(true); });
+  $('#btn-back').addEventListener('click', returnToLobby);
+  $('#casefile').addEventListener('click', (e) => {
+    if (e.target.id !== 'btn-back' && typingTimer) finishBriefing();
+  });
+
+  $('#btn-copy-code').addEventListener('click', (e) =>
+    copyText(Game.code || '', e.currentTarget, 'COPIED'));
+  $('#btn-copy-link').addEventListener('click', (e) =>
+    copyText(joinLink(), e.currentTarget, 'COPIED'));
+
+  $('#btn-sound').addEventListener('click', () => {
+    const nowOn = Sound.setOn(!Sound.on);
+    $('#btn-sound').textContent = 'SOUND: ' + (nowOn ? 'ON' : 'OFF');
+    savePrefs();
+  });
+
+  // rotating noir one-liners
+  setInterval(cycleTip, 7000);
+
+  // tell the room we're gone
+  window.addEventListener('beforeunload', () => {
+    if (Game.state && !Game.isHost) {
+      Net.publish({ t: 'leave', id: Net.myId }).catch(() => {});
+    }
+  });
+}
+
+document.addEventListener('DOMContentLoaded', init);
