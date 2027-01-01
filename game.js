@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.7.0
+   big-screen build v0.8.0
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -77,399 +77,78 @@ function makeAvatarCanvas(rows, scale) {
   return cv;
 }
 
-const AVATARS = [
-  {
-    id: 'detective',
-    name: 'MARLOWE',
-    tagline: "He\u2019s solved better cases in worse weather.",
-    rows: normalizeRows([
-      '................................',
-      '...........kkkkkkkkkk...........',
-      '...........kddddddddk...........',
-      '...........kdkkkkkkdk...........',
-      '...........kddddddddk...........',
-      '...........kddddddddk...........',
-      '...........kggggggggk...........',
-      '......kkkkkkkkkkkkkkkkkkkk......',
-      '........kkkkkkkkkkkkkkkk........',
-      '.........kpppppppppsssk.........',
-      '.........kpppppppppsssk.........',
-      '.........kkkkkkkkkkkkkk.........',
-      '.........kpppppppppsssk..m......',
-      '.........kpppppppppsssk.m.......',
-      '.........kpppppppppsssk.........',
-      '.........kpppkkkkkkswwwww.......',
-      '..........kppppppppssk..........',
-      '...........kkppppppkk...........',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '..........ggkddddddkgg..........',
-      '..........ggdddggdddgg..........',
-      '.........kggdddggddddgk.........',
-      '........kddddddggddddddk........',
-      '.......kdddddddggdddddddk.......',
-      '......kddddddddggddddddddk......',
-      '.....kdddddddddggdddddddddk.....',
-      '....kddddddddddggddddddddddk....',
-      '...kdddddddddddggdddddddddddk...',
-      '..kkkkkkkkkkkkkggkkkkkkkkkkkkk..',
-    ]),
+/* Full-body suspects: 12x14 torso + 4 rows of legs. The walk frames are
+   the same body with the legs mid-stride, so tokens actually walk. */
+const SPRITE_LEGS = {
+  male: {
+    idle: ['...kk..kk...', '...kk..kk...', '..kkk..kkk..', '.wwww..wwww.'],
+    walkA: ['..kk....kk..', '..kk....kk..', '.kkk....kkk.', 'wwww....wwww'],
+    walkB: ['....kk....kk', '....kk....kk', '.kkk....kkk.', 'wwww....wwww'],
   },
-  {
-    id: 'reporter',
-    name: 'VIVIAN',
-    tagline: "She\u2019d trade a secret for a byline. Anyone\u2019s.",
-    rows: normalizeRows([
-      '................................',
-      '................................',
-      '................................',
-      '........dddddddddddddddd........',
-      '........dddddddddddddddd........',
-      '........dddddddddddddddd........',
-      '........dddddddddddddddd........',
-      '........dddddddddddddddd........',
-      '........dddddddddddddddd........',
-      '........ddpppppppppsssdd........',
-      '........ddpppppppppsssdd........',
-      '........ddppwwpppppkssdd........',
-      '........ddppkppppppkssdd........',
-      '........ddpppppppppsssdd........',
-      '........dkpppppppppssskd........',
-      '........dkppppggggpssskd........',
-      '..........kppppppppssk..........',
-      '...........kkppppppkk...........',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '...........kggggggggk...........',
-      '..........kggggggggggk..........',
-      '.........kggggggggggggk.........',
-      '........wwgggggggggggggk........',
-      '.......kwwggggggggggggggk.......',
-      '......kggggggggggggggggggk......',
-      '.....kggggggggggggggggggggk.....',
-      '....kggggggggggggggggggggggk....',
-      '...kggggggggggggggggggggggggk...',
-      '..kkkkkkkkkkkkkgkkkkkkkkkkkkkk..',
-    ]),
+  dress: {
+    idle: ['..kkkkkkkk..', '.kkkkkkkkkk.', '.kkkkkkkkkk.', '.ww......ww.'],
+    walkA: ['..kkkkkkkk..', '.kkkkkkkkkk.', '.kkkkkkkkkk.', 'ww........ww'],
+    walkB: ['..kkkkkkkk..', '.kkkkkkkkkk.', '.kkkkkkkkkk.', '..ww....ww..'],
   },
-  {
-    id: 'sergeant',
-    name: 'HOLLOWAY',
-    tagline: "Twenty years on the force. He\u2019s seen this house before.",
-    rows: normalizeRows([
-      '................................',
-      '................................',
-      '................................',
-      '..........dddddddddddd..........',
-      '..........dddddddddddd..........',
-      '..........ddddwwwwdddd..........',
-      '..........dddddddddddd..........',
-      '.........dddddddddddddd.........',
-      '.......kkkkkkkkkkkkkkkkkk.......',
-      '.........kpppppppppsssk.........',
-      '.........kpppppppppsssk.........',
-      '.........kpkkkppppkkksk.........',
-      '.........kppkppppppkssk.........',
-      '.........kpppppppppsssk.........',
-      '.........kpppppppppsssk.........',
-      '.........kpppkkkkkksssk.........',
-      '..........kppppppppssk..........',
-      '...........kkppppppkk...........',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '...........kkddkdddkk...........',
-      '..........kddddkdddddk..........',
-      '.........ggggddkdddgggg.........',
-      '........wwdddddwwddddddk........',
-      '.......kwwdddddkddddddddk.......',
-      '......kddddddddkdddddddddk......',
-      '.....kdddddddddkddddddddddk.....',
-      '....kddddddddddkdddddddddddk....',
-      '...kdddddddddddkddddddddddddk...',
-      '..kkkkkkkkkkkkkkkkkkkkkkkkkkkk..',
-    ]),
-  },
-  {
-    id: 'widow',
-    name: 'CORDELIA',
-    tagline: "Mourning in black. Everyone knows why — or doesn\u2019t.",
-    rows: normalizeRows([
-      '................................',
-      '................................',
-      '...........kkkkkkkkkk...........',
-      '...........kkkkkkkkkk...........',
-      '...........kkkkkkkkkk...........',
-      '...........kkkkkkkkkk...........',
-      '...........kkkkkkkkkk...........',
-      '......kkkkkkkkkkkkkkkkkkkk......',
-      '.........kpppppppppsssk.........',
-      '.........kpppppppppsssk.........',
-      '.........kkpkpkpkpksksk.........',
-      '.........kppwwpppppkssk.........',
-      '.........kkpkpkpkpkkksk.........',
-      '.........kpppppppppsssk.........',
-      '.........kpppppppppsssk.........',
-      '.........kppppggggpsssk.........',
-      '..........kppppppppssk..........',
-      '...........kkppppppkk...........',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '............wkwpwpw.............',
-      '...........kkwwwwwwkk...........',
-      '..........kkkkkgkkkkkk..........',
-      '.........kkkkkkgkkkkkkk.........',
-      '........kkkkkkkgkkkkkkkk........',
-      '.......kkkkkkkkgkkkkkkkkk.......',
-      '......kkkkkkkkkgkkkkkkkkkk......',
-      '.....kkkkkkkkkkgkkkkkkkkkkk.....',
-      '....kkkkkkkkkkkgkkkkkkkkkkkk....',
-      '...kkkkkkkkkkkkgkkkkkkkkkkkkk...',
-      '..kkkkkkkkkkkkkgkkkkkkkkkkkkkk..',
-    ]),
-  },
-  {
-    id: 'kid',
-    name: 'SPOTTS',
-    tagline: "Too young to be here. Too knowing to be innocent.",
-    rows: normalizeRows([
-      '................................',
-      '................................',
-      '................................',
-      '..........gggggggggggg..........',
-      '..........ggddddddddgg..........',
-      '..........gggggggggggg..........',
-      '..........gggggggggggg..........',
-      '..........gggggggggggg..........',
-      '.......dddddddddddddddddd.......',
-      '.........kpppppppppsssk.........',
-      '.........kpppppppppsssk.........',
-      '.........kppwwpppppkssk.........',
-      '.........kppkppppppkssk.........',
-      '.........kpppppppppsssk.........',
-      '.........kpppgppppgsssk.........',
-      '.........kppppggggpsssk.........',
-      '..........kppppppppssk..........',
-      '...........kkppppppkk...........',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '...........kggggggggk...........',
-      '..........kggggggggggk..........',
-      '.........kggggggggggggk.........',
-      '........kggggggggggggggk........',
-      '.......kggggggggggggggggk.......',
-      '......kggggggggggggggggggk......',
-      '.....kggggggggggggggggggggk.....',
-      '....kggggggggggggggggggggggk....',
-      '...kggggggggggggggggggggggggk...',
-      '..kkkkkkkkkkkkkgkkkkkkkkkkkkkk..',
-    ]),
-  },
-  {
-    id: 'butler',
-    name: 'BUTLER',
-    tagline: "He kept this house\u2019s secrets. Now there\u2019s one more.",
-    rows: normalizeRows([
-      '................................',
-      '................................',
-      '................................',
-      '................................',
-      '.............gggggg.............',
-      '...........gmmmmmmggg...........',
-      '..........gggggggggggg..........',
-      '.........gggggggggggggg.........',
-      '.........gpppppppppsssg.........',
-      '.........gpppppppppsssg.........',
-      '.........gpppppppppsssg.........',
-      '.........kppwwpppppkssk.........',
-      '.........kppkppppppkssk.........',
-      '.........kpppppppppsssk.........',
-      '.........kpppppppppsssk.........',
-      '.........kppppggggpsssk.........',
-      '..........kppppppppssk..........',
-      '...........kkppppppkk...........',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '.............kkwwkk.............',
-      '...........kkkkwwkkkk...........',
-      '..........kkkkkkkkkkkk..........',
-      '.........kkkkkkwwkkkkkk.........',
-      '........kkkkkkkkkkkkkkkk........',
-      '.......kkkkkkkkkkkkkkkkkk.......',
-      '......kkkkkkkkkkkkkkkkkkkk......',
-      '.....kkkkkkkkkkkkkkkkkkkkkk.....',
-      '....kkkkkkkkkkkkkkkkkkkkkkkk....',
-      '...kkkkkkkkkkkkkkkkkkkkkkkkkk...',
-      '..kkkkkkkkkkkkkkkkkkkkkkkkkkkk..',
-    ]),
-  },
-  {
-    id: 'doctor',
-    name: 'DOCTOR',
-    tagline: "He signed the death certificate. He\u2019ll sign anything.",
-    rows: normalizeRows([
-      '................................',
-      '................................',
-      '................................',
-      '................................',
-      '.............gggggg.............',
-      '...........gmmmmmmggg...........',
-      '..........gggggggggggg..........',
-      '.........gggggggggggggg.........',
-      '.........gpppppppppsssg.........',
-      '.........gpppppppppsssg.........',
-      '.........gkkkkkkkkkkkkg.........',
-      '.........kpwwwpkkpwwwsk.........',
-      '.........kpkkkppppkkksk.........',
-      '.........kpppppppppsssk.........',
-      '.........kpppppppppsssk.........',
-      '.........kppppggggpsssk.........',
-      '..........kppppppppssk..........',
-      '...........kkppppppkk...........',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '...........kssssssssk...........',
-      '..........kppppspppppk..........',
-      '.........kpppppsppppppk.........',
-      '........kppppppspppppppk........',
-      '.......kpppppppsppppppppk.......',
-      '......kppppppppspppppppppk......',
-      '.....kpppppppppsppppppppppk.....',
-      '....kppppppppppspppppppppppk....',
-      '...kpppppppppppsppppppppppppk...',
-      '..kkkkkkkkkkkkkskkkkkkkkkkkkkk..',
-    ]),
-  },
-  {
-    id: 'vera',
-    name: 'VERA',
-    tagline: "Born in this house. In debt to it.",
-    rows: normalizeRows([
-      '..............dddd..............',
-      '.............dddddd.............',
-      '..............dddd..............',
-      '...........dddddddddd...........',
-      '..........dddddddddddd..........',
-      '.........dddddddddddddd.........',
-      '.........dddddddddddddd.........',
-      '.........dddddddddddddd.........',
-      '.........kddddddddddddk.........',
-      '.........kpppppppppsssk.........',
-      '.........kpppppppppsssk.........',
-      '.........kppwwpppppkssk.........',
-      '.........kppkppppppkssk.........',
-      '.........kpppppppppsssk.........',
-      '.........kpppppppppsssk.........',
-      '........wkppppggggpssskw........',
-      '..........kppppppppssk..........',
-      '...........kkppppppkk...........',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '...........kkwwwwwwkk...........',
-      '..........kggggggggggk..........',
-      '.........kggggggggggggk.........',
-      '........kggggggggggggggk........',
-      '.......kggggggggggggggggk.......',
-      '......kggggggggggggggggggk......',
-      '.....kggggggggggggggggggggk.....',
-      '....kggggggggggggggggggggggk....',
-      '...kggggggggggggggggggggggggk...',
-      '..kkkkkkkkkkkkkgkkkkkkkkkkkkkk..',
-    ]),
-  },
-  {
-    id: 'stranger',
-    name: 'STRANGER',
-    tagline: "No one invited them. No one remembers them arriving.",
-    rows: normalizeRows([
-      '................................',
-      '................................',
-      '........kkkkkkkkkkkkkkkk........',
-      '........k.dddddddddddd.k........',
-      '........kddddddddddddddk........',
-      '........kddddddddddddddk........',
-      '........kddddddddddddddk........',
-      '........kddddddddddddddk........',
-      '........kkkkkkkkkkkkkkkk........',
-      '........ddpppppppppsssdd........',
-      '........ddpppppppppsssdd........',
-      '........dkkkkkkkkkkkkkkd........',
-      '........ddpppppppppsssdd........',
-      '........ddpppppppppsssdd........',
-      '........ddpppppppppsssdd........',
-      '........ddppppggggpsssdd........',
-      '........d.kppppppppssk.d........',
-      '...........kkppppppkk...........',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '.............kppppk.............',
-      '...........kggggggggk...........',
-      '..........kddddgdddddk..........',
-      '.........kdddddgddddddk.........',
-      '........kddddddgdddddddk........',
-      '.......kdddddddgddddddddk.......',
-      '......kddddddddgdddddddddk......',
-      '.....kdddddddddgddddddddddk.....',
-      '....kddddddddddgdddddddddddk....',
-      '...kdddddddddddgddddddddddddk...',
-      '..kkkkkkkkkkkkkgkkkkkkkkkkkkkk..',
-    ]),
-  },
-  {
-    id: 'cat',
-    name: 'WHISKERS',
-    tagline: "The only witness who wasn\u2019t paid to talk.",
-    rows: normalizeRows([
-      '................................',
-      '................................',
-      '..........dd........dd..........',
-      '.........dkkd......dkkd.........',
-      '.........ddddd....ddddd.........',
-      '.........dddddddddddddd.........',
-      '........dddddddddddddddd........',
-      '.......dddddddddddddddddd.......',
-      '.......dddddddddddddddddd.......',
-      '.......dddwkddddddddkwddd.......',
-      '.......dddwkddddddddkwddd.......',
-      '.......dddddddddddddddddd.......',
-      '..sssssdddddddppppdddddddsssss..',
-      '.......ddddddppkkppdddddd.......',
-      '..sssssdddddddppppdddddddsssss..',
-      '........dddddddkkddddddd........',
-      '.........dddddddddddddd.........',
-      '................................',
-      '..............dddd..............',
-      '...............dd...............',
-      '................................',
-      '................................',
-      '................................',
-      '................................',
-      '................................',
-      '................................',
-      '................................',
-      '................................',
-      '................................',
-      '................................',
-      '................................',
-      '................................',
-    ]),
-  },
-];
+};
+function spriteFrames(body, kind) {
+  const legs = SPRITE_LEGS[kind] || SPRITE_LEGS.male;
+  return {
+    rows: normalizeRows(body.concat(legs.idle)),
+    walk: [normalizeRows(body.concat(legs.walkA)), normalizeRows(body.concat(legs.walkB))],
+  };
+}
 
+const AVATARS = [
+  { id: 'detective', name: 'MARLOWE',
+    tagline: "He\u2019s solved better cases in worse weather.",
+    ...spriteFrames([
+      '...kkkkkk...', '..kkkkkkkk..', '..kddddddk..', 'kkkkkkkkkkkk',
+      '..kppppppk..', '..kpkppkpk..', '..kppppppk..', '...kkkkkk...',
+      '..kggggggk..', '.kgwwwwwwgk.', '.kgwwkkwwgk.', '..kggggggk..',
+      '..kggggggk..', '..kggggggk..'
+    ], 'male') },
+  { id: 'reporter', name: 'VIVIAN',
+    tagline: "She\u2019d trade a secret for a byline. Anyone\u2019s.",
+    ...spriteFrames([
+      '...dddddd...', '..dddddddd..', '..kppppppk..', '.dkppppppkd.',
+      '.dkpkppkpkd.', '.dkppppppkd.', '..dddddddd..', '..kwwwwwwk..',
+      '.kmmmmmmmmk.', 'kmkmmmmmmkmk', 'kmkmmmmmmkmk', '..kmmmmmmk..',
+      '..kmmmmmmk..', '..kmmmmmmk..'
+    ], 'dress') },
+  { id: 'sergeant', name: 'HOLLOWAY',
+    tagline: "Twenty years on the force. He\u2019s seen this house before.",
+    ...spriteFrames([
+      '....dddd....', '..dddddddd..', '..dddddddd..', '..kppppppk..',
+      '..kpkppkpk..', '..kppppppk..', '...kkkkkk...', '..kddddddk..',
+      '.dkddddddkd.', '.dkdwddwdkd.', '.dkddddddkd.', '..kddddddk..',
+      '..kddddddk..', '..kddddddk..'
+    ], 'male') },
+  { id: 'widow', name: 'CORDELIA',
+    tagline: "Mourning in black. Everyone knows why \u2014 or doesn\u2019t.",
+    ...spriteFrames([
+      '...kkkkkk...', '..kkkkkkkk..', '..kkppppkk..', '..kkppppkk..',
+      '..kkpkpkpk..', '..kkppppkk..', '...kkkkkk...', '..kkkkkkkk..',
+      '.kkkkkkkkkk.', '.kkkkkkkkkk.', '..kkkkkkkk..', '..kkkkkkkk..',
+      '..kkkkkkkk..', '..kkkkkkkk..'
+    ], 'dress') },
+  { id: 'butler', name: 'BUTLER',
+    tagline: "He kept this house\u2019s secrets. Now there\u2019s one more.",
+    ...spriteFrames([
+      '............', '...pppppp...', '..kppppppk..', '..kpkppkpk..',
+      '..kppppppk..', '...kkkkkk...', '..kwwwwwwk..', '.kkwwwwwwkk.',
+      '.kkkwwwwkkk.', '..kkkkkkkk..', '..kkkkkkkk..', '..kkkkkkkk..',
+      '..kkkkkkkk..', '..kkkkkkkk..'
+    ], 'male') },
+  { id: 'doctor', name: 'DOCTOR',
+    tagline: "He signed the death certificate. He\u2019ll sign anything.",
+    ...spriteFrames([
+      '...kkkkkk...', '..kssssssk..', '..kppppppk..', '..kpkppkpk..',
+      '..kppppppk..', '...kkkkkk...', '..kwwwwwwk..', '.kwwwwwwwwk.',
+      '.kwwwkkwwwk.', '.kwwwkkwwwk.', '..kwwwwwwk..', '..kwwwwwwk..',
+      '..kwwwwwwk..', '..kwwwwwwk..'
+    ], 'male') },
+];
 const avatarById = (id) =>
   AVATARS.find((a) => a.id === id) || AVATARS[0];
 
@@ -1301,7 +980,7 @@ const Music = {
    seamless — the track never empties out and never clicks. If the file
    cannot be loaded, it falls back to the code score so the house is never
    silent. The owner can A/B this against the procedural score.            */
-const TRACK_SRC = 'music/noir.mp3?v=70';
+const TRACK_SRC = 'music/noir.mp3?v=80';
 const Track = {
   buffer: null,
   bus: null,
@@ -1507,6 +1186,7 @@ const VOICE_LINES = {
   evidence: 'The exhibits are on the table. The dead do not lie. But their houses do.',
   discussion: 'Six voices in a locked house. Every word is a performance.',
   accusation: 'The naming. Choose carefully. The wrong face walks free.',
+  play: 'Roll the die. Move your piece. Suggest, refute, and find who did it \u2014 and with what, and where.',
   verdict: 'The room holds its breath. The rain finally speaks.',
 };
 const MISTRIAL_LINE = 'Mistrial. The room could not agree. The murderer walks.';
@@ -1613,7 +1293,7 @@ const Narration = {
     try {
       let buf = this._fileCache.get(file);
       if (!buf) {
-        const r = await fetch('voice/' + file + '?v=70');
+        const r = await fetch('voice/' + file + '?v=80');
         if (!r.ok) throw new Error('http ' + r.status);
         buf = await this._decodeWav(await r.arrayBuffer());
         this._fileCache.set(file, buf);
@@ -2169,6 +1849,18 @@ const Game = {
   questionSel: null, // phone: third-degree target being picked ('' = picker open)
   boardSel: null, // phone: the board — exhibit being pinned ('' = clue picker open)
   viewRoom: null, // phone: manor room the detective is looking inside
+  findings: {}, // phone: roomId -> private search finding
+  plantSel: null, // phone: murderer picking a plant victim in a room
+  myHand: [], // phone: private Clue cards dealt by the host
+  seen: {}, // phone: cards shown to me in refutations (not in the envelope)
+  refutePrompt: null, // phone: a suggestion I may have to refute
+  suggestSel: null, // phone: suggestion picker { person, weapon }
+  accuseSel: null, // phone: accusation picker { person, weapon }
+  localHands: null, // host-only: playerId -> [cardIds]
+  localEnvelope: null, // host-only: { person, weapon, room } until the verdict
+  localSeen: null, // host-only: playerId -> Set of cards shown to them
+  clueTimer: null, // host: bot turn scheduling
+  refuteTimer: null, // host: refutation deadline
   voted: false, // phone: this client has locked in its accusation
   rumorUsed: false, // this client (the murderer) has planted its rumor
   lastPhase: null, // phone: last seen phase (for resetting pick state)
@@ -2496,7 +2188,7 @@ function broadcastState() {
     votedIds: Game.localAccusations ? Object.keys(Game.localAccusations) : [],
   });
   if (s.phase === 'intro' || s.phase === 'evidence' || s.phase === 'discussion' ||
-      s.phase === 'accusation' || s.phase === 'verdict') {
+      s.phase === 'accusation' || s.phase === 'verdict' || s.phase === 'play') {
     renderGame();
   } else {
     renderLobby();
@@ -2513,9 +2205,11 @@ function onHostMessage(m) {
   if (m.t === 'redeal') {
     // A guest who missed its QoS 0 deal (disconnect, broker switch) asks
     // again; only a real human seat in an open case gets a fresh copy.
-    if (s.phase !== 'lobby' && Game.localDeals && Game.localDeals[m.id]) {
-      const p = s.players.find((q) => q.id === m.id);
-      if (p && !p.isBot) {
+    const p = s.players.find((q) => q.id === m.id);
+    if (p && !p.isBot) {
+      if (s.phase === 'play' && Game.localHands && Game.localHands[m.id]) {
+        sendSecret(m.id, { kind: 'hand', hand: Game.localHands[m.id] });
+      } else if (s.phase !== 'lobby' && Game.localDeals && Game.localDeals[m.id]) {
         Net.publishTo(ROOM_PREFIX + Game.code + '-deal-' + m.id, {
           t: 'deal', to: m.id, ...Game.localDeals[m.id],
         });
@@ -2553,7 +2247,7 @@ function onHostMessage(m) {
     s.players = s.players.filter((p) => p.id !== m.id);
     broadcastState();
   } else if (m.t === 'chat') {
-    if (s.phase === 'evidence' || s.phase === 'discussion') {
+    if (s.phase === 'evidence' || s.phase === 'discussion' || s.phase === 'play') {
       const sender = s.players.find((p) => p.id === m.id);
       const text = String(m.text || '').replace(/[<>]/g, '').trim().slice(0, 140);
       if (sender && text) {
@@ -2575,6 +2269,10 @@ function onHostMessage(m) {
     handlePin(m);
   } else if (m.t === 'unpin') {
     handleUnpin(m);
+  } else if (m.t === 'search') {
+    handleSearch(m);
+  } else if (m.t === 'plant') {
+    handlePlant(m);
   } else if (m.t === 'accuse') {
     if (s.phase === 'accusation' && !Game.localAccusations[m.id]) {
       const target = s.players.find((p) => p.id === m.to);
@@ -2586,6 +2284,18 @@ function onHostMessage(m) {
     }
   } else if (m.t === 'rumor') {
     handleRumor(m);
+  } else if (m.t === 'roll') {
+    handleRoll(m);
+  } else if (m.t === 'move') {
+    handleMove(m);
+  } else if (m.t === 'endturn') {
+    handleEndTurn(m);
+  } else if (m.t === 'suggest') {
+    handleSuggest(m);
+  } else if (m.t === 'refute') {
+    handleRefute(m);
+  } else if (m.t === 'accuse-clue') {
+    handleAccuseClue(m);
   }
 }
 
@@ -2652,6 +2362,41 @@ function handleUnpin(m) {
   const i = pins.findIndex((p) => p.id === m.pin && p.by === m.id);
   if (i === -1) return;
   pins.splice(i, 1);
+  broadcastState();
+}
+
+/* ---------------- room investigation ----------------
+   A detective searches a room once per case. The finding is dealt
+   privately over the find topic — the room hears about it only if the
+   detective chooses to speak. The murderer may instead PLANT a false
+   find in a room, framing whoever they choose. */
+function handleSearch(m) {
+  const s = Game.state;
+  if (!s || !s.case || (s.phase !== 'evidence' && s.phase !== 'discussion')) return;
+  if (!houseRoom(m.room)) return;
+  const me = s.players.find((p) => p.id === m.id);
+  if (!me || me.isBot) return;
+  const seen = s.case.searches || (s.case.searches = {});
+  const mine = seen[m.id] || (seen[m.id] = []);
+  if (mine.includes(m.room)) return;
+  mine.push(m.room);
+  Net.publishTo(ROOM_PREFIX + Game.code + '-find-' + m.id, {
+    t: 'finding', to: m.id, room: m.room,
+    text: roomFinding(m.room, s.players, Game.localMurdererId, Game.localHotRooms),
+  });
+  broadcastState();
+}
+
+function handlePlant(m) {
+  const s = Game.state;
+  if (!s || !s.case || (s.phase !== 'evidence' && s.phase !== 'discussion')) return;
+  if (Game.localMurdererId !== m.id) return; // only the murderer plants
+  if ((s.case.plants || []).some((p) => p.by === m.id)) return; // once per case
+  if (!houseRoom(m.room)) return;
+  const target = s.players.find((p) => p.id === m.to);
+  if (!target || target.id === m.id) return;
+  (s.case.plants = s.case.plants || []).push({ id: uid(), by: m.id, room: m.room, to: target.id });
+  rumorShiftInto(Game.localSusp, s.players, Game.localMurdererId, target.id);
   broadcastState();
 }
 
@@ -2760,7 +2505,7 @@ function lastRevealedClue() {
 /* ---------------- case phases (host-driven) ---------------- */
 // Rain mood per phase: settles over the verdict, loosens for the floor.
 function setRainForPhase(phase) {
-  const lvl = { intro: 0.9, evidence: 1, discussion: 1.1, accusation: 1.2, verdict: 1.35, lobby: 0.8 }[phase];
+  const lvl = { intro: 0.9, evidence: 1, discussion: 1.1, accusation: 1.2, verdict: 1.35, lobby: 0.8, play: 1.1 }[phase];
   if (lvl) Sound.setRainLevel(lvl);
 }
 
@@ -2858,6 +2603,7 @@ function takeVotes() {
     }
   }
   s.phase = 'verdict';
+  s.case.method = Game.localMethod;
   Sound.sfx('verdict');
   setRainForPhase('verdict');
   broadcastState();
@@ -2969,6 +2715,7 @@ const PHASE_LABEL = {
   evidence: 'THE EVIDENCE',
   discussion: 'THE FLOOR IS OPEN',
   accusation: 'THE ACCUSATION',
+  play: 'THE BOARD',
   verdict: 'THE VERDICT',
 };
 
@@ -2979,6 +2726,7 @@ const PHASE_NARRATION = {
   discussion: 'Six voices in a locked house. Every word is a performance.',
   accusation: 'The naming. Choose carefully \u2014 the wrong face walks free.',
   verdict: 'The room holds its breath. The rain finally speaks.',
+  play: 'Roll the die. Move your piece. Suggest, refute, and find who did it, and with what, and where.',
 };
 
 /* ---------------- the wall clock ----------------
@@ -2994,13 +2742,19 @@ const HOUSE = { id: 'the-house', name: 'THE HOUSE', isBot: false };
 const INTRO_OPENING =
   'ASHFORD MANOR. 2:47 AM. The rain has not stopped for three days — ' +
   'and Victor Ashford is not going to stop it either.';
+const INTRO_BODY =
+  'VICTOR ASHFORD — FOUND IN THE STUDY. THE SAFE HANGS OPEN. ' +
+  'THE LEDGER IS GONE. SIX GUESTS WERE IN THE HOUSE. ALL SIX ARE STILL HERE.';
+const INTRO_QUESTION =
+  'SOMEONE DID THIS. SOMEONE KNEW THE COMBINATION, THE HOUSE, THE MAN. ' +
+  'WHO DID IT — AND HOW?';
 const INTRO_CLOSING =
   'SIX HOUSEGUESTS. ONE OF THEM ENDED VICTOR ASHFORD\u2019S LIFE IN THE STUDY. ' +
   'THE RAIN SAW EVERYTHING.';
 
 function introTotal() {
   const s = Game.state;
-  return 1 + (s && s.players ? s.players.length : 0) + 1; // opening + cast + closing
+  return 3 + (s && s.players ? s.players.length : 0) + 1; // opening, body, question, cast, closing
 }
 
 function startIntro() {
@@ -3053,8 +2807,22 @@ function renderIntroFrame(el) {
     n.textContent = INTRO_OPENING;
     wrap.appendChild(t);
     wrap.appendChild(n);
-  } else if (step <= s.players.length) {
-    const p = s.players[step - 1];
+  } else if (step === 1) {
+    // the discovery: the study, and Victor on the floor of it
+    const scene = drawRoomCanvas('study', 'body');
+    scene.className = 'intro-scene room-thumb';
+    wrap.appendChild(scene);
+    const n = document.createElement('div');
+    n.className = 'intro-text intro-body';
+    n.textContent = INTRO_BODY;
+    wrap.appendChild(n);
+  } else if (step === 2) {
+    const n = document.createElement('div');
+    n.className = 'intro-text intro-question';
+    n.textContent = INTRO_QUESTION;
+    wrap.appendChild(n);
+  } else if (step <= 2 + s.players.length) {
+    const p = s.players[step - 3];
     const card = document.createElement('div');
     card.className = 'intro-card';
     card.appendChild(makeAvatarCanvas(avatarById(p.avatar).rows, 3));
@@ -3126,18 +2894,65 @@ const HOUSE_ROOMS = [
   { id: 'study', name: 'THE STUDY', line: 'Victor\u2019s desk. The safe. The ledger was kept here.' },
   { id: 'library', name: 'THE LIBRARY', line: 'Shelves to the ceiling, and a pipe in every corner.' },
   { id: 'pantry', name: 'THE PANTRY', line: 'Decanters, jars, and the cook\u2019s eye on everything.' },
-  { id: 'corridor', name: 'THE CORRIDOR', line: 'A runner, two doors, and the rain at both ends.' },
+  { id: 'dining-room', name: 'THE DINING ROOM', line: 'A table set for six, and a decanter nobody poured from.' },
   { id: 'card-room', name: 'THE CARD ROOM', line: 'Six chairs, one table, and a great deal of debt.' },
   { id: 'billiard-room', name: 'THE BILLIARD ROOM', line: 'Chalk, cloth, and a cue that never lies.' },
   { id: 'conservatory', name: 'THE CONSERVATORY', line: 'Glass all around. The rain is the only witness.' },
   { id: 'sunroom', name: 'THE SUNROOM', line: 'A round window and a curtain drawn from inside.' },
+  { id: 'hall', name: 'THE HALL', line: 'The front door, the coat rack, and every footstep in the house.' },
 ];
 const roomIdFromName = (name) =>
   String(name || '').toLowerCase().replace(/^the\s+/, '').replace(/\s+/g, '-');
 const houseRoom = (id) => HOUSE_ROOMS.find((r) => r.id === id) || null;
 
+/* Room investigation: every detective may search each room once. Two rooms
+   per case are "hot" — searching one names the murderer indirectly. The
+   rest yield flavour that may point at an innocent. Findings are private
+   until the detective tells the room about them in chat. */
+const ROOM_FINDINGS_HOT = {
+  'study': 'The safe combination is scratched into the desk drawer — only {name} would know to look there.',
+  'library': 'A page torn from the ledger, still warm. It was in {name}\u2019s pocket.',
+  'pantry': 'The brandy bottle was opened with a key only {name} carries.',
+  'corridor': 'A footprint in the wet — size ten. {name} wears a ten.',
+  'card-room': '{name}\u2019s chair was pushed back. {name} was the last one up.',
+  'billiard-room': 'Chalk dust on {name}\u2019s sleeve. {name} was playing alone.',
+  'conservatory': 'The door was locked from inside. Only {name} was ever in here.',
+  'sunroom': 'A curtain torn — {name} was watching from the dark.',
+};
+const ROOM_FINDINGS_COLD = {
+  'study': '{name} left a glove by the desk. No prints, no answers.',
+  'library': '{name} borrowed a book. Nothing more.',
+  'pantry': '{name} took a decanter. The cook saw nothing.',
+  'corridor': 'A dropped glove on the runner. {name} said they were never here.',
+  'card-room': '{name} lost heavily. That is all.',
+  'billiard-room': '{name} racked a ball once. That is all.',
+  'conservatory': 'A watering can, empty. {name} said they were never here.',
+  'sunroom': '{name} left a cigarette. The rain took the rest.',
+};
+const PLANT_TEXTS = {
+  'study': 'A muddy boot print, size ten — {name}\u2019s, or so it seems.',
+  'library': 'A torn page with {name}\u2019s handwriting on it.',
+  'pantry': 'A decanter, poured and left — {name} was here, late.',
+  'corridor': 'A glove on the runner — {name} dropped it, or so it seems.',
+  'card-room': 'A marked card left in {name}\u2019s chair.',
+  'billiard-room': 'Chalk dust on the rail — {name} was playing alone.',
+  'conservatory': 'Footprints in the wet — {name} came in from the rain.',
+  'sunroom': 'A curtain torn where {name} stood.',
+};
+
+function roomFinding(roomId, suspects, murdererId, hotRooms) {
+  const hot = (hotRooms || []).includes(roomId);
+  const tpl = hot
+    ? (ROOM_FINDINGS_HOT[roomId] || ROOM_FINDINGS_HOT.study)
+    : (ROOM_FINDINGS_COLD[roomId] || ROOM_FINDINGS_COLD.study);
+  const named = hot
+    ? suspects.find((s) => s.id === murdererId)
+    : pick(suspects.filter((s) => s.id !== murdererId));
+  return tpl.replaceAll('{name}', named ? named.name : 'Someone');
+}
+
 const PROP_MARKS = {
-  window: [24, 9], safe: [38, 22], print: [24, 30], mud: [24, 30], pipe: [14, 26],
+  window: [24, 9], safe: [38, 22], print: [24, 30], mud: [24, 30], pipe: [14, 26], body: [24, 31],
   brandy: [30, 24], shelf: [18, 16], note: [34, 22], cufflink: [32, 25],
   voices: [24, 15], car: [40, 29], cards: [24, 22], dealer: [24, 22],
   cue: [30, 20], door: [24, 12], curtain: [10, 14], plant: [8, 26],
@@ -3240,6 +3055,12 @@ function drawRoomScene(ctx, roomId, prop) {
     default:
       windowAt(20, 3, 10, 9); doorAt(38); lampAt(8, 16);
   }
+  if (prop === 'body') {
+    // Victor, prone by the desk — the intro's first image
+    R(16, 30, 14, 3, '#1c1c22'); R(18, 29, 10, 2, INK);
+    R(15, 29, 3, 3, '#26262b'); // head
+    R(28, 30, 4, 1, '#26262b'); // outstretched arm
+  }
   // rug, then the prop marker — a white diamond on the thing that matters
   if (prop && PROP_MARKS[prop]) {
     const [mx, my] = PROP_MARKS[prop];
@@ -3327,6 +3148,102 @@ function renderHouseBox(body, s, c) {
       none.className = 'hint';
       none.textContent = 'NOTHING PULLED FROM HERE YET.';
       info.appendChild(none);
+    }
+    // plants left in the open — public once planted, planter never named
+    for (const p of (c.plants || [])) {
+      if (p.room !== room.id) continue;
+      const tpl = PLANT_TEXTS[room.id] || PLANT_TEXTS.study;
+      const target = s.players.find((pl) => pl.id === p.to);
+      const plant = document.createElement('div');
+      plant.className = 'room-plant';
+      plant.textContent = (p.by === Net.myId ? 'YOUR PLANT — ' : 'LEFT HERE — ') +
+        tpl.replaceAll('{name}', target ? target.name : 'Someone');
+      info.appendChild(plant);
+    }
+    // your own investigation: search once per room, find stays private
+    const canInvestigate = s.phase === 'evidence' || s.phase === 'discussion';
+    const searched = ((c.searches || {})[Net.myId] || []).includes(room.id);
+    const finding = Game.findings[room.id];
+    if (finding) {
+      const f = document.createElement('div');
+      f.className = 'room-finding';
+      f.textContent = 'YOUR FIND — ' + finding;
+      info.appendChild(f);
+      const share = document.createElement('button');
+      share.className = 'pixel-btn';
+      share.type = 'button';
+      share.dataset.act = 'finding-share';
+      share.dataset.room = room.id;
+      share.textContent = 'TELL THE ROOM';
+      info.appendChild(share);
+      const keep = document.createElement('div');
+      keep.className = 'hint';
+      keep.textContent = 'ONLY YOU HAVE SEEN THIS. SAY IT, OR KEEP IT TO YOURSELF.';
+      info.appendChild(keep);
+    } else if (searched && canInvestigate) {
+      const wait = document.createElement('div');
+      wait.className = 'hint';
+      wait.textContent = 'SEARCHING… YOUR FIND IS ON ITS WAY.';
+      info.appendChild(wait);
+    } else if (canInvestigate && !searched) {
+      const btn = document.createElement('button');
+      btn.className = 'pixel-btn primary';
+      btn.type = 'button';
+      btn.dataset.act = 'room-search';
+      btn.dataset.room = room.id;
+      btn.textContent = 'SEARCH THIS ROOM';
+      info.appendChild(btn);
+      const hint = document.createElement('div');
+      hint.className = 'hint';
+      hint.textContent = 'ONE SEARCH PER ROOM. WHAT YOU FIND, ONLY YOU SEE — UNTIL YOU SPEAK.';
+      info.appendChild(hint);
+    }
+    // the murderer's dirty trick: plant a false find on someone else
+    const myPlant = (c.plants || []).find((p) => p.by === Net.myId);
+    if (Game.myRole && Game.myRole.role === 'murderer' && !myPlant && canInvestigate) {
+      if (Game.plantSel === null) {
+        const btn = document.createElement('button');
+        btn.className = 'pixel-btn';
+        btn.type = 'button';
+        btn.dataset.act = 'plant-open';
+        btn.textContent = 'PLANT A FALSE FIND HERE';
+        info.appendChild(btn);
+      } else if (Game.plantSel === '') {
+        const names = document.createElement('div');
+        names.className = 'rumor-names';
+        for (const p of s.players) {
+          if (p.id === Net.myId) continue;
+          const n = document.createElement('button');
+          n.className = 'foot-btn rumor-name';
+          n.type = 'button';
+          n.dataset.act = 'plant-pick';
+          n.dataset.id = p.id;
+          n.textContent = p.name;
+          names.appendChild(n);
+        }
+        info.appendChild(names);
+        const cancel = document.createElement('button');
+        cancel.className = 'foot-btn wide';
+        cancel.type = 'button';
+        cancel.dataset.act = 'plant-cancel';
+        cancel.textContent = 'NEVER MIND';
+        info.appendChild(cancel);
+      } else {
+        const target = s.players.find((p) => p.id === Game.plantSel);
+        const btn = document.createElement('button');
+        btn.className = 'pixel-btn primary';
+        btn.type = 'button';
+        btn.dataset.act = 'plant-do';
+        btn.dataset.id = Game.plantSel;
+        btn.textContent = 'PLANT IT ON ' + (target ? target.name : '????');
+        info.appendChild(btn);
+        const cancel = document.createElement('button');
+        cancel.className = 'foot-btn wide';
+        cancel.type = 'button';
+        cancel.dataset.act = 'plant-cancel';
+        cancel.textContent = 'NEVER MIND';
+        info.appendChild(cancel);
+      }
     }
     detail.appendChild(info);
     box.appendChild(detail);
@@ -3542,6 +3459,38 @@ function renderSuspectGrid(el, s, opts) {
 function renderVerdictPanel(el, s, c) {
   // the verdict drama plays once: rebuild only when the result or the
   // tally changes, not on every heartbeat
+  if (c.envelope) {
+    const eKey = c.id + ':envelope:' + (c.winner || 'x');
+    if (el.dataset.verKey === eKey) return;
+    el.dataset.verKey = eKey;
+    el.textContent = '';
+    const winner = s.players.find((p) => p.id === c.winner);
+    const murderer = s.players.find((p) => p.id === c.envelope.person);
+    const title = document.createElement('div');
+    title.className = 'verdict-title';
+    title.textContent = !winner ? 'THE HOUSE KEEPS ITS SECRET'
+      : c.winnerByAccusation ? 'CASE CLOSED' : 'LAST ONE STANDING';
+    el.appendChild(title);
+    const lines = [
+      ['IT WAS', murderer ? murderer.name : '??????'],
+      ['WITH', cardName(weaponCard(c.envelope.weapon), s.players)],
+      ['IN', (houseRoom(c.envelope.room) || {}).name || c.envelope.room.toUpperCase()],
+    ];
+    for (const [label, value] of lines) {
+      const row = document.createElement('div');
+      row.className = 'verdict-how';
+      row.textContent = label + ' \u2014 ' + value;
+      el.appendChild(row);
+    }
+    if (winner) {
+      const w = document.createElement('div');
+      w.className = 'verdict-name';
+      w.textContent = c.winnerByAccusation ? winner.name + ' FOUND IT.'
+        : winner.name + ' OUTLASTED THE HOUSE.';
+      el.appendChild(w);
+    }
+    return;
+  }
   const key = c.id + ':' + (c.result ? 'r' : 'a') + ':' + Object.keys(c.votes || {}).length;
   if (el.dataset.verKey === key) return;
   el.dataset.verKey = key;
@@ -3573,6 +3522,13 @@ function renderVerdictPanel(el, s, c) {
   who.appendChild(line2);
   reveal.appendChild(who);
   el.appendChild(reveal);
+
+  if (c.method) {
+    const how = document.createElement('div');
+    how.className = 'verdict-how';
+    how.textContent = 'AND THE HOW — ' + c.method;
+    el.appendChild(how);
+  }
 
   if (c.votes) {
     const tally = document.createElement('div');
@@ -3677,6 +3633,1072 @@ function renderBoardTV(el, s, c) {
   }
 }
 
+/* ============================================================
+   CLUE — the board game, on the big screen.
+   Six suspects, six weapons, nine rooms. One person, one weapon
+   and one room are sealed in the envelope; the other 18 cards are
+   dealt three each. Roll the die, walk your piece through the
+   corridors, suggest in a room, and watch who refutes. Accuse
+   wrong and you are eliminated. Accuse right and the house is
+   yours. The host tab is authoritative; hands and the envelope
+   never ride the public state until the verdict.
+   ============================================================ */
+const WEAPONS = [
+  { id: 'dagger', name: 'THE DAGGER' },
+  { id: 'revolver', name: 'THE REVOLVER' },
+  { id: 'candlestick', name: 'THE CANDLESTICK' },
+  { id: 'rope', name: 'THE ROPE' },
+  { id: 'poison', name: 'THE POISON' },
+  { id: 'wrench', name: 'THE WRENCH' },
+];
+
+/* 11x11 board: 3x3 rooms on a corridor grid (x=3, x=7, y=3, y=7).
+   Entry tiles sit on the corridor edge; stepping on one puts you
+   in the room and ends the move, exactly like the board game. */
+const BOARD_ROOMS = [
+  { id: 'study', x: 0, y: 0, w: 3, h: 3, entry: { x: 2, y: 1 } },
+  { id: 'library', x: 4, y: 0, w: 3, h: 3, entry: { x: 4, y: 1 } },
+  { id: 'pantry', x: 8, y: 0, w: 3, h: 3, entry: { x: 8, y: 1 } },
+  { id: 'card-room', x: 0, y: 4, w: 3, h: 3, entry: { x: 1, y: 4 } },
+  { id: 'billiard-room', x: 4, y: 4, w: 3, h: 3, entry: { x: 5, y: 4 } },
+  { id: 'conservatory', x: 8, y: 4, w: 3, h: 3, entry: { x: 9, y: 4 } },
+  { id: 'hall', x: 0, y: 8, w: 3, h: 3, entry: { x: 1, y: 8 } },
+  { id: 'dining-room', x: 4, y: 8, w: 3, h: 3, entry: { x: 5, y: 8 } },
+  { id: 'sunroom', x: 8, y: 8, w: 3, h: 3, entry: { x: 9, y: 8 } },
+];
+const BOARD_STARTS = [
+  { x: 3, y: 0 }, { x: 7, y: 0 }, { x: 3, y: 10 }, { x: 7, y: 10 },
+  { x: 0, y: 3 }, { x: 10, y: 3 },
+];
+const boardRoomAt = (x, y) =>
+  BOARD_ROOMS.find((r) => x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) || null;
+const boardEntryRoom = (x, y) =>
+  BOARD_ROOMS.find((r) => r.entry.x === x && r.entry.y === y) || null;
+const tileKey = (x, y) => x + ',' + y;
+
+function boardReachable(from, steps) {
+  // BFS over corridors. Room tiles are terminal destinations only via
+  // their entry tile; you cannot walk through a room.
+  const seen = new Map();
+  if (!from || steps <= 0) return seen;
+  const queue = [{ x: from.x, y: from.y, d: 0 }];
+  seen.set(tileKey(from.x, from.y), { dist: 0, prev: null });
+  while (queue.length) {
+    const cur = queue.shift();
+    if (cur.d >= steps) continue;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = cur.x + dx, ny = cur.y + dy;
+      if (nx < 0 || ny < 0 || nx > 10 || ny > 10) continue;
+      const k = tileKey(nx, ny);
+      if (seen.has(k)) continue;
+      const room = boardRoomAt(nx, ny);
+      if (room && !boardEntryRoom(nx, ny)) continue;
+      seen.set(k, { dist: cur.d + 1, prev: cur });
+      if (!room) queue.push({ x: nx, y: ny, d: cur.d + 1 }); // entries are terminal
+    }
+  }
+  seen.delete(tileKey(from.x, from.y));
+  return seen;
+}
+
+function boardPath(from, to, steps) {
+  const reach = boardReachable(from, steps);
+  const rec = reach.get(tileKey(to.x, to.y));
+  if (!rec) return null;
+  const path = [];
+  let cur = rec;
+  let pos = to;
+  while (cur) {
+    path.unshift(pos);
+    if (!cur.prev) break;
+    pos = { x: cur.prev.x, y: cur.prev.y };
+    cur = reach.get(tileKey(pos.x, pos.y));
+  }
+  // The origin is deleted from `reach`, so the loop exits before
+  // unshifting it — put it back at the front.
+  if (!path.length || path[0].x !== from.x || path[0].y !== from.y) {
+    path.unshift({ x: from.x, y: from.y });
+  }
+  return path;
+}
+
+const personCard = (id) => 'person:' + id;
+const weaponCard = (id) => 'weapon:' + id;
+const roomCard = (id) => 'room:' + id;
+
+function cardName(card, players) {
+  const [kind, id] = String(card || '').split(':');
+  if (kind === 'person') {
+    const p = (players || []).find((q) => q.id === id);
+    return p ? p.name : 'UNKNOWN';
+  }
+  if (kind === 'weapon') {
+    const w = WEAPONS.find((q) => q.id === id);
+    return w ? w.name : id.toUpperCase();
+  }
+  if (kind === 'room') {
+    const r = houseRoom(id) || BOARD_ROOMS.find((q) => q.id === id);
+    return r ? r.name : id.toUpperCase();
+  }
+  return String(card || '').toUpperCase();
+}
+
+function clueLog(c, text, kind) {
+  c.log = c.log || [];
+  c.log.push({ id: uid(), text, kind: kind || 'move' });
+  if (c.log.length > 60) c.log.splice(0, c.log.length - 60);
+}
+
+function sendSecret(id, payload) {
+  if (!id || !Game.code) return;
+  Net.publishTo(ROOM_PREFIX + Game.code + '-secret-' + id, {
+    t: 'secret', to: id, ...payload,
+  });
+}
+
+function dealClueCards(players) {
+  const envelope = {
+    person: pick(players).id,
+    weapon: pick(WEAPONS).id,
+    room: pick(BOARD_ROOMS).id,
+  };
+  const deck = shuffle([
+    ...players.map((p) => personCard(p.id)),
+    ...WEAPONS.map((w) => weaponCard(w.id)),
+    ...BOARD_ROOMS.map((r) => roomCard(r.id)),
+  ].filter((c) =>
+    c !== personCard(envelope.person) &&
+    c !== weaponCard(envelope.weapon) &&
+    c !== roomCard(envelope.room)));
+  const hands = {};
+  players.forEach((p, i) => { hands[p.id] = deck.slice(i * 3, i * 3 + 3); });
+  return { envelope, hands };
+}
+
+function dealHands() {
+  for (const p of Game.state.players) {
+    if (p.isBot || !Game.localHands) continue;
+    sendSecret(p.id, { kind: 'hand', hand: Game.localHands[p.id] || [] });
+  }
+}
+
+function currentPlayer(s) {
+  return s && s.case ? s.players[s.case.turn] : null;
+}
+
+function advanceTurn() {
+  const s = Game.state;
+  if (!s || !s.case || s.phase !== 'play') return;
+  clearTimeout(Game.clueTimer);
+  clearTimeout(Game.refuteTimer);
+  const active = s.players.filter((p) => !p.eliminated);
+  if (active.length <= 1) { endClueGame(active[0] || null); return; }
+  let i = s.case.turn;
+  do { i = (i + 1) % s.players.length; } while (s.players[i].eliminated);
+  s.case.turn = i;
+  s.case.rolled = false;
+  s.case.dice = 0;
+  s.case.stepsLeft = 0;
+  s.case.enteredRoom = false;
+  s.case.pending = null;
+  broadcastState();
+  scheduleBotTurn();
+}
+
+function endClueGame(winner, byAccusation) {
+  const s = Game.state;
+  if (!s || !s.case || s.phase === 'verdict') return;
+  clearTimeout(Game.clueTimer);
+  clearTimeout(Game.refuteTimer);
+  s.phase = 'verdict';
+  s.case.envelope = Game.localEnvelope;
+  s.case.winner = winner ? winner.id : null;
+  s.case.winnerByAccusation = !!byAccusation;
+  s.case.pending = null;
+  clueLog(s.case, winner
+    ? (byAccusation ? winner.name + ' NAMED IT AND WON THE HOUSE.'
+                    : winner.name + ' IS THE LAST ONE STANDING.')
+    : 'THE HOUSE KEEPS ITS SECRET.', 'verdict');
+  Sound.sfx('verdict');
+  triggerFlash();
+  broadcastState();
+}
+
+function scheduleBotTurn() {
+  clearTimeout(Game.clueTimer);
+  Game.clueTimer = null;
+  const s = Game.state;
+  if (!s || s.phase !== 'play' || !s.case) return;
+  const cur = currentPlayer(s);
+  if (!cur || !cur.isBot || cur.eliminated) return;
+  Game.clueTimer = setTimeout(botTakeTurn, 900);
+}
+
+function botTakeTurn() {
+  const s = Game.state;
+  if (!s || s.phase !== 'play' || !s.case || s.case.pending) return;
+  const cur = currentPlayer(s);
+  if (!cur || !cur.isBot || cur.eliminated || s.case.rolled) return;
+  s.case.dice = randInt(1, 6);
+  s.case.stepsLeft = s.case.dice;
+  s.case.rolled = true;
+  clueLog(s.case, cur.name + ' ROLLED A ' + s.case.dice + '.', 'roll');
+  broadcastState();
+  Game.clueTimer = setTimeout(botMove, 700);
+}
+
+function botMove() {
+  const s = Game.state;
+  if (!s || s.phase !== 'play' || !s.case || s.case.pending) return;
+  const cur = currentPlayer(s);
+  if (!cur || !cur.isBot || cur.eliminated || !s.case.rolled) return;
+  const reach = boardReachable(cur.pos, s.case.stepsLeft);
+  const entries = [];
+  for (const [k, rec] of reach) {
+    const [x, y] = k.split(',').map(Number);
+    const room = boardEntryRoom(x, y);
+    if (room) entries.push({ x, y, room, dist: rec.dist });
+  }
+  let dest = null;
+  if (entries.length) {
+    // Prefer a room whose card this bot has not pinned down yet:
+    // suggesting there teaches the most. Then a fresh room, then any.
+    const unknown = entries.filter((e) => botPossibleHolders(roomCard(e.room.id), cur.id).length >= 2);
+    const fresh = entries.filter((e) => !(s.case.visitedRooms || []).includes(e.room.id));
+    dest = pick((unknown.length ? unknown : fresh.length ? fresh : entries));
+  } else if (reach.size) {
+    let best = null;
+    for (const [k, rec] of reach) {
+      if (!best || rec.dist > best.dist) {
+        const [x, y] = k.split(',').map(Number);
+        best = { x, y, dist: rec.dist };
+      }
+    }
+    dest = best;
+  }
+  if (dest) {
+    cur.pos = { x: dest.x, y: dest.y };
+    if (dest.room) {
+      cur.room = dest.room.id;
+      s.case.enteredRoom = true;
+      s.case.stepsLeft = 0;
+      s.case.visitedRooms = s.case.visitedRooms || [];
+      if (!s.case.visitedRooms.includes(dest.room.id)) s.case.visitedRooms.push(dest.room.id);
+      clueLog(s.case, cur.name + ' ENTERED ' + (houseRoom(dest.room.id) || {}).name + '.', 'move');
+    } else {
+      cur.room = null;
+      s.case.stepsLeft -= dest.dist;
+    }
+    broadcastState();
+  }
+  Game.clueTimer = setTimeout(() => {
+    const st = Game.state;
+    if (!st || st.phase !== 'play') return;
+    const me = currentPlayer(st);
+    if (me && me.id === cur.id && me.room && st.case.enteredRoom) {
+      const deduced = botDeducedAccusation();
+      if (deduced && resolveAccusation(cur.id, deduced.person, deduced.weapon)) return;
+      if (deduced) { advanceTurn(); return; } // rejected (should not happen) — never stall
+      const guess = botGuessAccusation();
+      if (guess && resolveAccusation(cur.id, guess.person, guess.weapon)) return;
+      botSuggest();
+    } else advanceTurn();
+  }, 700);
+}
+
+function botSuggest() {
+  const s = Game.state;
+  const cur = currentPlayer(s);
+  if (!cur || !cur.isBot || !cur.room) { advanceTurn(); return; }
+  const ruledOut = botRuledOut(cur.id);
+  // Suggest even in a room whose card the bot already knows: the
+  // person/weapon half of the suggestion still teaches something.
+  // (The no-refutation envelope deduction is guarded on the
+  // suggester's hand separately, in askNextRefuter.)
+  const people = s.players.filter((p) => p.id !== cur.id && !ruledOut.has(personCard(p.id)));
+  const weapons = WEAPONS.filter((w) => !ruledOut.has(weaponCard(w.id)));
+  if (!people.length || !weapons.length) { advanceTurn(); return; }
+  // Suggest the least-pinned-down person and weapon: the refutation
+  // (or the pass) teaches the most about cards still in play.
+  const mostAmbiguous = (list, cardOf) => list.slice().sort((a, b) =>
+    botPossibleHolders(cardOf(b), cur.id).length - botPossibleHolders(cardOf(a), cur.id).length)[0];
+  doSuggestion(cur.id, mostAmbiguous(people, (p) => personCard(p.id)).id,
+    mostAmbiguous(weapons, (w) => weaponCard(w.id)).id, cur.room);
+}
+
+// A bot accuses only when deduction leaves exactly one person, one weapon
+// and one room unknown — and it is standing in that room. Returns the
+// accusation to make, or null. (Bots never guess: a wrong guess would
+// just gift the game to whoever is left.)
+// Cards a bot can rule out of the envelope: its own hand, cards shown
+// to it, and cards deduced to be held by someone else.
+function botRuledOut(id) {
+  const out = new Set(Game.localHands[id] || []);
+  for (const c of Game.localSeen[id] || []) out.add(c);
+  for (const holds of Object.values(Game.localKnownHolds || {})) {
+    for (const c of holds) out.add(c);
+  }
+  return out;
+}
+
+// Which players could still hold `card`, given everything this bot
+// has learned? A player is out if they were asked and passed on it,
+// if someone else is known to hold it, or if the bot holds it itself.
+function botPossibleHolders(card, botId) {
+  const s = Game.state;
+  const hand = new Set(Game.localHands[botId] || []);
+  if (hand.has(card)) return []; // the bot holds it: not the envelope
+  return s.players.filter((p) => {
+    if (Game.localNoHold && Game.localNoHold[p.id] && Game.localNoHold[p.id].has(card)) return false;
+    for (const [q, holds] of Object.entries(Game.localKnownHolds || {})) {
+      if (q !== p.id && holds && holds.has(card)) return false;
+    }
+    return true;
+  });
+}
+
+// Resolve one envelope slot (person / weapon / room). A card is held
+// only if the bot holds it or someone is known to hold it. A card is
+// the envelope card if nobody can possibly hold it, or if it is the
+// only card in the slot that is not provably held.
+function botResolveSlot(cards, botId) {
+  const knownEnv = Game.localKnownEnvelope || new Set();
+  const fromEnvelope = cards.find((c) => knownEnv.has(c));
+  if (fromEnvelope) return fromEnvelope;
+  const hand = new Set(Game.localHands[botId] || []);
+  const knownHeld = new Set();
+  for (const holds of Object.values(Game.localKnownHolds || {})) {
+    for (const c of holds) knownHeld.add(c);
+  }
+  const unheld = [];
+  for (const c of cards) {
+    if (hand.has(c) || knownHeld.has(c)) continue; // provably held
+    if (botPossibleHolders(c, botId).length === 0) return c; // nobody can hold it
+    unheld.push(c);
+  }
+  return unheld.length === 1 ? unheld[0] : null;
+}
+
+function botDeducedAccusation() {
+  const s = Game.state;
+  const cur = currentPlayer(s);
+  if (!cur || !cur.isBot || cur.eliminated) return null;
+  const person = botResolveSlot(s.players.map((p) => personCard(p.id)), cur.id);
+  const weapon = botResolveSlot(WEAPONS.map((w) => weaponCard(w.id)), cur.id);
+  const room = botResolveSlot(BOARD_ROOMS.map((r) => roomCard(r.id)), cur.id);
+  if (!person || !weapon || !room) return null;
+  if (person === personCard(cur.id)) return null; // never accuse yourself
+  if (!cur.room || room !== roomCard(cur.room)) return null;
+  return { person: person.slice('person:'.length), weapon: weapon.slice('weapon:'.length) };
+}
+
+// When deduction is close but not certain, a bot takes a calculated
+// guess instead of circling forever: it stands in a room that could
+// be the envelope room, with at most two candidate people and two
+// candidate weapons. Right wins the house; wrong eliminates the bot.
+// (Humans who deduce first still win — bots are the cannon fodder.)
+// Termination safety valve: most games resolve by deduction well
+// before 60 suggestions. If the room is still circling after that,
+// a bot in a room guesses its best unheld person and weapon. Right
+// wins the house; wrong eliminates the bot. (Humans who deduce
+// first still win — this only fires in games deduction alone
+// has not closed.)
+function botGuessAccusation() {
+  const s = Game.state;
+  const cur = currentPlayer(s);
+  if (!cur || !cur.isBot || cur.eliminated || !cur.room) return null;
+  if (!s.case || (s.case.suggestions || []).length < 60) return null;
+  const hand = new Set(Game.localHands[cur.id] || []);
+  const knownHeld = new Set();
+  for (const holds of Object.values(Game.localKnownHolds || {})) {
+    for (const c of holds) knownHeld.add(c);
+  }
+  const unheld = (cards) => cards.filter((c) => !hand.has(c) && !knownHeld.has(c));
+  const people = unheld(s.players.filter((p) => p.id !== cur.id).map((p) => personCard(p.id)))
+    .concat(s.players.filter((p) => p.id !== cur.id && !hand.has(personCard(p.id))).map((p) => personCard(p.id)))
+    .filter((c, i, arr) => arr.indexOf(c) === i);
+  const weapons = unheld(WEAPONS.map((w) => weaponCard(w.id)))
+    .concat(WEAPONS.filter((w) => !hand.has(weaponCard(w.id))).map((w) => weaponCard(w.id)))
+    .filter((c, i, arr) => arr.indexOf(c) === i);
+  if (!people.length || !weapons.length) return null;
+  // Prefer a slot that deduction already resolved (sound); guess only
+  // the slot(s) that are still open.
+  const person = botResolveSlot(s.players.map((pl) => personCard(pl.id)), cur.id);
+  const weapon = botResolveSlot(WEAPONS.map((w) => weaponCard(w.id)), cur.id);
+  return {
+    person: (person && person !== personCard(cur.id) ? person : pick(people)).slice('person:'.length),
+    weapon: (weapon ? weapon : pick(weapons)).slice('weapon:'.length),
+  };
+}
+
+/* ---- host handlers: roll / move / end turn / suggest / refute / accuse ---- */
+function handleRoll(m) {
+  const s = Game.state;
+  if (!s || !s.case || s.phase !== 'play' || s.case.pending) return;
+  const cur = currentPlayer(s);
+  if (!cur || cur.id !== m.id || cur.eliminated || s.case.rolled) return;
+  s.case.dice = randInt(1, 6);
+  s.case.stepsLeft = s.case.dice;
+  s.case.rolled = true;
+  clueLog(s.case, cur.name + ' ROLLED A ' + s.case.dice + '.', 'roll');
+  Sound.sfx('dice');
+  broadcastState();
+}
+
+function handleMove(m) {
+  const s = Game.state;
+  if (!s || !s.case || s.phase !== 'play' || s.case.pending) return;
+  const cur = currentPlayer(s);
+  if (!cur || cur.id !== m.id || cur.eliminated || !s.case.rolled || s.case.stepsLeft <= 0) return;
+  if (typeof m.x !== 'number' || typeof m.y !== 'number') return;
+  const reach = boardReachable(cur.pos, s.case.stepsLeft);
+  const rec = reach.get(tileKey(m.x, m.y));
+  if (!rec) return; // not a legal square — the host is the referee
+  cur.pos = { x: m.x, y: m.y };
+  const room = boardEntryRoom(m.x, m.y);
+  if (room) {
+    cur.room = room.id;
+    s.case.enteredRoom = true;
+    s.case.stepsLeft = 0;
+    s.case.visitedRooms = s.case.visitedRooms || [];
+    if (!s.case.visitedRooms.includes(room.id)) s.case.visitedRooms.push(room.id);
+    clueLog(s.case, cur.name + ' ENTERED ' + (houseRoom(room.id) || {}).name + '.', 'move');
+  } else {
+    cur.room = null;
+    s.case.stepsLeft -= rec.dist;
+  }
+  Sound.sfx('step');
+  broadcastState();
+}
+
+function handleEndTurn(m) {
+  const s = Game.state;
+  if (!s || !s.case || s.phase !== 'play' || s.case.pending) return;
+  const cur = currentPlayer(s);
+  if (!cur || cur.id !== m.id || cur.eliminated || !s.case.rolled) return;
+  clueLog(s.case, cur.name + ' ENDS THE TURN.', 'move');
+  advanceTurn();
+}
+
+function handleSuggest(m) {
+  const s = Game.state;
+  if (!s || !s.case || s.phase !== 'play' || s.case.pending) return;
+  const cur = currentPlayer(s);
+  if (!cur || cur.id !== m.id || cur.eliminated) return;
+  if (!cur.room || !s.case.enteredRoom || s.case.stepsLeft !== 0) return;
+  const target = s.players.find((p) => p.id === m.person);
+  const weapon = WEAPONS.find((w) => w.id === m.weapon);
+  if (!target || target.id === m.id || !weapon) return;
+  doSuggestion(m.id, target.id, weapon.id, cur.room);
+}
+
+function doSuggestion(byId, person, weapon, room) {
+  const s = Game.state;
+  const c = s.case;
+  const by = s.players.find((p) => p.id === byId);
+  if (!by) return;
+  const order = [];
+  for (let i = 1; i <= s.players.length; i++) {
+    const p = s.players[(s.players.indexOf(by) + i) % s.players.length];
+    // Eliminated players take no turns and cannot suggest or accuse,
+    // but they still refute — their hands stay in play, and only
+    // asking everyone keeps "no one could refute" a sound deduction.
+    if (p.id !== byId) order.push(p.id);
+  }
+  const entry = {
+    id: uid(), by: byId, person, weapon, room,
+    refutedBy: null, status: 'waiting',
+  };
+  // The named suspect comes into the room, as in the board game.
+  // (Their token walks there; they do not get an extra turn for it.)
+  const named = s.players.find((pl) => pl.id === person);
+  const roomDef = BOARD_ROOMS.find((r) => r.id === room);
+  if (named && !named.eliminated && roomDef && named.room !== room) {
+    named.pos = { ...roomDef.entry };
+    named.room = room;
+  }
+  c.suggestions = c.suggestions || [];
+  c.suggestions.push(entry);
+  c.pending = { entryId: entry.id, by: byId, person, weapon, room, order, index: 0, refuterId: null };
+  clueLog(c, by.name + ' SUGGESTS: ' + by.name + ' \u2014 ' +
+    cardName(personCard(person), s.players) + ' \u2014 ' + cardName(weaponCard(weapon), s.players) +
+    ' \u2014 ' + (houseRoom(room) || {}).name + '.', 'suggest');
+  broadcastState();
+  askNextRefuter();
+}
+
+function askNextRefuter() {
+  const s = Game.state;
+  if (!s || !s.case || !s.case.pending) return;
+  const c = s.case;
+  clearTimeout(Game.refuteTimer);
+  while (c.pending.index < c.pending.order.length) {
+    const refuterId = c.pending.order[c.pending.index];
+    const hand = Game.localHands[refuterId] || [];
+    const matches = [personCard(c.pending.person), weaponCard(c.pending.weapon), roomCard(c.pending.room)]
+      .filter((card) => hand.includes(card));
+    if (!matches.length) {
+      // Asked and passed: this player holds none of the three.
+      // That negative fact is half of all Clue deduction.
+      if (Game.localNoHold) {
+        if (!Game.localNoHold[refuterId]) Game.localNoHold[refuterId] = new Set();
+        for (const card of [personCard(c.pending.person), weaponCard(c.pending.weapon), roomCard(c.pending.room)]) {
+          Game.localNoHold[refuterId].add(card);
+        }
+      }
+      c.pending.index++; continue;
+    }
+    c.pending.refuterId = refuterId;
+    const refuter = s.players.find((p) => p.id === refuterId);
+    clueLog(c, 'THE FLOOR TURNS TO ' + (refuter ? refuter.name : '????') + '.', 'suggest');
+    broadcastState();
+    if (refuter && refuter.isBot) {
+      Game.refuteTimer = setTimeout(() => {
+        const st = Game.state;
+        if (!st || !st.case || !st.case.pending || st.case.pending.refuterId !== refuterId) return;
+        resolveRefutation(refuterId, pick(matches));
+      }, 1000);
+    } else {
+      sendSecret(refuterId, {
+        kind: 'refute-request', entryId: c.pending.entryId,
+        by: c.pending.by, person: c.pending.person,
+        weapon: c.pending.weapon, room: c.pending.room, cards: matches,
+      });
+      Game.refuteTimer = setTimeout(() => {
+        const st = Game.state;
+        if (!st || !st.case || !st.case.pending || st.case.pending.refuterId !== refuterId) return;
+        resolveRefutation(refuterId, matches[0]);
+      }, 30000);
+    }
+    return;
+  }
+  // nobody could refute: the three cards are in the envelope
+  const entry = (c.suggestions || []).find((e) => e.id === c.pending.entryId);
+  if (entry) { entry.refutedBy = 'none'; entry.status = 'resolved'; }
+  clueLog(c, 'NO ONE COULD REFUTE. THOSE THREE CARDS ARE IN THE ENVELOPE.', 'suggest');
+  // Only sound if the suggester holds none of the three themselves:
+  // a suggester standing in a room whose card they hold would also
+  // get "no refutation" for a card that is not in the envelope.
+  const suggesterHand = Game.localHands[c.pending.by] || [];
+  if (Game.localKnownEnvelope && !suggesterHand.includes(personCard(c.pending.person)) &&
+      !suggesterHand.includes(weaponCard(c.pending.weapon)) &&
+      !suggesterHand.includes(roomCard(c.pending.room))) {
+    Game.localKnownEnvelope.add(personCard(c.pending.person));
+    Game.localKnownEnvelope.add(weaponCard(c.pending.weapon));
+    Game.localKnownEnvelope.add(roomCard(c.pending.room));
+  }
+  c.pending = null;
+  broadcastState();
+  advanceTurn();
+}
+
+function resolveRefutation(refuterId, card) {
+  const s = Game.state;
+  if (!s || !s.case || !s.case.pending || s.case.pending.refuterId !== refuterId) return;
+  clearTimeout(Game.refuteTimer);
+  const c = s.case;
+  const hand = Game.localHands[refuterId] || [];
+  const matches = [personCard(c.pending.person), weaponCard(c.pending.weapon), roomCard(c.pending.room)];
+  if (!hand.includes(card) || !matches.includes(card)) return;
+  const entry = (c.suggestions || []).find((e) => e.id === c.pending.entryId);
+  if (entry) { entry.refutedBy = refuterId; entry.status = 'resolved'; }
+  if (!Game.localSeen) Game.localSeen = {};
+  if (!Game.localSeen[c.pending.by]) Game.localSeen[c.pending.by] = new Set();
+  Game.localSeen[c.pending.by].add(card);
+  if (Game.localKnownHolds) {
+    if (!Game.localKnownHolds[refuterId]) Game.localKnownHolds[refuterId] = new Set();
+    Game.localKnownHolds[refuterId].add(card);
+    if (Game.localNoHold && Game.localNoHold[refuterId]) Game.localNoHold[refuterId].delete(card);
+  }
+  // Every observer learns the refuter holds one of the three. If an
+  // observer already knows the refuter does not hold two of them (they
+  // hold them themselves, or have deduced it before), the third card
+  // is pinned to the refuter. Sound, and it is how Clue is actually won.
+  if (Game.localKnownHolds) {
+    const triple = [personCard(c.pending.person), weaponCard(c.pending.weapon), roomCard(c.pending.room)];
+    for (const obs of s.players) {
+      if (obs.id === c.pending.by || obs.id === refuterId) continue;
+      const known = new Set([...(Game.localHands[obs.id] || []), ...((Game.localKnownHolds[obs.id]) || [])]);
+      const held = triple.filter((t) => known.has(t));
+      if (held.length === 2) {
+        const third = triple.find((t) => !known.has(t));
+        if (third && !Game.localKnownHolds[refuterId]) Game.localKnownHolds[refuterId] = new Set();
+        if (third) Game.localKnownHolds[refuterId].add(third);
+      }
+    }
+  }
+  const refuter = s.players.find((p) => p.id === refuterId);
+  clueLog(c, (refuter ? refuter.name : '????') + ' REFUTES \u2014 AND SHOWS A CARD TO ' +
+    (s.players.find((p) => p.id === c.pending.by) || {}).name + '.', 'suggest');
+  sendSecret(c.pending.by, {
+    kind: 'refuted', by: refuterId, card,
+    person: c.pending.person, weapon: c.pending.weapon, room: c.pending.room,
+  });
+  c.pending = null;
+  Sound.sfx('refute');
+  broadcastState();
+  advanceTurn();
+}
+
+function handleRefute(m) {
+  const s = Game.state;
+  if (!s || !s.case || !s.case.pending) return;
+  if (s.case.pending.refuterId !== m.id) return;
+  resolveRefutation(m.id, m.card);
+}
+
+function handleAccuseClue(m) {
+  const s = Game.state;
+  if (!s || !s.case || s.phase !== 'play' || s.case.pending) return;
+  const cur = currentPlayer(s);
+  if (!cur || cur.id !== m.id || cur.eliminated || !cur.room) return;
+  resolveAccusation(m.id, m.person, m.weapon);
+}
+
+// Shared by human accusations (via the phone) and bots that have deduced
+// the envelope. The room named is always the accuser's current room --
+// exactly like the board game, you accuse where you stand.
+function resolveAccusation(byId, personId, weaponId) {
+  const s = Game.state;
+  if (!s || !s.case || s.phase !== 'play' || s.case.pending) return false;
+  const cur = s.players.find((p) => p.id === byId);
+  if (!cur || cur.eliminated || !cur.room) return false;
+  const target = s.players.find((p) => p.id === personId);
+  const weapon = WEAPONS.find((w) => w.id === weaponId);
+  if (!target || target.id === byId || !weapon) return false;
+  const env = Game.localEnvelope || {};
+  const right = env.person === target.id && env.weapon === weapon.id && env.room === cur.room;
+  clueLog(s.case, cur.name + ' ACCUSES: ' + target.name + ' \u2014 ' +
+    weapon.name + ' \u2014 ' + (houseRoom(cur.room) || {}).name + '!', 'accuse');
+  if (right) {
+    broadcastState();
+    endClueGame(cur, true);
+  } else {
+    cur.eliminated = true;
+    clueLog(s.case, 'WRONG. ' + cur.name + ' IS ELIMINATED.', 'accuse');
+    broadcastState();
+    advanceTurn();
+  }
+  return true;
+}
+
+/* ---- phone senders ---- */
+function sendRoll() {
+  if (!Game.state) return;
+  Net.publish({ t: 'roll', id: Net.myId });
+  Sound.click(520);
+}
+function sendMove(x, y) {
+  if (!Game.state) return;
+  Net.publish({ t: 'move', id: Net.myId, x, y });
+  Sound.click(520);
+}
+function sendEndTurn() {
+  if (!Game.state) return;
+  Net.publish({ t: 'endturn', id: Net.myId });
+  Sound.click(360);
+}
+function sendSuggest(person, weapon) {
+  if (!Game.state) return;
+  Net.publish({ t: 'suggest', id: Net.myId, person, weapon });
+  Sound.sfx('pin');
+  Game.suggestSel = null;
+}
+function sendRefute(card) {
+  if (!Game.state) return;
+  Net.publish({ t: 'refute', id: Net.myId, card });
+  Sound.click(520);
+  Game.refutePrompt = null;
+}
+function sendAccuseClue(person, weapon) {
+  if (!Game.state) return;
+  Net.publish({ t: 'accuse-clue', id: Net.myId, person, weapon });
+  Sound.sfx('lock');
+  Game.accuseSel = null;
+}
+
+/* ---- the board, drawn ---- */
+const boardLastPos = {};
+const boardAnims = {}; // playerId -> { path, start }
+let boardLastDraw = null;
+
+function drawBoard(cv, s, c, opts) {
+  if (!cv || !s || !s.case) return;
+  boardLastDraw = { cv, s, c, opts: opts || {} };
+  const ctx = cv.getContext('2d');
+  const cell = cv.width / 11;
+  ctx.fillStyle = '#0a0a0d';
+  ctx.fillRect(0, 0, cv.width, cv.height);
+  // corridors: checkerboard stone
+  for (let y = 0; y < 11; y++) {
+    for (let x = 0; x < 11; x++) {
+      if (boardRoomAt(x, y)) continue;
+      ctx.fillStyle = (x + y) % 2 ? '#1c1c22' : '#22222a';
+      ctx.fillRect(x * cell, y * cell, cell, cell);
+      ctx.strokeStyle = '#141418';
+      ctx.strokeRect(x * cell + 0.5, y * cell + 0.5, cell - 1, cell - 1);
+    }
+  }
+  // rooms
+  for (const r of BOARD_ROOMS) {
+    const name = houseRoom(r.id);
+    ctx.fillStyle = '#141418';
+    ctx.fillRect(r.x * cell, r.y * cell, r.w * cell, r.h * cell);
+    ctx.strokeStyle = '#77777f';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(r.x * cell + 1, r.y * cell + 1, r.w * cell - 2, r.h * cell - 2);
+    // Short board labels: the full names overflow a 3-cell room.
+    const SHORT = { study: 'STUDY', library: 'LIBRARY', pantry: 'PANTRY', 'card-room': 'CARD ROOM',
+      'billiard-room': 'BILLIARD', conservatory: 'CONSERVATORY', hall: 'HALL',
+      'dining-room': 'DINING', sunroom: 'SUNROOM' };
+    const label = SHORT[r.id] || (name ? name.name : r.id.toUpperCase());
+    ctx.fillStyle = '#a8a8b0';
+    ctx.font = 'bold ' + Math.max(6, Math.min(cell * 0.32, (r.w * cell - 8) / label.length)) +
+      'px "Press Start 2P", monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(label, (r.x + r.w / 2) * cell, (r.y + 0.55) * cell);
+    // entry door marker
+    ctx.fillStyle = '#d6d6da';
+    const ex = (r.entry.x + 0.5) * cell, ey = (r.entry.y + 0.5) * cell;
+    ctx.beginPath();
+    ctx.moveTo(ex, ey - 5); ctx.lineTo(ex + 5, ey); ctx.lineTo(ex, ey + 5); ctx.lineTo(ex - 5, ey);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // reachable highlights for the player about to move
+  const myTurn = opts.interactive && s.players[s.case.turn] &&
+    s.players[s.case.turn].id === Net.myId && !s.case.pending &&
+    s.case.rolled && s.case.stepsLeft > 0 && !s.players[s.case.turn].eliminated;
+  if (myTurn) {
+    const me = s.players[s.case.turn];
+    const reach = boardReachable(me.pos, s.case.stepsLeft);
+    const pulse = 0.5 + 0.3 * Math.sin(performance.now() / 220);
+    for (const k of reach.keys()) {
+      const [x, y] = k.split(',').map(Number);
+      ctx.fillStyle = 'rgba(242,242,245,' + pulse.toFixed(2) + ')';
+      ctx.fillRect(x * cell + 3, y * cell + 3, cell - 6, cell - 6);
+    }
+  }
+  // tokens, animated along their path when a move lands
+  const byTile = {};
+  for (const p of s.players) {
+    const last = boardLastPos[p.id];
+    if (!last || !p.pos || (last.x !== p.pos.x || last.y !== p.pos.y)) {
+      if (last && p.pos && !boardAnims[p.id]) {
+        const path = boardPath(last, p.pos, 99) || [last, p.pos];
+        if (path.length > 1) boardAnims[p.id] = { path, start: performance.now() };
+      }
+      boardLastPos[p.id] = { x: p.pos.x, y: p.pos.y };
+    }
+  }
+  let anyAnim = false;
+  for (const p of s.players) {
+    if (!p.pos) continue;
+    let disp = { x: p.pos.x, y: p.pos.y };
+    let moving = false;
+    const anim = boardAnims[p.id];
+    if (anim) {
+      const elapsed = performance.now() - anim.start;
+      const segMs = 130;
+      const seg = Math.min(anim.path.length - 2, Math.floor(elapsed / segMs));
+      const frac = Math.min(1, (elapsed - seg * segMs) / segMs);
+      const a = anim.path[seg], b = anim.path[seg + 1] || a;
+      disp = { x: a.x + (b.x - a.x) * frac, y: a.y + (b.y - a.y) * frac };
+      moving = true;
+      if (elapsed >= (anim.path.length - 1) * segMs) delete boardAnims[p.id];
+      else anyAnim = true;
+    }
+    const sameTile = (byTile[tileKey(Math.round(disp.x), Math.round(disp.y))] || 0);
+    byTile[tileKey(Math.round(disp.x), Math.round(disp.y))] = sameTile + 1;
+    const ox = sameTile ? (sameTile - 1) * 8 - 4 : 0;
+    const av = avatarById(p.avatar);
+    const rows = moving && av.walk ? av.walk[Math.floor(performance.now() / 130) % 2] : av.rows;
+    const scale = 2; // 24x36 sprite in a 30-36px cell: feet on the tile, head intact
+    const w = rows[0].length * scale, h = rows.length * scale;
+    const px = (disp.x + 0.5) * cell - w / 2 + ox;
+    const py = Math.max(0, (disp.y + 1) * cell - h + 2); // top row: never clip the head
+    ctx.save();
+    if (p.eliminated) ctx.globalAlpha = 0.35;
+    drawSprite(ctx, rows, px, py, scale);
+    ctx.restore();
+    if (s.players[s.case.turn] && s.players[s.case.turn].id === p.id && !p.eliminated) {
+      ctx.strokeStyle = '#f2f2f5';
+      ctx.lineWidth = 2;
+      ctx.strokeRect((disp.x + 0.5) * cell - 14, (disp.y + 1) * cell - h - 4, 28, h + 4);
+    }
+    if (p.eliminated) {
+      ctx.strokeStyle = '#f2f2f5';
+      ctx.lineWidth = 2;
+      const cx = (disp.x + 0.5) * cell, cy = (disp.y + 1) * cell - h / 2;
+      ctx.beginPath();
+      ctx.moveTo(cx - 8, cy - 8); ctx.lineTo(cx + 8, cy + 8);
+      ctx.moveTo(cx + 8, cy - 8); ctx.lineTo(cx - 8, cy + 8);
+      ctx.stroke();
+    }
+  }
+  if (anyAnim && !drawBoard._running) {
+    drawBoard._running = true;
+    requestAnimationFrame(() => {
+      drawBoard._running = false;
+      if (boardLastDraw) drawBoard(boardLastDraw.cv, boardLastDraw.s, boardLastDraw.c, boardLastDraw.opts);
+    });
+  }
+}
+
+function renderPlayTV(s, c) {
+  const banner = $('#play-banner');
+  const cur = currentPlayer(s);
+  if (banner) {
+    if (!cur) banner.textContent = 'ASHFORD MANOR';
+    else if (c.pending) {
+      banner.textContent = 'A SUGGESTION IS ON THE FLOOR \u2014 ' +
+        (s.players.find((p) => p.id === c.pending.refuterId) || {}).name +
+        ' IS BEING ASKED TO REFUTE';
+    } else if (cur.eliminated) banner.textContent = cur.name + ' IS ELIMINATED';
+    else if (!c.rolled) banner.textContent = cur.name + '\u2019S TURN \u2014 ROLL THE DIE';
+    else if (cur.room) banner.textContent = cur.name + ' IS IN ' + (houseRoom(cur.room) || {}).name +
+      ' \u2014 ' + c.stepsLeft + ' STEPS LEFT';
+    else banner.textContent = cur.name + ' \u2014 ' + c.stepsLeft + ' STEPS LEFT';
+  }
+  const log = $('#play-log');
+  if (log) {
+    const key = (c.log || []).length + ':' + (c.suggestions || []).length;
+    if (log.dataset.key !== key) {
+      log.dataset.key = key;
+      log.textContent = '';
+      for (const entry of (c.log || []).slice(-9)) {
+        const line = document.createElement('div');
+        line.className = 'play-log-line ' + (entry.kind || 'move');
+        line.textContent = entry.text;
+        log.appendChild(line);
+      }
+      log.scrollTop = log.scrollHeight;
+    }
+  }
+  drawBoard($('#board-canvas'), s, c, { interactive: false });
+  const chat = $('#play-chat');
+  if (chat) {
+    const key = (c.chat || []).length;
+    if (chat.dataset.key !== String(key)) {
+      chat.dataset.key = String(key);
+      renderChatLog(chat, c.chat || [], s.players);
+    }
+  }
+}
+
+function mkEl(tag, cls, text) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text != null) el.textContent = text;
+  return el;
+}
+
+function renderCluePhone(body, s, c) {
+  const me = s.players.find((p) => p.id === Net.myId);
+  const cur = currentPlayer(s);
+  const myTurn = !!cur && cur.id === Net.myId && !cur.eliminated && !c.pending;
+  const status = $('#pg-status');
+  if (status) status.textContent = !cur ? 'WAITING\u2026'
+    : myTurn ? 'IT IS YOUR TURN, DETECTIVE.'
+    : c.pending ? 'A SUGGESTION IS BEING REFUTED\u2026'
+    : cur.eliminated ? 'YOU ARE ELIMINATED. WATCH AND LEARN.'
+    : 'WATCH ' + cur.name + ' \u2014 ' + (c.rolled ? c.stepsLeft + ' STEPS LEFT' : 'ROLLING');
+
+  const banner = mkEl('div', 'field-label', !cur ? 'ASHFORD MANOR'
+    : c.pending ? 'A SUGGESTION IS ON THE FLOOR'
+    : myTurn && !c.rolled ? 'YOUR TURN \u2014 ROLL THE DIE'
+    : myTurn ? (me && me.room ? 'YOU ARE IN ' + (houseRoom(me.room) || {}).name : c.stepsLeft + ' STEPS LEFT')
+    : cur.name + '\u2019S TURN');
+  body.appendChild(banner);
+
+  const cv = document.createElement('canvas');
+  cv.id = 'pg-board';
+  cv.width = 330; cv.height = 330;
+  cv.className = 'pg-board';
+  body.appendChild(cv);
+  drawBoard(cv, s, c, { interactive: true });
+
+  // refutation: the host says I hold a matching card \u2014 pick which to show
+  if (Game.refutePrompt) {
+    const rp = Game.refutePrompt;
+    const box = mkEl('div', 'game-box refute-box');
+    box.appendChild(mkEl('div', 'field-label', 'REFUTE \u2014 ' +
+      (s.players.find((p) => p.id === rp.by) || {}).name + ' SUGGESTED'));
+    box.appendChild(mkEl('div', 'hint',
+      cardName(personCard(rp.person), s.players) + ' \u2014 ' +
+      cardName(weaponCard(rp.weapon), s.players) + ' \u2014 ' +
+      (houseRoom(rp.room) || {}).name + '. YOU HOLD A MATCH. SHOW ONE:'));
+    for (const card of rp.cards) {
+      const btn = mkEl('button', 'pixel-btn primary', 'SHOW ' + cardName(card, s.players));
+      btn.type = 'button';
+      btn.dataset.act = 'refute-show';
+      btn.dataset.card = card;
+      box.appendChild(btn);
+    }
+    body.appendChild(box);
+  }
+
+  if (myTurn && me && !me.eliminated) {
+    const ctl = mkEl('div', 'game-box clue-controls');
+    if (!c.rolled) {
+      const roll = mkEl('button', 'pixel-btn primary', 'ROLL THE DIE');
+      roll.type = 'button'; roll.dataset.act = 'roll-die';
+      ctl.appendChild(roll);
+    } else {
+      const end = mkEl('button', 'pixel-btn', 'END TURN');
+      end.type = 'button'; end.dataset.act = 'end-turn';
+      ctl.appendChild(end);
+      if (me.room && c.enteredRoom && c.stepsLeft === 0 && !Game.suggestSel) {
+        const sug = mkEl('button', 'pixel-btn primary', 'SUGGEST IN ' + (houseRoom(me.room) || {}).name);
+        sug.type = 'button'; sug.dataset.act = 'suggest-open';
+        ctl.appendChild(sug);
+      }
+      if (me.room && !Game.accuseSel) {
+        const acc = mkEl('button', 'pixel-btn danger', 'MAKE AN ACCUSATION');
+        acc.type = 'button'; acc.dataset.act = 'accuse-open';
+        ctl.appendChild(acc);
+      }
+      if (c.stepsLeft > 0) {
+        ctl.appendChild(mkEl('div', 'hint', 'TAP A HIGHLIGHTED SQUARE TO WALK THERE.'));
+      }
+    }
+    body.appendChild(ctl);
+  } else if (me && me.eliminated) {
+    const box = mkEl('div', 'game-box');
+    box.appendChild(mkEl('div', 'hint', 'YOU ACCUSED WRONG. YOU ARE OUT \u2014 BUT YOU MAY STILL TALK.'));
+    body.appendChild(box);
+  }
+
+  if (Game.suggestSel) {
+    const box = mkEl('div', 'game-box');
+    box.appendChild(mkEl('div', 'field-label', 'SUGGEST \u2014 WHO, WITH WHAT?'));
+    box.appendChild(mkEl('div', 'hint', 'IN ' + (houseRoom(me.room) || {}).name + '. ' +
+      (Game.suggestSel.person ? 'PERSON: ' + cardName(personCard(Game.suggestSel.person), s.players) : 'PICK A PERSON.')));
+    for (const p of s.players) {
+      if (p.id === Net.myId) continue;
+      const btn = mkEl('button', 'foot-btn rumor-name', p.name);
+      btn.type = 'button'; btn.dataset.act = 'suggest-person'; btn.dataset.id = p.id;
+      box.appendChild(btn);
+    }
+    if (Game.suggestSel.person) {
+      box.appendChild(mkEl('div', 'hint', Game.suggestSel.weapon
+        ? 'WEAPON: ' + cardName(weaponCard(Game.suggestSel.weapon), s.players)
+        : 'PICK A WEAPON.'));
+      for (const w of WEAPONS) {
+        const btn = mkEl('button', 'foot-btn rumor-name', w.name);
+        btn.type = 'button'; btn.dataset.act = 'suggest-weapon'; btn.dataset.id = w.id;
+        box.appendChild(btn);
+      }
+      if (Game.suggestSel.weapon) {
+        const doBtn = mkEl('button', 'pixel-btn primary', 'MAKE THE SUGGESTION');
+        doBtn.type = 'button'; doBtn.dataset.act = 'suggest-do';
+        box.appendChild(doBtn);
+      }
+    }
+    const cancel = mkEl('button', 'foot-btn wide', 'NEVER MIND');
+    cancel.type = 'button'; cancel.dataset.act = 'suggest-cancel';
+    box.appendChild(cancel);
+    body.appendChild(box);
+  }
+
+  if (Game.accuseSel) {
+    const box = mkEl('div', 'game-box');
+    box.appendChild(mkEl('div', 'field-label', 'ACCUSATION \u2014 FINAL. WRONG IS ELIMINATION.'));
+    box.appendChild(mkEl('div', 'hint', 'IN ' + (houseRoom(me.room) || {}).name + '. ' +
+      (Game.accuseSel.person ? 'PERSON: ' + cardName(personCard(Game.accuseSel.person), s.players) : 'PICK A PERSON.')));
+    for (const p of s.players) {
+      if (p.id === Net.myId) continue;
+      const btn = mkEl('button', 'foot-btn rumor-name', p.name);
+      btn.type = 'button'; btn.dataset.act = 'accuse-person'; btn.dataset.id = p.id;
+      box.appendChild(btn);
+    }
+    if (Game.accuseSel.person) {
+      box.appendChild(mkEl('div', 'hint', Game.accuseSel.weapon
+        ? 'WEAPON: ' + cardName(weaponCard(Game.accuseSel.weapon), s.players)
+        : 'PICK A WEAPON.'));
+      for (const w of WEAPONS) {
+        const btn = mkEl('button', 'foot-btn rumor-name', w.name);
+        btn.type = 'button'; btn.dataset.act = 'accuse-weapon'; btn.dataset.id = w.id;
+        box.appendChild(btn);
+      }
+      if (Game.accuseSel.weapon) {
+        const doBtn = mkEl('button', 'pixel-btn danger', 'ACCUSE \u2014 NO TAKING IT BACK');
+        doBtn.type = 'button'; doBtn.dataset.act = 'accuse-do';
+        box.appendChild(doBtn);
+      }
+    }
+    const cancel = mkEl('button', 'foot-btn wide', 'NEVER MIND');
+    cancel.type = 'button'; cancel.dataset.act = 'accuse-cancel';
+    box.appendChild(cancel);
+    body.appendChild(box);
+  }
+
+  // your private hand + deduction aid
+  const handBox = mkEl('div', 'game-box');
+  handBox.appendChild(mkEl('div', 'field-label', 'YOUR HAND \u2014 ONLY YOU SEE THIS'));
+  if (!Game.myHand.length) {
+    handBox.appendChild(mkEl('div', 'hint', 'DEALING\u2026'));
+  } else {
+    for (const card of Game.myHand) {
+      handBox.appendChild(mkEl('div', 'clue-card', cardName(card, s.players)));
+    }
+  }
+  const seenCards = Object.keys(Game.seen || {});
+  if (seenCards.length) {
+    handBox.appendChild(mkEl('div', 'hint', 'SHOWN TO YOU (NOT IN THE ENVELOPE):'));
+    for (const card of seenCards) {
+      handBox.appendChild(mkEl('div', 'clue-card seen', cardName(card, s.players)));
+    }
+  }
+  const cats = [
+    ['person', s.players.map((p) => personCard(p.id))],
+    ['weapon', WEAPONS.map((w) => weaponCard(w.id))],
+    ['room', BOARD_ROOMS.map((r) => roomCard(r.id))],
+  ];
+  for (const [kind, cards] of cats) {
+    const left = cards.filter((c2) => !Game.myHand.includes(c2) && !Game.seen[c2]);
+    if (left.length === 1) {
+      handBox.appendChild(mkEl('div', 'clue-certain',
+        'DEDUCED \u2014 THE ONLY ' + kind.toUpperCase() + ' LEFT IS ' + cardName(left[0], s.players) + '. IT IS IN THE ENVELOPE.'));
+    }
+  }
+  body.appendChild(handBox);
+
+  // suggestions so far (who refuted, never the card)
+  if ((c.suggestions || []).length) {
+    const sb = mkEl('div', 'game-box');
+    sb.appendChild(mkEl('div', 'field-label', 'SUGGESTIONS SO FAR'));
+    for (const sg of c.suggestions.slice(-6)) {
+      const by = s.players.find((p) => p.id === sg.by);
+      const txt = (by ? by.name : '????') + ': ' + cardName(personCard(sg.person), s.players) +
+        ' \u2014 ' + cardName(weaponCard(sg.weapon), s.players) + ' \u2014 ' +
+        (houseRoom(sg.room) || {}).name +
+        (sg.status === 'resolved'
+          ? (sg.refutedBy === 'none' ? ' \u2014 NO REFUTATION' : ' \u2014 REFUTED BY ' + ((s.players.find((p) => p.id === sg.refutedBy) || {}).name || '????'))
+          : ' \u2014 WAITING');
+      sb.appendChild(mkEl('div', 'hint', txt));
+    }
+    body.appendChild(sb);
+  }
+
+  // talk while you play
+  const chatBox = mkEl('div', 'game-box');
+  chatBox.appendChild(mkEl('div', 'field-label', 'TALK WHILE YOU PLAY'));
+  const log = mkEl('div', 'chat-log');
+  log.id = 'pg-chat-log';
+  renderChatLog(log, c.chat || [], s.players);
+  chatBox.appendChild(log);
+  const row = mkEl('div', 'chat-row');
+  const inp = document.createElement('input');
+  inp.className = 'pixel-input'; inp.id = 'pg-chat-input'; inp.maxLength = 140;
+  inp.autocomplete = 'off'; inp.placeholder = 'SAY YOUR PIECE\u2026';
+  const send = mkEl('button', 'pixel-btn chat-send', 'SAY IT');
+  send.type = 'button'; send.id = 'btn-pg-chat-send';
+  row.appendChild(inp); row.appendChild(send);
+  chatBox.appendChild(row);
+  body.appendChild(chatBox);
+}
+
 /* ---------------- game rendering (TV screen) ---------------- */
 function renderGame() {
   const s = Game.state;
@@ -3709,16 +4731,19 @@ function renderGame() {
   const verBox = $('#verdict-box');
   const introBox = $('#intro-box');
   const boardBox = $('#board-box');
+  const playBox = $('#play-box');
   evBox.classList.toggle('hidden', s.phase !== 'evidence');
   chatBox.classList.toggle('hidden', s.phase !== 'discussion');
   susBox.classList.toggle('hidden', s.phase !== 'accusation');
   verBox.classList.toggle('hidden', s.phase !== 'verdict');
   introBox.classList.toggle('hidden', s.phase !== 'intro');
   boardBox.classList.toggle('hidden', s.phase !== 'discussion');
+  if (playBox) playBox.classList.toggle('hidden', s.phase !== 'play');
   const houseBox = $('#house-box');
   if (houseBox) houseBox.classList.toggle('hidden', s.phase !== 'evidence' && s.phase !== 'discussion');
 
   if (s.phase === 'intro') renderIntroFrame(introBox);
+  if (s.phase === 'play') renderPlayTV(s, c);
   if (s.phase === 'evidence' || s.phase === 'discussion') {
     const hm = $('#house-map');
     if (hm) renderHouseMap(hm, s, c, {});
@@ -3775,11 +4800,14 @@ function renderGame() {
   if (btnExtend) btnExtend.classList.toggle('hidden', !hostUI || s.phase !== 'discussion' || !!c.floorExtended);
   btnVotes.classList.toggle('hidden', !hostUI || s.phase !== 'accusation');
   btnNew.classList.toggle('hidden', !hostUI || s.phase !== 'verdict');
-  btnClose.classList.toggle('hidden', !hostUI || s.phase !== 'verdict');
-  btnClue.disabled = c.cluesRevealed >= c.clues.length;
-  btnClue.textContent = c.cluesRevealed >= c.clues.length
+  btnClose.classList.toggle('hidden', !hostUI || (s.phase !== 'verdict' && s.phase !== 'play'));
+  // The Clue case has no exhibit deck — guard the retired controls.
+  const clueCount = (c.clues || []).length;
+  const revealed = c.cluesRevealed || 0;
+  btnClue.disabled = revealed >= clueCount;
+  btnClue.textContent = revealed >= clueCount
     ? 'ALL EXHIBITS PULLED' : 'REVEAL NEXT CLUE';
-  btnFloor.disabled = c.cluesRevealed < c.clues.length;
+  btnFloor.disabled = revealed < clueCount;
   const allVoted = s.players.every((p) => (Game.localAccusations || {})[p.id]);
   btnVotes.disabled = !allVoted;
 }
@@ -3807,6 +4835,14 @@ function renderPhoneGame() {
     (c.pins || []).length,
     c.rumorPlanted ? 1 : 0, Game.myRole ? Game.myRole.role : '-',
     Game.introStep, s.players.length, Game.viewRoom || '-',
+    c.turn, c.dice, c.stepsLeft, (c.log || []).length, (c.suggestions || []).length,
+    JSON.stringify(c.pending || null), Game.myHand.join(','),
+    JSON.stringify(Game.seen || {}), JSON.stringify(Game.suggestSel || null),
+    JSON.stringify(Game.accuseSel || null), Game.refutePrompt ? Game.refutePrompt.entryId : '',
+    JSON.stringify(s.players.map((p) => [p.id, p.pos, p.room, p.eliminated])),
+    Object.keys(Game.findings || {}).length,
+    Game.plantSel === null ? 'n' : Game.plantSel === '' ? 'p' : Game.plantSel,
+    (c.plants || []).length, JSON.stringify(c.searches || {}),
   ].join(':');
   if (body.dataset.key === key) return;
   const oldInp = document.getElementById('pg-chat-input');
@@ -3828,6 +4864,9 @@ function renderPhoneGame() {
     c.asked && c.asked[Net.myId] ? 'spent' : 'fresh',
     c.pendingAnswer && c.pendingAnswer.to === Net.myId ? 'witness' : '-',
     Game.viewRoom || '-',
+    Object.keys(Game.findings || {}).length,
+    Game.plantSel === null ? 'n' : Game.plantSel === '' ? 'p' : Game.plantSel,
+    (c.plants || []).length,
   ].join(':');
   const oldBox = oldInp ? oldInp.closest('.game-box') : null;
   if (s.phase === 'discussion' && oldBox && body.dataset.shellKey === shellKey) {
@@ -3842,6 +4881,11 @@ function renderPhoneGame() {
   if (s.phase === 'intro') {
     renderIntroFrame(body);
     $('#pg-status').textContent = 'THE CAST IS TAKING THE STAGE\u2026';
+    return;
+  }
+
+  if (s.phase === 'play') {
+    renderCluePhone(body, s, c);
     return;
   }
 
@@ -4060,7 +5104,14 @@ function renderPhoneGame() {
     const mistrial = c.result && c.result.mistrial;
     const caught = c.result && c.result.caught;
     const myRole = Game.myRole ? Game.myRole.role : 'innocent';
-    if (mistrial) {
+    if (c.winner) {
+      const winnerName = (s.players.find((p) => p.id === c.winner) || {}).name || 'SOMEONE';
+      you.textContent = c.winnerByAccusation
+        ? (c.winner === Net.myId ? 'YOU SOLVED IT. THE HOUSE IS QUIET AT LAST.'
+            : winnerName + ' NAMED IT FIRST.')
+        : (c.winner === Net.myId ? 'YOU OUTLASTED EVERYONE ELSE. THE HOUSE IS QUIET AT LAST.'
+            : winnerName + ' OUTLASTED THE HOUSE.');
+    } else if (mistrial) {
       you.textContent = 'THE ROOM COULD NOT AGREE. A MISTRIAL - THE MURDERER WALKS.';
     } else if (myRole === 'murderer') {
       you.textContent = caught
@@ -4087,7 +5138,7 @@ function renderRoleCard(el) {
   const role = Game.myRole;
   // Rebuild only when the deal itself changes — the heartbeat calls this
   // constantly, and rebuilding would restart the entrance animation.
-  const key = role ? [role.role, role.objective, role.trait, role.alibi, role.secret].join('|') : '-';
+  const key = role ? [role.role, role.objective, role.trait, role.alibi, role.secret, role.method].join('|') : '-';
   if (el.dataset.roleKey === key) return;
   el.dataset.roleKey = key;
   el.textContent = '';
@@ -4129,6 +5180,12 @@ function renderRoleCard(el) {
     secret.className = 'role-line secret';
     secret.textContent = 'SECRET \u2014 ' + role.secret;
     el.appendChild(secret);
+  }
+  if (role.method) {
+    const how = document.createElement('div');
+    how.className = 'role-line secret';
+    how.textContent = 'THE HOW \u2014 ' + role.method;
+    el.appendChild(how);
   }
   // the private objective — every seat has one now
   const mission = document.createElement('div');
@@ -4193,6 +5250,39 @@ function sendPin(clue, to) {
   Game.boardSel = null;
   Net.publish({ t: 'pin', id: Net.myId, clue, to });
   Sound.sfx('pin');
+  renderPhoneGame();
+}
+
+/* room investigation: search a room once, find stays private until spoken */
+function sendSearch(room) {
+  const s = Game.state;
+  if (!s || !s.case || !houseRoom(room)) return;
+  if (s.phase !== 'evidence' && s.phase !== 'discussion') return;
+  if (((s.case.searches || {})[Net.myId] || []).includes(room)) return;
+  Net.publish({ t: 'search', id: Net.myId, room });
+  Sound.click(520);
+  renderPhoneGame();
+}
+
+function shareFinding(room) {
+  const text = Game.findings[room];
+  if (!text || !Game.state) return;
+  const r = houseRoom(room);
+  sendChat('I SEARCHED ' + (r ? r.name.toUpperCase() : room.toUpperCase()) + ' — ' + text);
+}
+
+/* the murderer: plant a false find in a room, framing someone else */
+function sendPlant(room, to) {
+  const s = Game.state;
+  if (!s || !s.case || !houseRoom(room)) return;
+  if (s.phase !== 'evidence' && s.phase !== 'discussion') return;
+  if (!Game.myRole || Game.myRole.role !== 'murderer') return;
+  if ((s.case.plants || []).some((p) => p.by === Net.myId)) return;
+  const target = s.players.find((p) => p.id === to);
+  if (!target || target.id === Net.myId) return;
+  Game.plantSel = null;
+  Net.publish({ t: 'plant', id: Net.myId, room, to });
+  Sound.sfx('rumor');
   renderPhoneGame();
 }
 
@@ -4445,6 +5535,9 @@ async function joinRoom(codeRaw) {
   Net.subscribe(ROOM_PREFIX + code, onGuestMessage);
   // private channel for the secret role deal — never published to the room
   Net.subscribe(ROOM_PREFIX + code + '-deal-' + Net.myId, onGuestMessage);
+  // private channel for room-search findings — only this phone sees them
+  Net.subscribe(ROOM_PREFIX + code + '-find-' + Net.myId, onGuestMessage);
+  Net.subscribe(ROOM_PREFIX + code + '-secret-' + Net.myId, onGuestMessage);
   // publish() never rejects: it queues while the socket is still coming up
   await Net.publish({ t: 'join', id: Net.myId, name: getName(), avatar: Game.avatar });
 
@@ -4494,7 +5587,7 @@ function onGuestMessage(m) {
     Game.state = m;
     Game.hostLost = false;
     setConn('live', 'LIVE');
-    const inGame = ['intro', 'evidence', 'discussion', 'accusation', 'verdict'].includes(m.phase);
+    const inGame = ['intro', 'evidence', 'discussion', 'accusation', 'verdict', 'play'].includes(m.phase);
     if (Game.lastPhase !== m.phase) {
       Game.lastPhase = m.phase;
       Game.accuseTarget = null;
@@ -4502,18 +5595,30 @@ function onGuestMessage(m) {
       Game.questionSel = null;
       Game.boardSel = null;
       Game.viewRoom = null;
+      Game.plantSel = null;
+      if (!inGame) { Game.myRole = null; Game.findings = {}; Game.myHand = []; Game.seen = {}; }
+      Game.refutePrompt = null; Game.suggestSel = null; Game.accuseSel = null;
       Game.voted = false;
       Game.remoteVotedIds = [];
-      if (!inGame) Game.myRole = null; // back in the lobby: roles are dealt again next case
       if (m.phase === 'intro') startIntro();
       else stopIntro();
       setRainForPhase(m.phase);
       if (m.phase === 'accusation' || m.phase === 'verdict') triggerFlash();
     }
     // Deal lost on the way (QoS 0)? Ask the host again, throttled.
-    if (inGame && !Game.myRole && Date.now() - Game.lastRedealAt > 5000) {
+    // In the Clue game there is no role deal — the hand is the secret.
+    const missingDeal = m.phase === 'play' ? !Game.myHand.length : inGame && !Game.myRole;
+    if (missingDeal && Date.now() - Game.lastRedealAt > 5000) {
       Game.lastRedealAt = Date.now();
       Net.publish({ t: 'redeal', id: Net.myId });
+    }
+    // A refutation prompt is only live while the host is asking ME.
+    // If the turn or the pending question moved on (e.g. the 30s
+    // timeout auto-refuted for me), drop the stale picker.
+    if (m.phase === 'play' && m.case) {
+      if (!m.case.pending || m.case.pending.refuterId !== Net.myId) Game.refutePrompt = null;
+      const turnPlayer = m.players && m.players[m.case.turn];
+      if (!turnPlayer || turnPlayer.id !== Net.myId) { Game.suggestSel = null; Game.accuseSel = null; }
     }
     if (Game.mode === 'phone') {
       showScreen('phone');
@@ -4537,7 +5642,7 @@ function onGuestMessage(m) {
              (!Game.pinnedHost || m.from === Game.pinnedHost)) {
     // your secret role, dealt privately — never broadcast to the room
     Sound.sfx('deal');
-    Game.myRole = { role: m.role, objective: m.objective || 'solve', trait: m.trait, alibi: m.alibi, secret: m.secret };
+    Game.myRole = { role: m.role, objective: m.objective || 'solve', trait: m.trait, alibi: m.alibi, secret: m.secret, method: m.method || '' };
     Game.rumorUsed = false;
     Game.voted = false;
     Game.accuseTarget = null;
@@ -4549,6 +5654,12 @@ function onGuestMessage(m) {
       showPhoneView('game');
       renderPhoneGame();
     }
+  } else if (m.t === 'secret' && m.to === Net.myId &&
+             (!Game.pinnedHost || m.from === Game.pinnedHost)) {
+    if (m.kind === 'hand') { Game.myHand = m.hand || []; Game.seen = {}; }
+    else if (m.kind === 'refuted') { Game.seen[m.card] = true; }
+    else if (m.kind === 'refute-request') { Game.refutePrompt = m; }
+    if (Game.mode === 'phone') renderPhoneGame();
   } else if (m.t === 'deny' && m.to === Net.myId) {
     setBusy(false);
     clearTimeout(Game.joinTimeout);
@@ -4561,6 +5672,12 @@ function onGuestMessage(m) {
     leaveRoom();
     showJoinError('THE HOST CLOSED THE CASE.');
     setConn('off', 'OFFLINE');
+  } else if (m.t === 'finding' && m.to === Net.myId &&
+             (!Game.pinnedHost || m.from === Game.pinnedHost)) {
+    // your private search find — dealt only to this phone, never broadcast
+    Game.findings[m.room] = m.text;
+    Sound.sfx('deal');
+    if (Game.mode === 'phone') renderPhoneGame();
   }
 }
 
@@ -4570,56 +5687,66 @@ function startGame() {
   if (Game.state.phase !== 'lobby' || Game.state.players.length === 0) return;
   Sound.click(880);
 
-  // six houseguests: keep the humans who joined, fill the rest with bots
+  // six guests: keep the humans who joined, fill the rest with bots.
+  // Each seat is a unique sprite token on the board.
   const suspects = buildSuspects(Game.state.players);
-  const murdererId = pick(suspects).id;
+  const usedAvatars = new Set();
+  for (const s of suspects) {
+    if (usedAvatars.has(s.avatar)) {
+      const free = AVATARS.find((a) => !usedAvatars.has(a.id));
+      if (free) s.avatar = free.id;
+    }
+    usedAvatars.add(s.avatar);
+  }
 
-  // v0.6.0 — everyone is a suspect: deal each seat a private objective
-  dealObjectives(suspects, murdererId);
-
-  // host-only secrets (never travel in the public state until the verdict)
-  Game.localMurdererId = murdererId;
-  Game.localSusp = seedSuspicion(suspects); // every seat is dealt a private hunch
-  Game.localAccusations = {};
-  Game.localObjectives = {}; // host-only: the private objective deck
-  for (const suspect of suspects) Game.localObjectives[suspect.id] = suspect.objective;
+  // host-only secrets: the envelope and the hands never ride public state
+  const dealt = dealClueCards(suspects);
+  Game.localEnvelope = dealt.envelope;
+  Game.localHands = dealt.hands;
+  Game.localSeen = {};
+  Game.localKnownHolds = {};
+  for (const s of suspects) { Game.localSeen[s.id] = new Set(); Game.localKnownHolds[s.id] = new Set(); }
+  Game.localKnownEnvelope = new Set(); // cards proven to be in the envelope (no refutation)
+  Game.localNoHold = {};
+  for (const s of suspects) Game.localNoHold[s.id] = new Set(); // cards this player is known NOT to hold
+  Game.localMurdererId = null;
+  Game.localClues = null;
+  Game.localDeals = null;
+  Game.localObjectives = null;
+  Game.localMethod = null;
+  Game.localHotRooms = null;
+  Game.localAccusations = null;
   Game.rumorPlanted = false;
-  Game.localAlibi = {}; // host-only: each suspect's stated alibi, for answers
-  for (const suspect of suspects) Game.localAlibi[suspect.id] = suspect.alibi || '';
 
-  Game.state.players = suspects.map((s) => ({
+  Game.state.players = suspects.map((s, i) => ({
     id: s.id, name: s.name, avatar: s.avatar, isBot: s.isBot,
-    cases: s.cases, solves: s.solves, // cross-case records survive the deal
+    cases: s.cases, solves: s.solves,
+    pos: { ...BOARD_STARTS[i % BOARD_STARTS.length] },
+    room: null, eliminated: false,
   }));
   Game.state.phase = 'intro';
-  Game.localClues = generateClues(suspects, murdererId);
-  Game.localDeals = {};
-  for (const suspect of suspects) {
-    if (suspect.isBot) continue;
-    Game.localDeals[suspect.id] = {
-      role: suspect.id === murdererId ? 'murderer' : 'innocent',
-      objective: suspect.objective || 'solve',
-      trait: suspect.trait || 'a houseguest',
-      alibi: suspect.alibi || '',
-      secret: suspect.secret || '',
-    };
-  }
   Game.state.case = {
-    id: uid(), // case-unique token: the rebuild guards hang off this
-    clues: Game.localClues,
-    cluesRevealed: 0,
+    id: uid(),
     chat: [],
-    rumorPlanted: false,
-    asked: {}, // the third degree: who has spent their question, and on whom
-    pins: [], // the board: { id, by, clue, to } — theories staked in the open
-    pendingAnswer: null, // a human suspect is facing the floor's question
-    revealed: false,
-    murdererId: null, // set only at the verdict
-    votes: null,
-    result: null,
+    log: [],
+    suggestions: [],
+    turn: 0,
+    rolled: false,
+    dice: 0,
+    stepsLeft: 0,
+    enteredRoom: false,
+    pending: null,
+    visitedRooms: [],
+    envelope: null,
+    winner: null,
+    winnerByAccusation: false,
   };
+  clueLog(Game.state.case, 'THE HOUSE IS SET. SIX GUESTS. ONE ENVELOPE.');
+  // Fresh board: tokens must not "walk" from last game's squares.
+  for (const k of Object.keys(boardLastPos)) delete boardLastPos[k];
+  for (const k of Object.keys(boardAnims)) delete boardAnims[k];
+  drawBoard._running = false;
 
-  dealRoles(suspects, murdererId);
   broadcastState();
   showScreen('game');
   startIntro();
@@ -4631,11 +5758,13 @@ function beginInvestigation() {
   const s = Game.state;
   if (!Game.isHost || !s || s.phase !== 'intro') return;
   Sound.sfx('floor');
-  setRainForPhase('evidence');
+  setRainForPhase('play');
   stopIntro();
-  s.phase = 'evidence';
+  s.phase = 'play';
   broadcastState();
   renderGame();
+  dealHands(); // private hands only — the envelope stays host-side
+  scheduleBotTurn();
 }
 
 /* the host can skip ahead: jump the introduction to its last beat */
@@ -4679,6 +5808,8 @@ function resetCaseState() {
   Game.questionSel = null;
   Game.boardSel = null;
   Game.viewRoom = null;
+  Game.findings = {};
+  Game.plantSel = null;
   Game.voted = false;
   Game.rumorUsed = false;
   Game.lastPhase = null;
@@ -4687,6 +5818,19 @@ function resetCaseState() {
   Game.localSusp = null;
   Game.localAccusations = null;
   Game.localObjectives = null;
+  Game.localMethod = null;
+  Game.localHotRooms = null;
+  Game.localHands = null;
+  Game.localEnvelope = null;
+  Game.localSeen = null;
+  Game.localKnownHolds = null;
+  Game.localKnownEnvelope = null;
+  Game.localNoHold = null;
+  Game.myHand = [];
+  Game.seen = {};
+  Game.refutePrompt = null;
+  Game.suggestSel = null;
+  Game.accuseSel = null;
   Game.localClues = null;
   Game.localDeals = null;
   Game.remoteVotedIds = null;
@@ -4694,6 +5838,10 @@ function resetCaseState() {
   Game.rumorPlanted = false;
   clearTimeout(Game.botTimer);
   Game.botTimer = null;
+  clearTimeout(Game.clueTimer);
+  Game.clueTimer = null;
+  clearTimeout(Game.refuteTimer);
+  Game.refuteTimer = null;
   clearTimeout(Game.witnessTimer);
   Game.witnessTimer = null;
   stopIntro();
@@ -4820,24 +5968,24 @@ function shuffle(arr) {
 
 /* --- the houseguests the bots can be --- */
 const BOT_PERSONAS = [
+  { name: 'AGATHA REYES', avatar: 'detective', trait: 'the spirit medium',
+    alibi: 'I was alone with the spirits, as I am every night of my life.',
+    secret: 'I\u2019ve been taking Victor\u2019s money for years, and his silence.' },
+  { name: 'THEO BRANDT', avatar: 'reporter', trait: 'the journalist',
+    alibi: 'Chasing a story, as ever. I came and went when I pleased.',
+    secret: 'I was squeezing Victor for small change too. It\u2019s only a habit.' },
   { name: 'SILAS GREAVES', avatar: 'sergeant', trait: 'the estate lawyer',
     alibi: 'I was in the study all evening, going through Victor\u2019s papers. Business, nothing more.',
     secret: 'I\u2019ve forged Victor\u2019s signature on more than one deed.' },
   { name: 'EVELYN CROSS', avatar: 'widow', trait: 'the young widow',
     alibi: 'I was in my room reading. I barely knew the man, whatever they\u2019re saying.',
     secret: 'I\u2019ve been meeting someone else every night this week.' },
-  { name: 'THEO BRANDT', avatar: 'reporter', trait: 'the journalist',
-    alibi: 'Chasing a story, as ever. I came and went when I pleased.',
-    secret: 'I was squeezing Victor for small change too. It\u2019s only a habit.' },
-  { name: 'AGATHA REYES', avatar: 'detective', trait: 'the spirit medium',
-    alibi: 'I was alone with the spirits, as I am every night of my life.',
-    secret: 'I\u2019ve been taking Victor\u2019s money for years, and his silence.' },
-  { name: 'STANISLAV KROK', avatar: 'kid', trait: 'the nephew with debts',
-    alibi: 'I was away from the house. Cool air, clear head, that\u2019s all.',
-    secret: 'I owed Victor more than he knew — and far more than I had.' },
-  { name: 'MIRANDA VALE', avatar: 'cat', trait: 'the actress in hiding',
-    alibi: 'I never left my room. The rain was entertainment enough.',
-    secret: 'I\u2019ve lived on Victor\u2019s generosity — and his discretion — for a year.' },
+  { name: 'HENRY BLACKWELL', avatar: 'butler', trait: 'the butler',
+    alibi: 'I was serving in the dining room until the last guest left.',
+    secret: 'I have keys to every room in this house. Everyone knows. No one asks.' },
+  { name: 'DR. ELEANOR VANE', avatar: 'doctor', trait: 'the house doctor',
+    alibi: 'I examined the body only after the housekeeper called. That is the truth of it.',
+    secret: 'Victor paid me to keep a certain diagnosis quiet for years.' },
 ];
 
 /* alibi + secret for the human seats — they're houseguests too */
@@ -4861,6 +6009,15 @@ const OBJECTIVES = {
   survive: { title: 'THE SECRET', tag: 'HIDING',  line: 'YOU\u2019RE HIDING SOMETHING. SURVIVE THE VOTE.' },
   solve:   { title: 'THE NAME',   tag: 'DETECTIVE', line: 'NAME THE MURDERER. CATCH HIM AND YOUR NAME IS CLEAR.' },
 };
+
+/* How Victor died — dealt only to the murderer, revealed at the verdict.
+   The room has to work out who did it *and* how. */
+const METHODS = [
+  'POISON IN THE BRANDY — POUR IT SLOW, AND LET THE RAIN DO THE TALKING.',
+  'THE SAFE COMBINATION — OPENED IT, TOOK THE LEDGER, AND WALKED OUT THE WINDOW.',
+  'A CUE FROM THE BILLIARD ROOM — ONE BLOW, AND NO ONE HEARD A THING OVER THE RAIN.',
+  'A KNIFE FROM THE PANTRY — COLD STEEL, A QUIET HOUSE, NO WITNESSES.',
+];
 
 /* deal the private objectives: the murderer slips away, one or two houseguests
    are hiding something, the rest have to name the killer */
@@ -5426,6 +6583,20 @@ function initPhone() {
   // the phone game body is rebuilt every render, so use delegation
   const pgBody = $('#pg-body');
   pgBody.addEventListener('click', (e) => {
+    if (e.target.id === 'pg-board') {
+      const s = Game.state;
+      if (s && s.case && s.phase === 'play' && !s.case.pending) {
+        const cur = s.players[s.case.turn];
+        const rect = e.target.getBoundingClientRect();
+        const x = Math.floor((e.clientX - rect.left) / rect.width * 11);
+        const y = Math.floor((e.clientY - rect.top) / rect.height * 11);
+        if (cur && cur.id === Net.myId && s.case.rolled && s.case.stepsLeft > 0 &&
+            boardReachable(cur.pos, s.case.stepsLeft).has(x + ',' + y)) {
+          sendMove(x, y);
+        }
+      }
+      return;
+    }
     const el = e.target.closest('[data-act], .suspect.tap, .room-tile.tap, #btn-pg-accuse, #btn-pg-chat-send');
     if (!el) return;
 
@@ -5468,6 +6639,25 @@ function initPhone() {
     else if (act === 'board-suspect') { sendPin(Number(Game.boardSel), el.dataset.id); }
     else if (act === 'board-pull') { sendUnpin(el.dataset.pin); }
     else if (act === 'board-cancel') { Game.boardSel = null; Sound.click(360); renderPhoneGame(); }
+    else if (act === 'room-search') { sendSearch(el.dataset.room); }
+    else if (act === 'finding-share') { shareFinding(el.dataset.room); }
+    else if (act === 'plant-open') { Game.plantSel = ''; Sound.click(400); renderPhoneGame(); }
+    else if (act === 'plant-pick') { Game.plantSel = el.dataset.id; Sound.click(500); renderPhoneGame(); }
+    else if (act === 'plant-do') { sendPlant(Game.viewRoom, el.dataset.id); }
+    else if (act === 'plant-cancel') { Game.plantSel = null; Sound.click(360); renderPhoneGame(); }
+    else if (act === 'roll-die') { sendRoll(); }
+    else if (act === 'end-turn') { sendEndTurn(); }
+    else if (act === 'refute-show') { sendRefute(el.dataset.card); }
+    else if (act === 'suggest-open') { Game.suggestSel = { person: null, weapon: null }; Sound.click(400); renderPhoneGame(); }
+    else if (act === 'suggest-person') { if (Game.suggestSel) Game.suggestSel.person = el.dataset.id; Sound.click(500); renderPhoneGame(); }
+    else if (act === 'suggest-weapon') { if (Game.suggestSel) Game.suggestSel.weapon = el.dataset.id; Sound.click(500); renderPhoneGame(); }
+    else if (act === 'suggest-do') { if (Game.suggestSel) sendSuggest(Game.suggestSel.person, Game.suggestSel.weapon); }
+    else if (act === 'suggest-cancel') { Game.suggestSel = null; Sound.click(360); renderPhoneGame(); }
+    else if (act === 'accuse-open') { Game.accuseSel = { person: null, weapon: null }; Sound.click(400); renderPhoneGame(); }
+    else if (act === 'accuse-person') { if (Game.accuseSel) Game.accuseSel.person = el.dataset.id; Sound.click(500); renderPhoneGame(); }
+    else if (act === 'accuse-weapon') { if (Game.accuseSel) Game.accuseSel.weapon = el.dataset.id; Sound.click(500); renderPhoneGame(); }
+    else if (act === 'accuse-do') { if (Game.accuseSel) sendAccuseClue(Game.accuseSel.person, Game.accuseSel.weapon); }
+    else if (act === 'accuse-cancel') { Game.accuseSel = null; Sound.click(360); renderPhoneGame(); }
   });
   pgBody.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.id === 'pg-chat-input') {

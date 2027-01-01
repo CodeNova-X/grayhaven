@@ -3,28 +3,21 @@
 A monochrome, pixel-art murder mystery in the spirit of the old black-and-white
 detective shows. Rain never stops. Nobody tells the truth.
 
-**Current build: v0.6.3 — Two Scores.** Two pieces of music, one switch: a
-**recorded noir instrumental** that loops seamlessly, or the original
-**procedural score** written in code — flip MUSIC on the big screen to A/B them.
-The v0.6.0 pivot stands: nobody is a pure spectator any more. Every seat is dealt a private **objective** — the murderer
-slips away, a couple of houseguests are hiding something and must survive the
-vote, the rest must name the killer — and the verdict reveals what each of you
-was playing at and whether you pulled it off. With sound on, **the house speaks**:
-the browser's own speech engine reads the beats and the verdict aloud on the big
-screen. One screen for the case (TV, monitor, projector), one screen per
-detective (phone). The host opens a case and a QR code appears; detectives
-scan it, pick a portrait, and take a seat. When the table is set, the host
-deals the roles and the case begins: one of the six suspects is the murderer
-— and they are at the table. On the big screen the cast takes a stage:
-speaker spotlight, lines typed out live, exhibits tagged with the manor room
-they came from, and a verdict that flickers in like a bad projector. Every
-detective gets one question per case — **THE THIRD DEGREE** — and the
-murderer's answers have a habit. Detectives also stake their theories on
-**THE BOARD**, pinning exhibits to suspects in the open. The score is a
-procedural noir loop — a sustained pad, a walking bass, and a legato melody
-that never lifts off — and while the exhibits are being pulled the room is
-never silent: the bots **mutter** about the fresh clue in a ticker under the
-evidence list.
+**Current build: v0.8.0 — CLUE.** The game is now the board game **Clue**,
+in a noir manor. Six guests, six weapons, nine rooms. One person, one weapon
+and one room are sealed in the envelope; the other eighteen cards are dealt
+three each, privately, to your phone. Roll the die, walk your full-body
+sprite through the corridors on the big screen, suggest in a room, and watch
+who refutes — first refuter shows a card, face down, to you alone. Accuse
+right and the house is yours; accuse wrong and you are eliminated (but you
+may still refute). Two pieces of music, one switch: a **recorded noir
+instrumental** that loops seamlessly, or the original **procedural score**
+written in code — flip MUSIC on the big screen to A/B them. With sound on,
+**the house speaks**: the browser's own speech engine reads the beats and the
+verdict aloud on the big screen. One screen for the case (TV, monitor,
+projector), one screen per detective (phone). The host opens a case and a QR
+code appears; detectives scan it, pick a full-body suspect sprite, and take a
+seat. When the table is set, the host deals the cards and the case begins.
 
 ## How it works
 
@@ -80,32 +73,33 @@ python3 -m http.server 8080
 The repo is already set up: **Settings → Pages → Deploy from a branch →
 `main` / `/ (root)`**. Push to `main` and the site updates within a minute.
 
-## How to play (Chapter One)
+## How to play
 
 1. On the big screen, click **OPEN A CASE**. A room code and QR appear.
 2. Detectives scan the QR (or open the site and tap **I HAVE A ROOM CODE**),
-   enter a name, pick a portrait, and join. Up to 6 suspects at the table —
-   the host can also click **SEAT A BOT** to fill empty seats with AI.
-3. The host clicks **BEGIN INVESTIGATION** (or presses Space). Roles are
-   dealt privately to each phone: five innocents and one **murderer**.
-4. **Evidence:** the host reveals exhibits, one at a time. Three are genuine
-   physical evidence that point at the murderer; three are planted hearsay
-   that frame the innocent. Weigh them carefully.
-5. **The Floor:** everyone talks. Bots speak in character; humans type. The
-   murderer lies, deflects, and once per game may **PLANT A RUMOR** — a
-   public whisper that casts suspicion on someone else. Every detective may
-   also **PUT A QUESTION** (the third degree) — one question, once, put to
-   any suspect. Bots answer in character: the innocent answer for themselves;
-   the murderer turns the question back on the room — seven times in ten,
-   which is a fair, learnable tell. Question a human suspect and their phone
-   becomes the witness stand. Every detective may also **PIN** an exhibit to
-   a suspect on **THE BOARD** — three stakes per case, pinned in the open for
-   the whole room to read.
-6. **Accusation:** every seat votes. Majority rules; the verdict is revealed.
+   enter a name, pick a full-body suspect sprite, and join. Up to 6 suspects
+   at the table — the host can also click **SEAT A BOT** to fill empty seats
+   with AI.
+3. The host clicks **BEGIN INVESTIGATION**. The intro plays, then the host
+   opens the board: the envelope (one person, one weapon, one room) is
+   sealed host-side and the other 18 cards are dealt three each, privately,
+   to each phone.
+4. **Your turn:** roll the die on your phone, then tap a highlighted square
+   to walk there — stepping on a room's entry tile puts you in that room and
+   ends the move. You may move again, end your turn, suggest, or accuse.
+5. **Suggest** (only in a room, after moving there this turn): name a person
+   and a weapon. The named suspect walks into the room, then players are
+   asked in turn order — the first who holds one of the three cards shows
+   it face down to you alone. If nobody can refute, the three cards are in
+   the envelope. Talk in the chat while you play.
+6. **Accuse** (from a room, on your turn): name a person and a weapon. The
+   room is wherever you stand. Right — and the house is yours. Wrong — and
+   you are eliminated, though you may still refute. If everyone else is
+   eliminated, the last guest standing wins.
 
 Keep the host's tab open — the room lives in that tab.
 
-## Known limits (v0.6.3)
+## Known limits (v0.8.0)
 
 - The recorded score (`music/noir.mp3`) is an optional audio file; if it can't
   load, the game falls back to the procedural score, so the house is never silent.

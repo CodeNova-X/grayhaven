@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=70">
+  <link rel="stylesheet" href="style.css?v=80">
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -59,7 +59,7 @@
         <button id="btn-sound" class="foot-btn" type="button">SOUND: OFF</button>
         <button id="btn-music" class="foot-btn" type="button">MUSIC: TRACK</button>
         <button id="btn-voice" class="foot-btn" type="button">VOICE: AUTO</button>
-        <span class="ver">BIG SCREEN BUILD v0.7.0</span>
+        <span class="ver">BIG SCREEN BUILD v0.8.0</span>
       </footer>
     </section>
 
@@ -134,6 +134,14 @@
         <div id="evidence-box" class="game-box hidden">
           <div class="field-label">THE EVIDENCE</div>
           <div id="evidence-list" class="evidence-list"></div>
+        </div>
+
+        <div id="play-box" class="game-box hidden">
+          <div class="field-label" id="play-banner">ASHFORD MANOR</div>
+          <canvas id="board-canvas" width="396" height="396"></canvas>
+          <div id="play-log" class="play-log"></div>
+          <div class="field-label">THE ROOM TALKS</div>
+          <div id="play-chat" class="chat-log"></div>
         </div>
 
         <div id="house-box" class="game-box hidden">
@@ -230,7 +238,7 @@
 
       <footer class="foot">
         <button id="btn-sound-phone" class="foot-btn" type="button">SOUND: OFF</button>
-        <span class="ver">PHONE BUILD v0.7.0</span>
+        <span class="ver">PHONE BUILD v0.8.0</span>
       </footer>
     </section>
 
@@ -240,7 +248,7 @@
     <div class="noscript">GRAYHAVEN needs JavaScript to run. Enable it, detective.</div>
   </noscript>
 
-  <script src="qr.js?v=70"></script>
-  <script src="game.js?v=70"></script>
+  <script src="qr.js?v=80"></script>
+  <script src="game.js?v=80"></script>
 </body>
 </html>

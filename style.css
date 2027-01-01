@@ -1,6 +1,6 @@
 /* ============================================================
    GRAYHAVEN — pixel noir murder mystery
-   big-screen build v0.7.0 — monochrome, rain, CRT
+   big-screen build v0.8.0 — monochrome, rain, CRT
    ============================================================ */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -813,6 +813,19 @@ body {
   animation: cardIn 0.45s ease-out;
 }
 
+.intro-scene {
+  width: 288px;
+  height: 216px;
+  border: 2px solid var(--paper);
+  animation: cardIn 0.6s ease-out, introDarken 1.8s ease-out;
+}
+@keyframes introDarken {
+  from { filter: brightness(1.6); }
+  to { filter: brightness(1); }
+}
+.intro-body { color: var(--white); letter-spacing: 0.08em; }
+.intro-question { color: var(--white); font-size: 12px; letter-spacing: 0.1em; animation: flickerIn 1.2s steps(2, jump-none); }
+
 .intro-card canvas {
   width: 96px;
   height: 96px;
@@ -1363,6 +1376,16 @@ body {
 .room-detail-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
 .room-detail-name { font-size: 10px; color: var(--white); letter-spacing: 0.1em; }
 .room-exhibit { font-size: 8px; color: var(--paper); line-height: 1.9; letter-spacing: 0.03em; }
+.room-finding {
+  font-size: 8px; color: var(--white); line-height: 1.9; letter-spacing: 0.03em;
+  border: 2px solid var(--paper); padding: 8px; background: #141418;
+  animation: cardIn 0.35s ease-out;
+}
+.room-plant {
+  font-size: 8px; color: var(--mid); line-height: 1.9; letter-spacing: 0.03em;
+  border: 2px dashed var(--line); padding: 8px;
+}
+.room-detail .pixel-btn { align-self: flex-start; }
 
 @media (max-width: 540px) {
   .house-map { grid-template-columns: repeat(2, 1fr); }
@@ -1370,6 +1393,57 @@ body {
   .room-detail { flex-direction: column; align-items: center; }
   .room-detail > canvas { width: 192px; height: 144px; }
 }
+
+#board-canvas {
+  display: block;
+  width: min(100%, 460px);
+  height: auto;
+  border: 2px solid var(--paper);
+  background: #0a0a0d;
+  image-rendering: pixelated;
+  margin: 10px auto;
+}
+.play-log {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-height: 180px;
+  overflow-y: auto;
+  font-size: 8px;
+  line-height: 1.8;
+  letter-spacing: 0.03em;
+}
+.play-log-line.suggest { color: var(--white); }
+.play-log-line.accuse { color: var(--white); border: 1px solid var(--paper); padding: 4px 6px; }
+.pg-board {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 2px solid var(--paper);
+  background: #0a0a0d;
+  image-rendering: pixelated;
+  cursor: pointer;
+}
+.clue-controls { display: flex; flex-direction: column; gap: 8px; }
+.clue-card {
+  font-size: 9px;
+  color: var(--white);
+  letter-spacing: 0.05em;
+  border: 2px solid var(--paper);
+  background: #141418;
+  padding: 8px 10px;
+  margin-top: 6px;
+}
+.clue-card.seen { color: var(--mid); border-color: var(--line); }
+.clue-certain {
+  font-size: 8px;
+  line-height: 1.8;
+  color: var(--white);
+  border: 2px dashed var(--paper);
+  padding: 8px;
+  margin-top: 8px;
+}
+.refute-box { border-color: var(--paper); }
 
 /* respect a calm system: no flicker, no pulses, no entrances */
 @media (prefers-reduced-motion: reduce) {
