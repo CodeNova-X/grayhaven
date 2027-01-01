@@ -1657,7 +1657,7 @@ body.phone-join #scene-join { display: block; }
 .builder-random { width: 100%; }
 
 /* folder label on the right of the QR — fills the rectangle */
-.folder-meta { display: flex; flex-direction: column; gap: 8px; color: #222228; }
-.folder-meta .fm-title { font-size: 13px; letter-spacing: 0.14em; font-weight: bold; }
+.folder-meta { display: flex; flex-direction: column; gap: 16px; color: #222228; }
+.folder-meta .fm-title { font-size: 17px; letter-spacing: 0.14em; font-weight: bold; }
 .folder-meta .fm-sub { font-size: 8px; letter-spacing: 0.12em; line-height: 1.9; }
-.folder-meta .fm-scan { font-size: 8px; letter-spacing: 0.14em; font-weight: bold; }
+.folder-meta .fm-scan { font-size: 11px; letter-spacing: 0.16em; font-weight: bold; }
