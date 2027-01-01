@@ -395,11 +395,28 @@ body.phone-join #scene-join { display: block; }
   position: relative;
   width: 238px;
   padding: 18px 14px 12px;
-  background: linear-gradient(180deg, #e8c98f, #dfb87e 60%, #d4ad6f);
+  background: linear-gradient(180deg, #ecd3a0, #e3c489 55%, #d9b878);
   border: 3px solid #222228;
   border-radius: 0; /* a plain rectangle, like a real file folder */
-  box-shadow: inset -6px 0 0 rgba(160, 125, 70, 0.55), inset 0 -6px 0 rgba(160, 125, 70, 0.55),
+  box-shadow: inset 0 10px 0 rgba(160, 125, 70, 0.35), inset -6px 0 0 rgba(160, 125, 70, 0.55), inset 0 -6px 0 rgba(160, 125, 70, 0.55),
     0 14px 34px rgba(0, 0, 0, 0.65);
+}
+.case-folder::before { /* the back sheet of the folder, peeking out right and below */
+  content: '';
+  position: absolute;
+  inset: 6px -7px -7px 7px;
+  background: #c9a869;
+  border: 3px solid #222228;
+  z-index: -1;
+}
+.case-folder::after { /* the front pocket crease */
+  content: '';
+  position: absolute;
+  left: 0; right: 0; top: 34px;
+  height: 2px;
+  background: rgba(120, 90, 45, 0.5);
+  box-shadow: 0 1px 0 rgba(255, 240, 200, 0.35);
+  pointer-events: none;
 }
 .folder-tab {
   position: absolute;
@@ -415,6 +432,13 @@ body.phone-join #scene-join { display: block; }
   color: #222228;
   font-weight: bold;
   white-space: nowrap;
+}
+.lobby-main .room-code { /* plain text under the folder — no box, small */
+  font-size: clamp(15px, 2vw, 19px);
+  letter-spacing: 0.24em;
+  color: #f2d6cf;
+  text-shadow: 0 0 10px rgba(217, 143, 143, 0.3), 0 2px 0 #000;
+  padding: 2px 0 2px 0.24em;
 }
 .case-folder .qr-box {
   background: transparent;
@@ -1568,7 +1592,7 @@ body.phone-join #scene-join { display: block; }
 /* ---------- lobby: case folder left, crew joining right ---------- */
 #screen-lobby { max-width: 1720px; align-items: stretch; }
 .lobby-split { display: flex; gap: 24px; align-items: stretch; width: 100%; max-width: 1720px; }
-.lobby-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 18px; padding: 16px 0 0 24px; }
+.lobby-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 14px; padding: 84px 0 0 24px; }
 .code-block { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 12px 16px; background: rgba(10, 10, 13, 0.55); }
 .code-block .hint, .code-block .lobby-status { text-align: left; }
 .case-folder .qr-box { align-self: center; width: fit-content; }
