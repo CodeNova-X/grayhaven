@@ -127,10 +127,10 @@ body.phone-join #scene-join { display: block; }
 
 .title {
   font-size: clamp(30px, 8vw, 56px);
-  color: var(--paper);
+  color: #d63a3f;
   letter-spacing: 0.06em;
   font-weight: normal;
-  text-shadow: 0 0 16px rgba(235, 235, 242, 0.30), 0 5px 0 #000;
+  text-shadow: 0 0 18px rgba(214, 58, 63, 0.45), 0 5px 0 #000;
   animation: flicker 5.5s infinite;
   will-change: opacity;
 }

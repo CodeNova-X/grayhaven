@@ -177,13 +177,6 @@ let horrorDrops = []; // heavier rain, lobby only
    gate (doors swing open, camera pushes into the mansion), manor
    (the zoomed-in house behind the intro). */
 const Scene = { mode: 'grounds', gateT: -1, zoom: 1, fade: 1, arrivals: [], walkers: [], seenIds: new Set() };
-let fogParticles = [];
-function buildFogParticles() {
-  fogParticles = Array.from({ length: 150 }, () => ({
-    x: rand(0, SW), y: rand(groundY - 24, groundY + 8), w: randInt(3, 8),
-    vx: rand(-4, 4), vy: rand(-1, 1), a: rand(0.05, 0.16),
-  }));
-}
 let flashLevel = 0, nextFlash = rand(5, 12);
 let lastT = performance.now();
 
@@ -236,7 +229,6 @@ function buildCity() {
   const count = Math.floor((SW * SH) / 850);
   drops = Array.from({ length: count }, () => makeDrop(true));
   horrorDrops = Array.from({ length: 70 }, () => makeDrop(true));
-  buildFogParticles();
   splashes = [];
 
   fogs = [
@@ -619,20 +611,9 @@ function drawLobbyWalkers(ctx, t) {
 
 /* ---------------- the mansion grounds ----------------
    Lobby: a spooky house on a hill behind an iron gate, lamp posts,
-   rain, particle fog. Cars drop joined detectives off and they walk
+   rain. Cars drop joined detectives off and they walk
    the grounds. On BEGIN, the gate opens and the camera zooms into
    the mansion; the street fades away and the intro starts. */
-function drawFogParticles(ctx, dt, scale) {
-  for (const f of fogParticles) {
-    f.x += f.vx * dt; f.y += f.vy * dt;
-    if (f.x < -10) f.x = SW + 8; if (f.x > SW + 10) f.x = -8;
-    if (f.y < groundY - 26) f.y = groundY + 8; if (f.y > groundY + 10) f.y = groundY - 26;
-    ctx.globalAlpha = Math.min(0.22, f.a * scale);
-    ctx.fillStyle = '#9a9aa3';
-    ctx.fillRect(Math.floor(f.x), Math.floor(f.y), f.w, 2);
-  }
-  ctx.globalAlpha = 1;
-}
 function drawFence(ctx, gateLeft, gateRight) {
   // Substantial brick wall, iron spikes on top — the grounds' boundary.
   // Drawn symmetrically about the gate: the same piers, mirrored, on
@@ -983,9 +964,9 @@ function drawScene(now) {
     // [x fraction, height, flip, pixels below the horizon]: the lower
     // the root, the nearer the tree, so those are drawn taller.
     for (const [fx, h, flip, drop] of [
-      [0.03, 0.15, 1, 12], [0.09, 0.11, -1, 5], [0.15, 0.19, 1, 22], [0.21, 0.10, -1, 4],
-      [0.27, 0.16, 1, 16], [0.33, 0.12, -1, 8], [0.38, 0.18, 1, 20], [0.64, 0.11, -1, 6],
-      [0.70, 0.17, 1, 18], [0.76, 0.12, -1, 7], [0.82, 0.20, 1, 24], [0.45, 0.12, 1, 10], [0.58, 0.13, -1, 9], [0.89, 0.11, -1, 5],
+      [0.03, 0.15, 1, 12], [0.06, 0.13, -1, 9], [0.09, 0.11, -1, 5], [0.15, 0.19, 1, 22], [0.18, 0.14, 1, 13], [0.21, 0.10, -1, 4],
+      [0.27, 0.16, 1, 16], [0.30, 0.13, -1, 7], [0.33, 0.12, -1, 8], [0.38, 0.18, 1, 20], [0.52, 0.11, 1, 6], [0.64, 0.11, -1, 6],
+      [0.70, 0.17, 1, 18], [0.72, 0.13, -1, 11], [0.76, 0.12, -1, 7], [0.82, 0.20, 1, 24], [0.45, 0.12, 1, 10], [0.58, 0.13, -1, 9], [0.87, 0.14, 1, 13], [0.89, 0.11, -1, 5],
       [0.95, 0.16, 1, 14],
     ]) {
       drawBareTree(ctx, Math.floor(SW * fx), Math.floor(SH * h), flip, hy + drop);
@@ -998,8 +979,8 @@ function drawScene(now) {
     // itself is drawn later and occludes their trunks, as it should.
     if (inLobby) {
       for (const [fx, h, flip, baseOff] of [
-        [0.07, 0.30, 1, 0], [0.12, 0.17, 1, -6], [0.16, 0.18, 1, -8], [0.24, 0.21, 1, -12], [0.33, 0.15, 1, -20],
-        [0.67, 0.15, -1, -20], [0.76, 0.21, -1, -12], [0.84, 0.18, -1, -8], [0.88, 0.17, -1, -6], [0.92, 0.30, -1, 0],
+        [0.07, 0.30, 1, 0], [0.12, 0.17, 1, -6], [0.16, 0.18, 1, -8], [0.24, 0.21, 1, -12], [0.28, 0.17, 1, -10], [0.33, 0.15, 1, -20],
+        [0.67, 0.15, -1, -20], [0.72, 0.17, -1, -10], [0.76, 0.21, -1, -12], [0.84, 0.18, -1, -8], [0.88, 0.17, -1, -6], [0.92, 0.30, -1, 0],
       ]) {
         drawBareTree(ctx, Math.floor(SW * fx), Math.floor(SH * h), flip, groundY + baseOff);
       }
@@ -1106,9 +1087,6 @@ function drawScene(now) {
     }
     ctx.globalAlpha = 1;
   }
-
-  // particle fog: soft motes drifting low, instead of flat bands
-  drawFogParticles(ctx, dt, manorOnly ? 0.7 : Scene.fade);
 
   // lightning
   nextFlash -= dt;
@@ -1665,7 +1643,7 @@ const Music = {
    seamless — the track never empties out and never clicks. If the file
    cannot be loaded, it falls back to the code score so the house is never
    silent. The owner can A/B this against the procedural score.            */
-const TRACK_SRC = 'music/noir.mp3?v=83';
+const TRACK_SRC = 'music/noir.mp3?v=84';
 const Track = {
   buffer: null,
   bus: null,
@@ -1979,7 +1957,7 @@ const Narration = {
     try {
       let buf = this._fileCache.get(file);
       if (!buf) {
-        const r = await fetch('voice/' + file + '?v=83');
+        const r = await fetch('voice/' + file + '?v=84');
         if (!r.ok) throw new Error('http ' + r.status);
         buf = await this._decodeWav(await r.arrayBuffer());
         this._fileCache.set(file, buf);
