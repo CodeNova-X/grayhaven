@@ -34,7 +34,7 @@ function cleanName(raw) {
     .replace(/[<>"'`&\\]/g, '')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, 16);
+    .slice(0, 10); // detective names are short, like the rail
 }
 
 const cleanCode = (raw) =>
@@ -80,6 +80,11 @@ function makeAvatarCanvas(rows, scale) {
 /* Full-body suspects: 12x16 body + 4 rows of legs. The walk frames are
    the same body with the legs mid-stride, so tokens actually walk. */
 const SPRITE_LEGS = {
+  boots: {
+    idle: ['...kk..kk...', '...kk..kk...', '..kkk..kkk..', '.kkkk..kkkk.'],
+    walkA: ['..kk....kk..', '..kk....kk..', '.kkk....kkk.', 'kkkk....kkkk'],
+    walkB: ['....kk....kk', '....kk....kk', '.kkk....kkk.', 'kkkk....kkkk'],
+  },
   male: {
     idle: ['...kk..kk...', '...kk..kk...', '..kkk..kkk..', '.wwww..wwww.'],
     walkA: ['..kk....kk..', '..kk....kk..', '.kkk....kkk.', 'wwww....wwww'],
@@ -99,57 +104,54 @@ function spriteFrames(body, kind) {
   };
 }
 
-const AVATARS = [
-  { id: 'detective', name: 'MARLOWE',
-    tagline: "He\u2019s solved better cases in worse weather.",
-    ...spriteFrames([
-      '...kkkkkk...', '..kkkkkkkk..', '..kddddddk..', 'kkkkkkkkkkkk',
-      '..kppppppk..', '..kpkppkpk..', '..kppppppk..', '...kkkkkk...',
-      '..kggggggk..', '.kgwwwwwwgk.', '.kgwkwwkwgk.', '..kggggggk..',
-      '.gkggggggkg.', '.gkggggggkg.', '..kggggggk..', '..kggggggk..'
-    ], 'male') },
-  { id: 'reporter', name: 'VIVIAN',
-    tagline: "She\u2019d trade a secret for a byline. Anyone\u2019s.",
-    ...spriteFrames([
-      '...dddddd...', '..dddddddd..', '..kppppppk..', '.dkppppppkd.',
-      '.dkpkppkpkd.', '.dkppppppkd.', '..dddddddd..', '..kwwwwwwk..',
-      '.kmmmmmmmmk.', 'kmkmmmmmmkmk', 'kmkmmmmmmkmk', '.kmmmmmmmmk.',
-      '..kmmmmmmk..', '..kmmmmmmk..', '..kmmmmmmk..', '..kmmmmmmk..'
-    ], 'dress') },
-  { id: 'sergeant', name: 'HOLLOWAY',
-    tagline: "Twenty years on the force. He\u2019s seen this house before.",
-    ...spriteFrames([
-      '....dddd....', '..dddddddd..', '..dddddddd..', '..kppppppk..',
-      '..kpkppkpk..', '..kppppppk..', '...kkkkkk...', '..kddddddk..',
-      '.dkddddddkd.', '.dkdwddwdkd.', '.dkddddddkd.', '..kddddddk..',
-      '..kddddddk..', '..kkkkkkkk..', '..kddddddk..', '..kddddddk..'
-    ], 'male') },
-  { id: 'widow', name: 'CORDELIA',
-    tagline: "Mourning in black. Everyone knows why \u2014 or doesn\u2019t.",
-    ...spriteFrames([
-      '...kkkkkk...', '..kkkkkkkk..', '..kkppppkk..', '..kkppppkk..',
-      '..kkpkpkpk..', '..kkppppkk..', '...kkkkkk...', '..kkkkkkkk..',
-      '.kkkkkkkkkk.', '.kkkmmmmkkk.', '..kkkkkkkk..', '..kkkkkkkk..',
-      '..kkkkkkkk..', '..kkkkkkkk..', '..kkkkkkkk..', '..kkkkkkkk..'
-    ], 'dress') },
-  { id: 'butler', name: 'BUTLER',
-    tagline: "He kept this house\u2019s secrets. Now there\u2019s one more.",
-    ...spriteFrames([
-      '............', '...pppppp...', '..kppppppk..', '..kpkppkpk..',
-      '..kppppppk..', '...kkkkkk...', '..kwwwwwwk..', '.kkwwwwwwkk.',
-      '.kkkwwwwkkk.', '..kkkkkkkk..', '.kkkkkkkkkk.', '.kkkkkkkkkk.',
-      '..kkkkkkkk..', '..kkkkkkkk..', '..kkkkkkkk..', '..kkkkkkkk..'
-    ], 'male') },
-  { id: 'doctor', name: 'DOCTOR',
-    tagline: "He signed the death certificate. He\u2019ll sign anything.",
-    ...spriteFrames([
-      '...kkkkkk...', '..kssssssk..', '..kppppppk..', '..kpkppkpk..',
-      '..kppppppk..', '...kkkkkk...', '..kwwwwwwk..', '.kwwwwwwwwk.',
-      '.kwwwkkwwwk.', '.kwwwkkwwwk.', '.kwwwwwwwwk.', '..kwwwwwwk..',
-      '..kwwwwwwk..', '..kwwwwwwk..', '..kwwwwwwk..', '..kwwwwwwk..'
-    ], 'male') },
-];const avatarById = (id) =>
-  AVATARS.find((a) => a.id === id) || AVATARS[0];
+/* ---------------- character builder ----------------
+   No presets: every detective is assembled from parts — hat, coat
+   and legs. The id is just the parts, so a built character travels
+   in the join message and renders anywhere avatarById is used. */
+const CHAR_FACE = ['..kppppppk..', '..kpkppkpk..', '..kppppppk..', '...kkkkkk...'];
+const CHAR_HATS = {
+  fedora: ['...kkkkkk...', '..kkkkkkkk..', 'kkkkkkkkkkkk'],
+  bob:    ['...dddddd...', '..dddddddd..', '..dddddddd..'],
+  cap:    ['....dddd....', '..dddddddd..', '..dddddddd..'],
+  veil:   ['...kkkkkk...', '..kkkkkkkk..', '..kkkkkkkk..'],
+  bare:   ['............', '............', '............'],
+};
+const CHAR_COATS = {
+  trench: ['..kggggggk..', '.kgwwwwwwgk.', '.kgwkwwkwgk.', '..kggggggk..'],
+  dress:  ['..kwwwwwwk..', '.kmmmmmmmmk.', 'kmkmmmmmmkmk', '.kmmmmmmk..'],
+  suit:   ['.dkddddddkd.', '.dkdwddwdkd.', '.dkddddddkd.', '..kddddddk..'],
+  black:  ['.kkkkkkkkkk.', '.kkkmmmmkkk.', '..kkkkkkkk..', '..kkkkkkkk..'],
+  white:  ['..kwwwwwwk..', '.kwwwwwwwwk.', '.kwwwkkwwwk.', '..kwwwwwwk..'],
+};
+const CHAR_LEGS = { trousers: 'male', boots: 'boots', skirt: 'dress' };
+const CHAR_PARTS = [
+  ['hat', 'HAT', CHAR_HATS],
+  ['coat', 'COAT', CHAR_COATS],
+  ['legs', 'LEGS', CHAR_LEGS],
+];
+const DEFAULT_BUILD = { hat: 'fedora', coat: 'trench', legs: 'trousers' };
+function buildId(b) { return 'build:' + b.hat + ':' + b.coat + ':' + b.legs; }
+function parseBuild(id) {
+  const p = String(id || '').split(':');
+  if (p.length !== 4 || p[0] !== 'build') return null;
+  if (!CHAR_HATS[p[1]] || !CHAR_COATS[p[2]] || !CHAR_LEGS[p[3]]) return null;
+  return { hat: p[1], coat: p[2], legs: p[3] };
+}
+function buildAvatar(b) {
+  const kind = CHAR_LEGS[b.legs] || 'male';
+  return { id: buildId(b), tagline: '', ...spriteFrames(CHAR_HATS[b.hat].concat(CHAR_FACE, CHAR_COATS[b.coat]), kind) };
+}
+function randomBuildId() {
+  const pickFrom = (o) => Object.keys(o)[Math.floor(Math.random() * Object.keys(o).length)];
+  return buildId({ hat: pickFrom(CHAR_HATS), coat: pickFrom(CHAR_COATS), legs: pickFrom(CHAR_LEGS) });
+}
+
+/* Resolve any character id: built ones assemble from parts, anything
+   else (old saved presets) falls back to the default build. */
+const avatarById = (id) => {
+  const b = parseBuild(id);
+  return b ? buildAvatar(b) : buildAvatar(DEFAULT_BUILD);
+};
 
 /* ---------------- the city scene ---------------- */
 const sceneCv = $('#scene');
@@ -166,6 +168,17 @@ let lampX = 0, figX = 0, groundY = 0;
 let figDir = 1; // the umbrella figure paces the street, lamp to lamp
 let carX = -60, carSpeed = 0, carNext = rand(6, 14); // next passing car
 let horrorDrops = []; // heavier rain, lobby only
+/* The grounds sequence: lobby (cars drop guests off, they wander),
+   gate (doors swing open, camera pushes into the mansion), manor
+   (the zoomed-in house behind the intro). */
+const Scene = { mode: 'grounds', gateT: -1, zoom: 1, fade: 1, arrivals: [], walkers: [], seenIds: new Set() };
+let fogParticles = [];
+function buildFogParticles() {
+  fogParticles = Array.from({ length: 150 }, () => ({
+    x: rand(0, SW), y: rand(groundY - 24, groundY + 8), w: randInt(3, 8),
+    vx: rand(-4, 4), vy: rand(-1, 1), a: rand(0.05, 0.16),
+  }));
+}
 let flashLevel = 0, nextFlash = rand(5, 12);
 let lastT = performance.now();
 
@@ -214,11 +227,12 @@ function buildCity() {
 
   lampX = Math.floor(SW * 0.72);
   figX = lampX - 16;
-  groundY = SH - Math.max(14, Math.floor(SH * 0.09));
+  groundY = Math.floor(SH * 0.70); // foreground road is 30% of the frame
 
   const count = Math.floor((SW * SH) / 850);
   drops = Array.from({ length: count }, () => makeDrop(true));
   horrorDrops = Array.from({ length: 70 }, () => makeDrop(true));
+  buildFogParticles();
   splashes = [];
 
   fogs = [
@@ -251,8 +265,8 @@ function drawBuilding(ctx, b, gy, t) {
   }
 }
 
-function drawLamp(ctx, t) {
-  const cx = lampX + 1;
+function drawLamp(ctx, t, x = lampX) {
+  const cx = x + 1;
   const topY = groundY - 40;
   const flick = 0.85 + 0.15 * Math.sin(t * 7.3) * Math.sin(t * 3.1);
 
@@ -271,12 +285,12 @@ function drawLamp(ctx, t) {
 
   // pole + head
   ctx.fillStyle = '#101014';
-  ctx.fillRect(lampX, topY, 2, groundY - topY);
+  ctx.fillRect(x, topY, 2, groundY - topY);
   ctx.fillStyle = '#1a1a20';
-  ctx.fillRect(lampX - 3, topY - 2, 8, 3);
+  ctx.fillRect(x - 3, topY - 2, 8, 3);
   // bulb
   ctx.fillStyle = `rgba(235,235,244,${0.8 * flick})`;
-  ctx.fillRect(lampX - 1, topY + 1, 4, 2);
+  ctx.fillRect(x - 1, topY + 1, 4, 2);
 
   // pool of light on the wet ground
   ctx.fillStyle = `rgba(205,205,216,${0.1 * flick})`;
@@ -286,23 +300,24 @@ function drawLamp(ctx, t) {
 }
 
 function drawMoon(ctx) {
-  const cx = Math.floor(SW * 0.16), cy = Math.max(12, Math.floor(SH * 0.18)), r = 11;
-  // halo, then a blocky disc with a crater or two — cheap and very noir
-  ctx.fillStyle = 'rgba(205,205,216,0.05)';
-  ctx.fillRect(cx - r - 5, cy - r - 5, (r + 5) * 2, (r + 5) * 2);
-  ctx.fillStyle = 'rgba(205,205,216,0.09)';
-  ctx.fillRect(cx - r - 2, cy - r - 2, (r + 2) * 2, (r + 2) * 2);
-  ctx.fillStyle = '#c9c9d1';
+  const cx = Math.floor(SW * 0.82), cy = Math.max(14, Math.floor(SH * 0.15)), r = 15;
+  ctx.fillStyle = 'rgba(210,210,210,0.04)';
+  ctx.fillRect(cx - r - 7, cy - r - 7, (r + 7) * 2, (r + 7) * 2);
+  ctx.fillStyle = 'rgba(210,210,210,0.07)';
+  ctx.fillRect(cx - r - 3, cy - r - 3, (r + 3) * 2, (r + 3) * 2);
+  ctx.fillStyle = '#e8e8e8';
   for (let dy = -r; dy <= r; dy++) {
     const w = Math.floor(Math.sqrt(r * r - dy * dy));
     ctx.fillRect(cx - w, cy + dy, w * 2 + 1, 1);
   }
-  ctx.fillStyle = '#a8a8b0';
-  ctx.fillRect(cx - 4, cy - 3, 3, 2);
-  ctx.fillRect(cx + 3, cy + 4, 2, 2);
-  ctx.fillRect(cx + 1, cy - 6, 2, 1);
+  ctx.fillStyle = '#b2b2b2';
+  ctx.fillRect(cx - 5, cy - 4, 4, 3);
+  ctx.fillRect(cx + 4, cy + 5, 3, 3);
+  ctx.fillRect(cx + 1, cy - 7, 2, 2);
+  ctx.fillRect(cx - 8, cy + 6, 2, 1);
+  ctx.fillStyle = '#c9c9c9';
+  ctx.fillRect(cx - 2, cy + r - 1, 8, 1);
 }
-
 function drawFigure(ctx, t) {
   const fx = figX, gy = groundY;
   const ink = '#050507', rim = '#23232b';
@@ -445,29 +460,122 @@ function drawJoinScene(now) {
 /* Lobby-only horror: a crooked manor behind the rooftops, a dead
    tree on the street, and a tall watcher who only shows in the
    lightning. Grayscale on purpose — dread, not gore. */
-function drawManor(ctx, t) {
-  const cx = Math.floor(SW * 0.5), gy = groundY, w = 56, h = Math.floor(SH * 0.84); // tall enough to loom over the panels
-  const bx = cx - w / 2;
-  ctx.fillStyle = '#050506';
-  ctx.fillRect(bx, gy - h, w, h); // body
-  ctx.fillRect(bx + 14, gy - h - 14, 12, 14); // central tower
-  ctx.fillRect(bx + 18, gy - h - 20, 4, 6); // spire
-  ctx.fillRect(bx - 4, gy - h + 4, 5, 10); // chimney
-  ctx.fillRect(bx + w - 1, gy - h + 6, 5, 8);
-  // steep roof, row by row
-  for (let i = 0; i < 8; i++) ctx.fillRect(bx + 4 + i, gy - h - 6 + i, w - 8 - i * 2, 1);
-  ctx.fillStyle = '#23232b'; // rim light down the right side
-  ctx.fillRect(bx + w - 1, gy - h, 1, h);
-  // windows: mostly dead, one attic light that flickers on and off
-  ctx.fillStyle = '#101014';
-  for (const [wx, wy] of [[6, 8], [22, 8], [38, 8], [6, 20], [38, 20], [14, 32], [30, 32]]) {
-    ctx.fillRect(bx + wx, gy - h + wy, 3, 4);
+/* The mansion: a distant gothic landmark on flat ground behind
+   the gate — central spire, turrets, chimneys, many lit windows. */
+function horizonY() {
+  // flat distant ground the mansion stands on — high on the screen, so
+  // the house reads far behind the gate instead of hiding behind it
+  return groundY - Math.floor(SH * 0.30);
+}
+
+function drawMansion(ctx, t) {
+  const cx = Math.floor(SW * 0.5), base = horizonY();
+  const bx = cx - 32; // main block: 64 wide
+  const win = (x, y, lit, w = 3, h = 4) => {
+    ctx.fillStyle = '#555555'; ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+    ctx.fillStyle = lit ? '#f2f2f2' : '#0b0b0b';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = '#0b0b0b';
+    ctx.fillRect(x + Math.floor(w / 2), y, 1, h);
+    if (h >= 5) ctx.fillRect(x, y + Math.floor(h / 2), w, 1);
+  };
+  const roof = (x, y, w, h) => { // pitched roof, base at y, apex at y - h
+    for (let r = 0; r < h; r++) {
+      const rw = Math.max(1, w - Math.floor((2 * r * w) / h));
+      const rx = x + Math.floor((w - rw) / 2);
+      ctx.fillStyle = '#0d0d0d'; ctx.fillRect(rx, y - h + r, rw, 1);
+      if (r > 0 && r < h - 1) { ctx.fillStyle = '#6f6f6f'; ctx.fillRect(rx, y - h + r, 1, 1); }
+    }
+    ctx.fillStyle = '#6f6f6f'; ctx.fillRect(x + Math.floor(w / 2), y - h, 1, 1);
+  };
+  const cone = (x, y, w, h) => { // steep turret roof, base at y
+    for (let r = 0; r < h; r++) {
+      const rw = Math.max(1, Math.round(1 + (w - 1) * (r / Math.max(1, h - 1))));
+      const rx = x + Math.floor((w - rw) / 2);
+      ctx.fillStyle = '#0d0d0d'; ctx.fillRect(rx, y - h + r, rw, 1);
+      ctx.fillStyle = '#6f6f6f'; ctx.fillRect(rx, y - h + r, 1, 1);
+    }
+  };
+  const finial = (x, yTop) => { // ball + spike + cross above a roof apex
+    ctx.fillStyle = '#a8a8a8';
+    ctx.fillRect(x - 1, yTop - 2, 3, 2);
+    ctx.fillStyle = '#0d0d0d'; ctx.fillRect(x, yTop - 5, 1, 3);
+    ctx.fillRect(x - 1, yTop - 4, 3, 1);
+  };
+  const miniTree = (x) => {
+    // solid trunk, branches as connected stair-lines from the trunk top
+    ctx.fillStyle = '#0a0a0a';
+    ctx.fillRect(x, base - 18, 2, 18);
+    const limb = (dx, len) => {
+      for (let i = 0; i < len; i++) ctx.fillRect(x + 1 + dx * i, base - 18 - Math.floor(i * 0.6), 1, 1);
+    };
+    limb(-1, 6); limb(1, 6);
+    ctx.fillStyle = '#4a4a4a'; ctx.fillRect(x + 1, base - 18, 1, 18);
+  };
+  miniTree(cx - Math.floor(SW * 0.30));
+  miniTree(cx + Math.floor(SW * 0.30));
+
+  // wings, then main block
+  ctx.fillStyle = '#1a1a1a';
+  ctx.fillRect(bx - 12, base - 14, 12, 14);
+  ctx.fillRect(bx + 64, base - 14, 12, 14);
+  ctx.fillStyle = '#1e1e1e';
+  ctx.fillRect(bx, base - 20, 64, 20);
+  // corner quoins + string course so the walls read as stone, not a blob
+  ctx.fillStyle = '#3d3d3d';
+  for (let y = base - 18; y < base; y += 4) {
+    ctx.fillRect(bx, y, 1, 2); ctx.fillRect(bx + 63, y, 1, 2);
   }
-  if (Math.sin(t * 0.7) > 0.55 || flashLevel > 0.4) {
-    ctx.fillStyle = `rgba(232,232,242,${0.35 + 0.4 * flashLevel})`;
-    ctx.fillRect(bx + 18, gy - h - 10, 4, 4);
+  ctx.fillRect(bx, base - 10, 64, 1);
+  // turrets at the corners
+  ctx.fillStyle = '#222222';
+  ctx.fillRect(bx - 8, base - 28, 10, 28);
+  ctx.fillRect(bx + 58, base - 30, 10, 30);
+  // central tower
+  ctx.fillStyle = '#242424';
+  ctx.fillRect(bx + 22, base - 36, 20, 36);
+  // roofs — height must scale with width or a pitched roof collapses
+  roof(bx - 2, base - 20, 68, 12);
+  roof(bx - 14, base - 14, 16, 8);
+  roof(bx + 62, base - 14, 16, 8);
+  cone(bx - 10, base - 28, 14, 8);
+  cone(bx + 56, base - 30, 14, 9);
+  cone(bx + 20, base - 36, 24, 12);
+  finial(bx + 30, base - 48);
+  finial(bx - 3, base - 36);
+  finial(bx + 62, base - 39);
+  // chimneys poking through the main roof
+  ctx.fillStyle = '#242424';
+  ctx.fillRect(bx + 6, base - 27, 3, 6); ctx.fillRect(bx + 48, base - 27, 3, 6);
+  ctx.fillStyle = '#555555';
+  ctx.fillRect(bx + 5, base - 28, 5, 1); ctx.fillRect(bx + 47, base - 28, 5, 1);
+
+  // windows: framed 4x5, most lit — a distant landmark needs them bright
+  win(bx + 5, base - 17, true); win(bx + 15, base - 17, false);
+  win(bx + 48, base - 17, true); win(bx + 58, base - 17, false);
+  win(bx + 5, base - 9, false); win(bx + 15, base - 9, true);
+  win(bx + 48, base - 9, false); win(bx + 58, base - 9, true);
+  win(bx + 28, base - 32, true, 3, 5); win(bx + 34, base - 32, false, 3, 5);
+  win(bx + 28, base - 24, Math.sin(t * 0.9) > -0.3, 3, 5); win(bx + 34, base - 24, true, 3, 5);
+  win(bx - 6, base - 24, true); win(bx - 6, base - 17, false); win(bx - 6, base - 10, true);
+  win(bx + 61, base - 26, true); win(bx + 61, base - 19, false); win(bx + 61, base - 12, true);
+  win(bx - 10, base - 11, true); win(bx + 68, base - 11, false);
+
+  // entrance: lit door, steps, tiny porch roof
+  ctx.fillStyle = '#555555'; ctx.fillRect(cx - 4, base - 9, 8, 9);
+  ctx.fillStyle = 'rgba(240,240,240,0.9)'; ctx.fillRect(cx - 3, base - 8, 6, 8);
+  ctx.fillStyle = '#0b0b0b'; ctx.fillRect(cx - 1, base - 8, 2, 1);
+  roof(cx - 5, base - 9, 10, 2);
+  ctx.fillStyle = '#4a4a4a';
+  ctx.fillRect(cx - 5, base - 1, 10, 1); ctx.fillRect(cx - 6, base, 12, 1);
+
+  // winding path on the flat ground, door -> gate
+  for (let y = base + 1; y <= groundY; y++) {
+    const f = (y - base) / Math.max(1, groundY - base);
+    const px = cx + Math.round(3 * Math.sin(f * 2.4));
+    ctx.fillStyle = '#5e5e5e'; ctx.fillRect(px - 2, y, 4, 1);
+    ctx.fillStyle = '#111111'; ctx.fillRect(px - 2, y, 1, 1); ctx.fillRect(px + 2, y, 1, 1);
   }
-  ctx.fillRect(bx + 21, gy - 8, 6, 8); // door
 }
 function drawDeadTree(ctx) {
   const bx = Math.floor(SW * 0.06), gy = groundY;
@@ -489,39 +597,24 @@ function drawWatcher(ctx, t) {
   ctx.fillRect(x - 1, gy - 19, 1, 1);
   ctx.fillRect(x + 1, gy - 19, 1, 1);
 }
-function drawEyes(ctx, t) {
-  // a pair of pale eyes drifting in the fog, every ~24 seconds
-  const ph = t % 24;
-  if (ph > 3.2) return;
-  const x = Math.floor(SW * (0.2 + 0.6 * (ph / 3.2))), y = Math.floor(SH * 0.17); // in the sky, above the panels
-  ctx.fillStyle = 'rgba(216,216,222,0.55)';
-  if (ph > 1.3 && ph < 1.55) { // blink
-    ctx.fillRect(x, y, 2, 1); ctx.fillRect(x + 5, y, 2, 1);
-  } else {
-    ctx.fillRect(x, y, 2, 2); ctx.fillRect(x + 5, y, 2, 2);
-  }
-}
-
-/* More lurking things, lobby only. Everything is a silhouette —
-   they are meant to be half-seen, not stared at. */
 function drawCrows(ctx, t) {
-  // a sagging wire across the upper-left sky, three crows on it
+  // a sagging wire across the upper-left sky, three crows perched on it.
+  // The wire is drawn one pixel per column, so it is a solid line.
   const x0 = Math.floor(SW * 0.03), x1 = Math.floor(SW * 0.30), y0 = Math.floor(SH * 0.24);
-  ctx.fillStyle = '#0a0a0d';
-  for (let i = 0; i <= 16; i++) {
-    const x = x0 + Math.floor(((x1 - x0) * i) / 16);
-    const y = y0 + Math.round(3 * Math.sin((Math.PI * i) / 16));
-    ctx.fillRect(x, y, 2, 1);
-  }
+  const wireY = (x) => y0 + Math.round(3 * Math.sin((Math.PI * (x - x0)) / Math.max(1, x1 - x0)));
+  ctx.fillStyle = '#0a0a0a';
+  for (let x = x0; x <= x1; x++) ctx.fillRect(x, wireY(x), 1, 1);
   for (let i = 0; i < 3; i++) {
     const fx = [0.25, 0.52, 0.8][i];
     const x = x0 + Math.floor((x1 - x0) * fx);
-    const y = y0 + Math.round(3 * Math.sin(Math.PI * fx)) - 3;
+    const wy = wireY(x);
     const bob = Math.sin(t * 3 + i * 2.1) > 0.92 ? 1 : 0; // heads cock, occasionally
-    ctx.fillRect(x, y + bob, 3, 2); // body
-    ctx.fillRect(x + 2, y - 1 + bob, 2, 2); // head
-    ctx.fillRect(x + 4, y + bob, 1, 1); // beak
-    if ((t % 11 + i * 3.7) < 0.3) ctx.fillRect(x - 1, y - 2 + bob, 1, 2); // a wing flick
+    ctx.fillStyle = '#0a0a0a';
+    ctx.fillRect(x, wy - 3 + bob, 4, 2); // body, sitting on the wire
+    ctx.fillRect(x + 3, wy - 4 + bob, 2, 2); // head
+    ctx.fillRect(x + 5, wy - 3 + bob, 1, 1); // beak
+    ctx.fillRect(x - 2, wy - 3 + bob, 2, 1); // tail
+    ctx.fillRect(x + 1, wy - 1 + bob, 1, 1); ctx.fillRect(x + 3, wy - 1 + bob, 1, 1); // legs
   }
 }
 function drawRats(ctx, t) {
@@ -536,20 +629,10 @@ function drawRats(ctx, t) {
     ctx.fillRect(x - 2, y + bob, 2, 1); // tail
   }
 }
-function drawWindowFigure(ctx, t) {
-  // a lit window, high on the right — someone stands in it, then is gone
-  if (!(Math.sin(t * 0.5 + 0.8) > 0.55 || flashLevel > 0.35)) return;
-  const x = Math.floor(SW * 0.8), y = Math.floor(SH * 0.3);
-  ctx.fillStyle = `rgba(232,232,242,${0.5 + 0.3 * flashLevel})`;
-  ctx.fillRect(x, y, 5, 7);
-  ctx.fillStyle = '#0a0a0d';
-  ctx.fillRect(x + 1, y + 1, 3, 3); // head and shoulders
-  ctx.fillRect(x + 1, y + 4, 3, 3);
-}
 function drawWraith(ctx, t) {
   // a tall, ragged shape drifting through the low fog, edge to edge
   const x = Math.floor(((t * 5) % (SW + 90)) - 45);
-  const y = Math.floor(SH * 0.56);
+  const y = groundY + 2; // feet on the street, drifting through the fog
   ctx.fillStyle = 'rgba(8,8,10,0.75)';
   ctx.fillRect(x, y - 14, 4, 14); // coat
   ctx.fillRect(x + 1, y - 18, 2, 4); // head
@@ -557,6 +640,291 @@ function drawWraith(ctx, t) {
   ctx.fillRect(x + 4, y - 11, 1, 5);
 }
 
+/* Detectives who have joined walk the street in their built
+   character — the lobby comes alive as people arrive. */
+function drawLobbyWalkers(ctx, t) {
+  if (typeof Game === 'undefined' || !Game.state || !Array.isArray(Game.state.players)) return;
+  Game.state.players.forEach((p, i) => {
+    const a = avatarById(p.avatar);
+    const dir = i % 2 ? 1 : -1;
+    const speed = 10 + (i % 3) * 3;
+    const span = SW + 40;
+    const pos = ((t * speed + i * 173) % span);
+    const x = Math.floor(dir > 0 ? pos - 20 : SW + 20 - pos);
+    const y = groundY - 16 - (i % 3) * 2;
+    const frame = Math.sin(t * 6 + i * 1.7) > 0 ? a.walk[0] : a.walk[1];
+    drawSprite(ctx, frame, x, y, 1);
+    ctx.fillStyle = 'rgba(216,216,222,0.6)'; // a name tag in the rain
+    ctx.fillRect(x + 2, y - 4, 8, 1);
+  });
+}
+
+/* ---------------- the mansion grounds ----------------
+   Lobby: a spooky house on a hill behind an iron gate, lamp posts,
+   rain, particle fog. Cars drop joined detectives off and they walk
+   the grounds. On BEGIN, the gate opens and the camera zooms into
+   the mansion; the street fades away and the intro starts. */
+function drawFogParticles(ctx, dt, scale) {
+  for (const f of fogParticles) {
+    f.x += f.vx * dt; f.y += f.vy * dt;
+    if (f.x < -10) f.x = SW + 8; if (f.x > SW + 10) f.x = -8;
+    if (f.y < groundY - 26) f.y = groundY + 8; if (f.y > groundY + 10) f.y = groundY - 26;
+    ctx.globalAlpha = Math.min(0.22, f.a * scale);
+    ctx.fillStyle = '#9a9aa3';
+    ctx.fillRect(Math.floor(f.x), Math.floor(f.y), f.w, 2);
+  }
+  ctx.globalAlpha = 1;
+}
+function drawFence(ctx, gateLeft, gateRight) {
+  // substantial brick wall, iron spikes on top — the grounds' boundary
+  const gy = groundY, wallTop = gy - 32;
+  const segment = (x0, x1) => {
+    if (x1 <= x0) return;
+    ctx.fillStyle = '#262626'; ctx.fillRect(x0, wallTop, x1 - x0, gy - wallTop);
+    ctx.fillStyle = '#0a0a0a';
+    for (let y = wallTop + 3; y < gy; y += 3) ctx.fillRect(x0, y, x1 - x0, 1);
+    let row = 0;
+    for (let y = wallTop; y < gy; y += 3, row++) {
+      const off = row % 2 ? 3 : 0;
+      for (let x = x0 + off + 6; x < x1 - 1; x += 12) ctx.fillRect(x, y, 1, Math.min(3, gy - y));
+    }
+    // cap course
+    ctx.fillStyle = '#4a4a4a'; ctx.fillRect(x0, wallTop - 2, x1 - x0, 2);
+    ctx.fillStyle = '#777777'; ctx.fillRect(x0, wallTop - 2, x1 - x0, 1);
+    ctx.fillStyle = '#0d0d0d'; ctx.fillRect(x0, gy - 2, x1 - x0, 2);
+    // stone piers breaking the wall into bays
+    for (let px = x0 + 22; px < x1 - 3; px += 44) {
+      ctx.fillStyle = '#3d3d3d'; ctx.fillRect(px, wallTop - 2, 4, gy - wallTop + 2);
+      ctx.fillStyle = '#0d0d0d'; ctx.fillRect(px + 3, wallTop - 2, 1, gy - wallTop + 2);
+      ctx.fillStyle = '#555555'; ctx.fillRect(px - 1, wallTop - 4, 6, 2);
+    }
+    // iron spikes on top
+    ctx.fillStyle = '#050505';
+    for (let x = x0 + 2; x < x1 - 1; x += 5) {
+      ctx.fillRect(x, wallTop - 9, 1, 7);
+      ctx.fillRect(x - 1, wallTop - 8, 1, 1); ctx.fillRect(x + 1, wallTop - 8, 1, 1);
+      ctx.fillRect(x, wallTop - 10, 1, 1);
+    }
+  };
+  segment(0, gateLeft);
+  segment(gateRight, SW);
+}
+function drawGate(ctx, open) {
+  const cx = Math.floor(SW * 0.5), gw = Math.floor(SW * 0.24);
+  const gl = cx - gw / 2, gr = cx + gw / 2, gy = groundY;
+  const pillar = (px) => {
+    ctx.fillStyle = '#3d3d3d'; ctx.fillRect(px, gy - 42, 12, 42);
+    ctx.fillStyle = '#5f5f5f'; ctx.fillRect(px, gy - 42, 2, 42);
+    ctx.fillStyle = '#161616'; ctx.fillRect(px + 10, gy - 42, 2, 42);
+    ctx.fillStyle = '#0a0a0a';
+    for (let y = gy - 38; y < gy; y += 4) ctx.fillRect(px, y, 12, 1);
+    for (let y = gy - 42; y < gy; y += 8) ctx.fillRect(px + 6, y, 1, 4);
+    // lantern window in the pillar
+    ctx.fillStyle = '#555555'; ctx.fillRect(px + 4, gy - 34, 5, 7);
+    ctx.fillStyle = 'rgba(245,245,245,0.95)'; ctx.fillRect(px + 5, gy - 33, 3, 5);
+    ctx.fillStyle = '#0a0a0a'; ctx.fillRect(px + 6, gy - 33, 1, 5);
+    // cornice, cap, ball finial, spike
+    ctx.fillStyle = '#555555'; ctx.fillRect(px - 1, gy - 46, 14, 4);
+    ctx.fillStyle = '#777777'; ctx.fillRect(px - 1, gy - 46, 14, 1);
+    ctx.fillStyle = '#6f6f6f'; ctx.fillRect(px + 2, gy - 50, 8, 4);
+    ctx.fillStyle = '#a8a8a8';
+    ctx.fillRect(px + 5, gy - 54, 2, 1);
+    ctx.fillRect(px + 4, gy - 53, 4, 2);
+    ctx.fillRect(px + 5, gy - 51, 2, 1);
+    ctx.fillStyle = '#0d0d0d';
+    ctx.fillRect(px + 5, gy - 60, 1, 5); ctx.fillRect(px + 5, gy - 61, 1, 1);
+    // plinth
+    ctx.fillStyle = '#2a2a2a'; ctx.fillRect(px - 1, gy - 3, 14, 3);
+  };
+  pillar(gl - 12);
+  pillar(gr);
+  // The signature shape: a true semicircle arch over the gate.
+  // Spring line at gy - 38, radius gw / 2, apex just above the finials.
+  const R = Math.floor(gw / 2), archCy = gy - 38;
+  const archY = (x, r = R) => archCy - Math.floor(Math.sqrt(Math.max(0, r * r - (x - cx) * (x - cx))));
+  const doorBot = gy - 4, half = Math.floor(gw / 2);
+  const lw = Math.max(2, Math.floor(half * (1 - open * 0.72)));
+  const rw = Math.max(2, Math.floor(half * (1 - open * 0.72)));
+  const door = (x0, width) => {
+    // bars follow the curve: each bar starts under the arch at its own x
+    for (let x = x0; x < x0 + width; x += 3) {
+      ctx.fillStyle = '#050505';
+      ctx.fillRect(x, archY(x) + 2, 1, doorBot - archY(x) - 2);
+    }
+    for (const ry of [gy - 20, doorBot - 1]) {
+      ctx.fillStyle = '#1a1a1a'; ctx.fillRect(x0, ry, width, 2);
+      ctx.fillStyle = '#4a4a4a'; ctx.fillRect(x0, ry, width, 1);
+    }
+    ctx.fillStyle = '#8a8a8a';
+    for (let x = x0 + 6; x < x0 + width - 5; x += 12) {
+      ctx.fillRect(x, gy - 26, 1, 1); ctx.fillRect(x + 1, gy - 27, 1, 1);
+      ctx.fillRect(x + 1, gy - 25, 1, 1); ctx.fillRect(x + 2, gy - 26, 1, 1);
+    }
+  };
+  door(gl + 1, lw);
+  door(gr - rw, rw);
+  if (open < 0.6) { // centre post under the keystone, gone once the doors swing
+    ctx.fillStyle = '#050505'; ctx.fillRect(cx - 1, archY(cx) + 3, 3, doorBot - archY(cx) - 3);
+    ctx.fillStyle = '#8a8a8a'; ctx.fillRect(cx - 1, archY(cx) + 1, 3, 2);
+  }
+  // fixed arch frame, drawn over the doors: outer rail, inner rail, keystone
+  for (let x = gl; x <= gr; x++) {
+    const y = archY(x);
+    ctx.fillStyle = '#1a1a1a'; ctx.fillRect(x, y, 1, 2);
+    ctx.fillStyle = '#6f6f6f'; ctx.fillRect(x, y, 1, 1);
+    const yi = archY(x, R - 5);
+    ctx.fillStyle = '#2c2c2c'; ctx.fillRect(x, yi, 1, 1);
+  }
+  // spring-point bosses where the arch meets the pillars
+  ctx.fillStyle = '#8a8a8a';
+  for (const sx of [gl, gr]) {
+    ctx.fillRect(sx - 1, archCy - 2, 3, 1); ctx.fillRect(sx - 2, archCy - 1, 5, 1);
+    ctx.fillRect(sx - 1, archCy, 3, 1);
+  }
+  // keystone: a diamond at the apex
+  const ky = archCy - R;
+  ctx.fillStyle = '#a8a8a8';
+  ctx.fillRect(cx - 1, ky - 2, 3, 1);
+  ctx.fillRect(cx - 2, ky - 1, 5, 1);
+  ctx.fillRect(cx - 2, ky, 5, 2);
+  ctx.fillRect(cx - 1, ky + 2, 3, 1);
+  ctx.fillStyle = '#0d0d0d'; ctx.fillRect(cx, ky, 1, 2);
+}
+function drawLampPost(ctx, t, x) {
+  const gy = groundY, flick = 0.85 + 0.15 * Math.sin(t * 7.3 + x) * Math.sin(t * 3.1);
+  // stepped halo + widening light cone
+  ctx.fillStyle = `rgba(235,235,235,${0.05 * flick})`;
+  ctx.fillRect(x - 14, gy - 74, 28, 28);
+  ctx.fillStyle = `rgba(235,235,235,${0.03 * flick})`;
+  ctx.fillRect(x - 22, gy - 82, 44, 44);
+  ctx.fillStyle = `rgba(235,235,235,${0.05 * flick})`;
+  for (let i = 0; i < 50; i++) {
+    const wdt = 4 + Math.floor(((48 - 4) * i) / 50);
+    ctx.fillRect(x - Math.floor(wdt / 2), gy - 52 + i, wdt, 1);
+  }
+  // stepped base, pole, collars, scroll arms
+  ctx.fillStyle = '#0a0a0a';
+  ctx.fillRect(x - 6, gy - 3, 12, 3);
+  ctx.fillRect(x - 4, gy - 6, 8, 3);
+  ctx.fillRect(x - 3, gy - 9, 6, 3);
+  ctx.fillRect(x - 1, gy - 54, 3, 45);
+  ctx.fillRect(x - 4, gy - 18, 9, 2);
+  ctx.fillRect(x - 3, gy - 38, 7, 2);
+  ctx.fillRect(x - 7, gy - 31, 6, 1); ctx.fillRect(x + 1, gy - 31, 6, 1);
+  ctx.fillRect(x - 7, gy - 32, 1, 1); ctx.fillRect(x + 6, gy - 32, 1, 1);
+  // lantern: pyramid cap, glowing glass, sill, finial
+  const capW = [14, 12, 10, 8];
+  capW.forEach((w, i) => { ctx.fillStyle = '#0a0a0a'; ctx.fillRect(x - Math.floor(w / 2), gy - 68 + i, w, 1); });
+  ctx.fillStyle = '#0a0a0a';
+  ctx.fillRect(x - 6, gy - 64, 12, 12);
+  ctx.fillRect(x - 7, gy - 52, 14, 2);
+  ctx.fillRect(x, gy - 73, 1, 5); ctx.fillRect(x - 1, gy - 71, 3, 1);
+  ctx.fillStyle = `rgba(245,245,245,${0.9 * flick})`;
+  ctx.fillRect(x - 5, gy - 63, 10, 10);
+  ctx.fillStyle = '#0a0a0a';
+  ctx.fillRect(x, gy - 63, 1, 10); ctx.fillRect(x - 5, gy - 58, 10, 1);
+  // pool of light on the wet ground
+  ctx.fillStyle = `rgba(215,215,215,${0.12 * flick})`;
+  ctx.fillRect(x - 18, gy, 36, 2);
+  ctx.fillStyle = `rgba(215,215,215,${0.07 * flick})`;
+  ctx.fillRect(x - 24, gy + 2, 48, 2);
+  ctx.fillRect(x - 12, gy + 4, 24, 1);
+}
+function drawBareTree(ctx, x, h, flip) {
+  const gy = groundY, top = gy - h;
+  // solid tapered trunk, flared at the base
+  ctx.fillStyle = '#050505';
+  for (let y = gy; y > top; y--) {
+    const depth = gy - y;
+    const w = depth < 10 ? 5 : depth < 28 ? 4 : depth < 52 ? 3 : 2;
+    const shift = flip * Math.min(1, Math.floor(depth / 50));
+    ctx.fillRect(x + shift, y, w, 1);
+  }
+  ctx.fillRect(x - 1, gy - 1, 7, 1);
+  // rim light on the inner edge, following the taper
+  ctx.fillStyle = '#4a4a4a';
+  for (let y = gy - 2; y > top + 4; y--) {
+    const depth = gy - y;
+    const w = depth < 10 ? 5 : depth < 28 ? 4 : depth < 52 ? 3 : 2;
+    const shift = flip * Math.min(1, Math.floor(depth / 50));
+    ctx.fillRect(x + shift + (flip > 0 ? w - 1 : 0), y, 1, 1);
+  }
+  // limbs: a solid stair-step line with a pale upper edge, one twig each
+  const branch = (bx, by, dx, len, depth = 0) => {
+    for (let i = 0; i < len; i++) {
+      const px = bx + dx * i, py = by - Math.floor(i * 0.55);
+      ctx.fillStyle = '#555555'; ctx.fillRect(px, py - 1, 1, 1);
+      ctx.fillStyle = '#050505'; ctx.fillRect(px, py, 1, 1);
+      if (depth < 1 && i === Math.floor(len * 0.6)) branch(px, py, -dx, Math.max(4, Math.floor(len * 0.4)), depth + 1);
+    }
+  };
+  branch(x + 2, top + 6, flip, 26);
+  branch(x + 2, top + 16, -flip, 20);
+  branch(x + 2, top + 28, flip, 16);
+  branch(x + 2, top + 40, -flip, 14);
+}
+function spawnArrival(p) {
+  const dir = Scene.arrivals.length % 2 ? -1 : 1;
+  Scene.arrivals.push({
+    id: p.id, avatar: p.avatar, dir,
+    x: dir > 0 ? -34 : SW + 4, target: Math.floor(SW * 0.5) + dir * 16,
+    state: 'in', t: 0,
+  });
+}
+function updateArrivals(dt, t) {
+  for (const a of Scene.arrivals) {
+    if (a.state === 'in') {
+      a.x += a.dir * 34 * dt;
+      if ((a.dir > 0 && a.x >= a.target) || (a.dir < 0 && a.x <= a.target)) { a.state = 'alight'; a.t = 0; }
+    } else if (a.state === 'alight') {
+      a.t += dt;
+      if (a.t > 0.9) {
+        Scene.walkers.push({ avatar: a.avatar, x: a.target + a.dir * 8, dir: -a.dir, speed: rand(6, 11), target: rand(SW * 0.2, SW * 0.8), pause: 0 });
+        a.state = 'out';
+      }
+    } else if (a.state === 'out') {
+      a.x += a.dir * 34 * dt;
+      if ((a.dir > 0 && a.x > SW + 34) || (a.dir < 0 && a.x < -34)) a.done = true;
+    }
+  }
+  Scene.arrivals = Scene.arrivals.filter((a) => !a.done);
+  for (const w of Scene.walkers) {
+    if (w.pause > 0) { w.pause -= dt; continue; }
+    w.x += w.dir * w.speed * dt;
+    if ((w.dir > 0 && w.x >= w.target) || (w.dir < 0 && w.x <= w.target)) {
+      w.dir *= -1; w.target = rand(SW * 0.15, SW * 0.85);
+      if (Math.random() < 0.4) w.pause = rand(0.5, 2.5);
+    }
+  }
+}
+function drawArrivalCars(ctx, t) {
+  for (const a of Scene.arrivals) {
+    if (a.state === 'alight') {
+      // the passenger steps out while the car idles
+      const frame = Math.sin(t * 6) > 0 ? avatarById(a.avatar).walk[0] : avatarById(a.avatar).walk[1];
+      drawSprite(ctx, frame, Math.floor(a.target + a.dir * 8), groundY - 16, 1);
+    }
+    ctx.save();
+    ctx.translate(Math.floor(a.x), 0);
+    if (a.dir < 0) ctx.scale(-1, 1), ctx.translate(-22, 0);
+    ctx.fillStyle = '#0d0d10';
+    ctx.fillRect(0, groundY - 5, 22, 4);
+    ctx.fillRect(5, groundY - 8, 11, 3);
+    ctx.fillStyle = '#1c1c22';
+    ctx.fillRect(6, groundY - 7, 4, 2);
+    ctx.fillRect(12, groundY - 7, 4, 2);
+    ctx.fillStyle = '#050507';
+    ctx.fillRect(3, groundY - 2, 4, 2);
+    ctx.fillRect(15, groundY - 2, 4, 2);
+    ctx.fillStyle = 'rgba(240,240,248,0.9)';
+    ctx.fillRect(21, groundY - 4, 1, 1);
+    ctx.restore();
+  }
+  for (const w of Scene.walkers) {
+    const frame = Math.sin(t * 6 + w.x * 0.3) > 0 ? avatarById(w.avatar).walk[0] : avatarById(w.avatar).walk[1];
+    drawSprite(ctx, frame, Math.floor(w.x), groundY - 16, 1);
+  }
+}
 function drawScene(now) {
   if (document.body.classList.contains('phone-join')) {
     drawJoinScene(now);
@@ -567,60 +935,146 @@ function drawScene(now) {
   lastT = now;
   const t = now / 1000;
   const ctx = sceneCtx;
-
-  // The horror street is one continuous backdrop: lobby and the intro
-  // both sit over it, so nothing swaps or dims between sections.
   const inLobby = !document.querySelector('#screen-lobby')?.classList.contains('hidden')
     || (typeof Game !== 'undefined' && Game.state && Game.state.phase === 'intro');
   document.body.classList.toggle('lobby-scene', inLobby);
-  // sky bands — near-black when the lobby is up
-  const bands = inLobby
-    ? ['#020203', '#040405', '#060608', '#08080a', '#0a0a0d']
-    : ['#060608', '#08080a', '#0a0a0d', '#0d0d10', '#101014'];
+
+  // gate sequence: doors swing, camera pushes in, street fades
+  if (Scene.gateT >= 0) {
+    Scene.gateT += dt;
+    const open = 1 - Math.pow(1 - Math.min(Scene.gateT / 1.8, 1), 3);
+    Scene.gateOpen = open;
+    const z = Math.min(Scene.gateT / 3.2, 1);
+    Scene.zoom = 1 + 0.9 * (1 - Math.pow(1 - z, 3));
+    Scene.fade = 1 - clamp((Scene.gateT - 1.4) / 1.8, 0, 1);
+    if (Scene.gateT >= 3.2) { Scene.mode = 'manor'; Scene.gateT = -1; Scene.arrivals = []; Scene.walkers = []; }
+  }
+  const manorOnly = Scene.mode === 'manor';
+
+  const bands = inLobby ? ['#333333', '#3d3d3d', '#474747', '#515151', '#5a5a5a'] : ['#020202', '#040404', '#060606', '#080808', '#0a0a0a'];
   const bh = Math.ceil(SH / bands.length);
-  bands.forEach((c, i) => {
-    ctx.fillStyle = c;
-    ctx.fillRect(0, i * bh, SW, bh);
-  });
+  bands.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(0, i * bh, SW, bh); });
 
+  ctx.save();
+  if (Scene.zoom !== 1) {
+    const fx = Math.floor(SW * 0.5), fy = Math.floor(groundY - SH * 0.45);
+    ctx.translate(fx, fy); ctx.scale(Scene.zoom, Scene.zoom); ctx.translate(-fx, -fy);
+  }
   drawMoon(ctx);
-  if (inLobby) {
-    // the moon gets a slow bite taken out of it — an eclipse, or something eating it
-    const mcx = Math.floor(SW * 0.16), mcy = Math.max(12, Math.floor(SH * 0.18));
-    ctx.fillStyle = '#040405';
-    ctx.beginPath(); ctx.arc(mcx + Math.round(8 * Math.sin(t * 0.11)), mcy, 10, 0, Math.PI * 2); ctx.fill();
+  if (inLobby && !manorOnly) {
     drawCrows(ctx, t);
+    // slow cloud blobs rolling across the grey sky: stepped, pale on top,
+    // dark underside — a puff, not a horizontal bar
+    for (let i = 0; i < 5; i++) {
+      const cx = Math.floor(((t * (1.2 + i * 0.4) + i * 97) % (SW + 90)) - 45);
+      const cy = Math.floor(SH * (0.08 + i * 0.12));
+      ctx.fillStyle = 'rgba(220,220,220,0.12)';
+      ctx.fillRect(cx + 8, cy, 32, 2); ctx.fillRect(cx + 16, cy - 2, 18, 2);
+      ctx.fillStyle = 'rgba(170,170,170,0.10)';
+      ctx.fillRect(cx, cy + 2, 50, 2); ctx.fillRect(cx + 4, cy + 4, 42, 2);
+      ctx.fillStyle = 'rgba(18,18,18,0.22)';
+      ctx.fillRect(cx + 10, cy + 6, 30, 2);
+    }
   }
-
-  // horizon glow behind the city
-  ctx.fillStyle = '#15151a';
-  ctx.fillRect(0, groundY - 26, SW, 26);
-
-  for (const b of farBuildings) drawBuilding(ctx, b, groundY, t);
-  if (inLobby) drawManor(ctx, t);
-  for (const b of nearBuildings) drawBuilding(ctx, b, groundY, t);
-  if (inLobby) drawDeadTree(ctx);
-
-  // wet street
-  ctx.fillStyle = '#07070a';
-  ctx.fillRect(0, groundY, SW, SH - groundY);
-
-  // the umbrella figure paces the street between the lamp and the dark
-  figX += figDir * 2.4 * dt;
-  if (figX < SW * 0.25) { figX = SW * 0.25; figDir = 1; }
-  if (figX > SW * 0.85) { figX = SW * 0.85; figDir = -1; }
-  drawLamp(ctx, t);
-  drawFigure(ctx, t);
-  if (inLobby) { drawWatcher(ctx, t); drawEyes(ctx, t); drawRats(ctx, t); drawWindowFigure(ctx, t); drawWraith(ctx, t); }
-
-  // occasional car, headlights sweeping the wet street
-  if (carSpeed > 0) {
-    carX += carSpeed * dt;
-    if (carX > SW + 30) { carSpeed = 0; carX = -60; carNext = rand(18, 40); }
-  } else if ((carNext -= dt) <= 0) {
-    carX = -30; carSpeed = rand(30, 55);
+  if (inLobby) {
+    // flat distant ground — no hill: a straight horizon, shrubs, then the house
+    const hy = horizonY();
+    ctx.fillStyle = '#141414'; ctx.fillRect(0, hy, SW, groundY - hy);
+    ctx.fillStyle = '#3a3a3a'; ctx.fillRect(0, hy, SW, 1);
+    // receding field lines, so the flat ground has depth
+    for (const off of [12, 26, 40]) {
+      ctx.fillStyle = '#1e1e1e'; ctx.fillRect(0, hy + off, SW, 1);
+    }
+    // a low hedge row on the flat ground, interrupted by the path — it
+    // sits ON the ground line, it does not float over it
+    const hedgeY = hy + 34;
+    ctx.fillStyle = '#0d0d0d';
+    ctx.fillRect(0, hedgeY, Math.floor(SW * 0.5) - 14, 4);
+    ctx.fillRect(Math.floor(SW * 0.5) + 14, hedgeY, SW - Math.floor(SW * 0.5) - 14, 4);
+    ctx.fillStyle = '#333333';
+    ctx.fillRect(0, hedgeY, Math.floor(SW * 0.5) - 14, 1);
+    ctx.fillRect(Math.floor(SW * 0.5) + 14, hedgeY, SW - Math.floor(SW * 0.5) - 14, 1);
+    drawMansion(ctx, t);
   }
-  drawCar(ctx);
+  if (!manorOnly) {
+    // foreground: sidewalk band in front of the wall, then a cobbled road
+    ctx.fillStyle = '#0d0d0d'; ctx.fillRect(0, groundY, SW, SH - groundY);
+    ctx.fillStyle = '#1f1f1f'; ctx.fillRect(0, groundY, SW, 12);
+    ctx.fillStyle = '#4a4a4a'; ctx.fillRect(0, groundY, SW, 1);
+    ctx.fillStyle = '#0a0a0a';
+    ctx.fillRect(0, groundY + 11, SW, 1);
+    for (let x = 10; x < SW; x += 20) ctx.fillRect(x, groundY + 1, 1, 10);
+    ctx.fillStyle = '#333333';
+    for (let x = 5; x < SW; x += 20) ctx.fillRect(x, groundY + 1, 1, 2);
+    const courses = [20, 28, 37, 47, 54];
+    let prev = groundY + 12;
+    courses.forEach((off, ci) => {
+      const y0 = Math.min(SH, groundY + off), hgt = Math.max(1, y0 - prev);
+      for (let x = 0; x < SW; x += 9) {
+        const shade = ((x / 9 | 0) + ci) % 3;
+        ctx.fillStyle = shade === 0 ? '#171717' : shade === 1 ? '#1d1d1d' : '#131313';
+        ctx.fillRect(x, prev, 9, hgt);
+      }
+      ctx.fillStyle = '#2e2e2e'; ctx.fillRect(0, prev, SW, 1);
+      ctx.fillStyle = '#080808';
+      const jointOff = ci % 2 ? 4 : 0;
+      for (let x = jointOff + 4; x < SW; x += 9) ctx.fillRect(x, prev + 1, 1, hgt - 1);
+      prev = y0;
+    });
+    // driveway: cobbled, gate -> viewer. Wide at the gate, jointed like
+    // the road, so it reads as road surface, not a shape on top of it.
+    const cxr = Math.floor(SW * 0.5);
+    for (let y = groundY + 12; y < SH; y++) {
+      const f = (y - groundY - 12) / Math.max(1, SH - groundY - 12);
+      const wdt = Math.round(44 + f * 52);
+      ctx.fillStyle = '#232323'; ctx.fillRect(cxr - Math.floor(wdt / 2), y, wdt, 1);
+      if ((y - groundY) % 6 === 0) {
+        ctx.fillStyle = '#0a0a0a'; ctx.fillRect(cxr - Math.floor(wdt / 2), y, wdt, 1);
+      }
+      if ((y - groundY) % 6 === 3) {
+        ctx.fillStyle = '#101010';
+        for (let x = cxr - Math.floor(wdt / 2) + ((y % 2) ? 4 : 0); x < cxr + Math.floor(wdt / 2); x += 9) ctx.fillRect(x, y, 1, 1);
+      }
+      ctx.fillStyle = '#6a6a6a';
+      ctx.fillRect(cxr - Math.floor(wdt / 2), y, 1, 1);
+      ctx.fillRect(cxr + Math.floor(wdt / 2) - 1, y, 1, 1);
+    }
+    // wet reflections: puddles under the lamps and on the driveway
+    const puddle = (x, wdt) => {
+      [[wdt, 0.14], [wdt - 6, 0.11], [wdt - 12, 0.08], [6, 0.06]].forEach(([w, aa], ri) => {
+        ctx.fillStyle = `rgba(235,235,235,${aa + 0.02 * Math.sin(t * 2.1 + ri)})`;
+        ctx.fillRect(x - Math.floor(w / 2), groundY + 14 + ri * 3, w, 2);
+      });
+    };
+    puddle(Math.floor(SW * 0.20), 26);
+    puddle(Math.floor(SW * 0.76), 26);
+    puddle(cxr, 30);
+    ctx.globalAlpha = Scene.fade;
+    if (inLobby) {
+      figX += figDir * 2.4 * dt;
+      if (figX < SW * 0.25) { figX = SW * 0.25; figDir = 1; }
+      if (figX > SW * 0.85) { figX = SW * 0.85; figDir = -1; }
+      drawLampPost(ctx, t, Math.floor(SW * 0.20));
+      drawLampPost(ctx, t, Math.floor(SW * 0.76));
+      drawBareTree(ctx, 4, Math.floor(SH * 0.62), 1);
+      drawBareTree(ctx, SW - 9, Math.floor(SH * 0.58), -1);
+      drawFigure(ctx, t);
+      drawWatcher(ctx, t); drawRats(ctx, t); drawWraith(ctx, t);
+      const gw = Math.floor(SW * 0.24);
+      drawFence(ctx, Math.floor(SW * 0.5) - gw / 2 - 12, Math.floor(SW * 0.5) + gw / 2 + 12);
+      drawGate(ctx, Scene.gateOpen || 0);
+      // new joiners get dropped off, then walk the grounds
+      if (typeof Game !== 'undefined' && Game.state && Array.isArray(Game.state.players) && Scene.mode === 'grounds') {
+        for (const p of Game.state.players) {
+          if (!Scene.seenIds.has(p.id)) { Scene.seenIds.add(p.id); spawnArrival(p); }
+        }
+      }
+      updateArrivals(dt, t);
+      drawArrivalCars(ctx, t);
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.restore();
 
   // rain, with little rings where drops land
   ctx.fillStyle = '#c8c8d2';
@@ -633,7 +1087,7 @@ function drawScene(now) {
       }
       Object.assign(d, makeDrop(false));
     }
-    ctx.globalAlpha = d.a;
+    ctx.globalAlpha = d.a * (manorOnly ? 0.5 : 1);
     ctx.fillRect(Math.floor(d.x), Math.floor(d.y), 1, d.len);
   }
   ctx.globalAlpha = 1;
@@ -648,32 +1102,19 @@ function drawScene(now) {
     splashes = splashes.filter((s) => s.a > 0.03);
     ctx.globalAlpha = 1;
   }
-
-  // heavier rain in the lobby, on top of the usual downpour
-  if (inLobby) {
+  if (inLobby && !manorOnly) {
     ctx.fillStyle = '#c8c8d2';
     for (const d of horrorDrops) {
       d.y += d.v * 1.3 * dt; d.x += d.v * dt * 0.16;
       if (d.y > groundY + 4 || d.x > SW + 8) Object.assign(d, makeDrop(false));
-      ctx.globalAlpha = 0.4;
+      ctx.globalAlpha = 0.4 * Scene.fade;
       ctx.fillRect(Math.floor(d.x), Math.floor(d.y), 1, d.len + 1);
     }
     ctx.globalAlpha = 1;
   }
 
-  // drifting fog — thicker and lower when the lobby is up
-  for (const f of fogs) {
-    f.off += f.v * dt;
-    const wdt = Math.floor(SW * 0.55);
-    const x = (f.off % (SW + wdt)) - wdt;
-    ctx.fillStyle = `rgba(150,150,162,${inLobby ? Math.min(0.14, f.a * 2.2) : f.a})`;
-    ctx.fillRect(Math.floor(x), f.y, wdt, f.h);
-  }
-  if (inLobby) {
-    ctx.fillStyle = 'rgba(150,150,162,0.08)';
-    ctx.fillRect(0, Math.floor(SH * 0.62), SW, 16);
-    ctx.fillRect(0, Math.floor(SH * 0.12), SW, 10); // fog crawling across the sky
-  }
+  // particle fog: soft motes drifting low, instead of flat bands
+  drawFogParticles(ctx, dt, manorOnly ? 0.7 : Scene.fade);
 
   // lightning
   nextFlash -= dt;
@@ -2079,7 +2520,8 @@ const Game = {
   watchdog: null,
   joinTimeout: null,
   name: '',
-  avatar: 'detective',
+  avatar: 'build:fedora:trench:trousers',
+  builder: { hat: 'fedora', coat: 'trench', legs: 'trousers' },
   musicMode: 'track', // 'code' = procedural score, 'track' = recorded instrumental
   voiceBackend: 'auto', // 'auto' (live Phonon locally, recorded elsewhere), 'phonon', 'recorded', 'system'
   hostLost: false,
@@ -2204,37 +2646,67 @@ function hideJoinError() {
   }
 }
 
-/* ---------------- avatar pickers (menu + phone) ---------------- */
-function buildAvatarRow(sel, scale) {
-  const row = $(sel);
-  if (!row) return;
-  row.textContent = '';
-  AVATARS.forEach((a) => {
-    const div = document.createElement('div');
-    div.className = 'avatar' + (a.id === Game.avatar ? ' selected' : '');
-    div.dataset.id = a.id;
-    div.appendChild(makeAvatarCanvas(a.rows, scale));
-    const label = document.createElement('span');
-    label.textContent = a.name;
-    div.appendChild(label);
-    div.addEventListener('click', () => {
-      Sound.click(520);
-      selectAvatar(a.id);
-    });
-    row.appendChild(div);
-  });
+/* ---------------- character builder (menu + phone) ----------------
+   Swap hat, coat and legs; the preview rebuilds live and the build
+   id becomes Game.avatar, which is what travels in the join. */
+function syncBuilderAvatar() {
+  Game.avatar = buildId(Game.builder);
+  savePrefs();
 }
-
-function selectAvatar(id) {
-  Game.avatar = id;
+function renderBuilder() {
   for (const sel of ['#avatar-row', '#phone-avatar-row']) {
     const row = $(sel);
     if (!row) continue;
-    $$('.avatar', row).forEach((el) =>
-      el.classList.toggle('selected', el.dataset.id === id)
-    );
+    row.textContent = '';
+    const box = document.createElement('div');
+    box.className = 'builder';
+    const prev = document.createElement('div');
+    prev.className = 'builder-preview';
+    prev.appendChild(makeAvatarCanvas(avatarById(Game.avatar).rows, 4));
+    box.appendChild(prev);
+    const parts = document.createElement('div');
+    parts.className = 'builder-parts';
+    for (const [key, label, opts] of CHAR_PARTS) {
+      const r = document.createElement('div');
+      r.className = 'builder-row';
+      const cap = document.createElement('span');
+      cap.className = 'builder-cap';
+      cap.textContent = label;
+      r.appendChild(cap);
+      for (const opt of Object.keys(opts)) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'builder-opt' + (Game.builder[key] === opt ? ' selected' : '');
+        b.textContent = opt.toUpperCase();
+        b.addEventListener('click', () => {
+          Sound.click(520);
+          Game.builder[key] = opt;
+          syncBuilderAvatar();
+          renderBuilder();
+        });
+        r.appendChild(b);
+      }
+      parts.appendChild(r);
+    }
+    box.appendChild(parts);
+    const rnd = document.createElement('button');
+    rnd.type = 'button';
+    rnd.className = 'pixel-btn builder-random';
+    rnd.textContent = 'RANDOMIZE';
+    rnd.addEventListener('click', () => {
+      Sound.click(640);
+      Game.builder = {
+        hat: Object.keys(CHAR_HATS)[Math.floor(Math.random() * 5)],
+        coat: Object.keys(CHAR_COATS)[Math.floor(Math.random() * 5)],
+        legs: Object.keys(CHAR_LEGS)[Math.floor(Math.random() * 3)],
+      };
+      syncBuilderAvatar();
+      renderBuilder();
+    });
+    box.appendChild(rnd);
+    row.appendChild(box);
+    row.classList.add('builder-slot');
   }
-  savePrefs();
 }
 
 /* ---------------- QR code (host lobby) ---------------- */
@@ -2250,11 +2722,9 @@ function renderQR() {
   const cv = $('#qr-canvas');
   if (!cv) return;
   const ctx = cv.getContext('2d');
-  // paper-white tile so phone cameras see it against the dark UI
-  ctx.fillStyle = '#e6e6ea';
-  ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.clearRect(0, 0, cv.width, cv.height); // no white tile — the QR prints on the folder itself
   if (typeof qrcode !== 'function') {
-    $('#qr-label').textContent = 'QR UNAVAILABLE \u2014 USE THE CODE';
+    const ql = $('#qr-label'); if (ql) ql.textContent = 'QR UNAVAILABLE \u2014 USE THE CODE';
     return;
   }
   try {
@@ -2274,10 +2744,9 @@ function renderQR() {
         }
       }
     }
-    $('#qr-label').textContent = 'SCAN TO JOIN';
     qrRenderedFor = url;
   } catch {
-    $('#qr-label').textContent = 'QR FAILED \u2014 USE THE CODE';
+    const ql2 = $('#qr-label'); if (ql2) ql2.textContent = 'QR FAILED \u2014 USE THE CODE';
   }
 }
 
@@ -2338,29 +2807,19 @@ function renderLobby() {
     grid.appendChild(row);
   }
 
-  const btnStart = $('#btn-start');
-  const btnLeave = $('#btn-leave');
-  const btnAddBot = $('#btn-add-bot');
-  btnStart.classList.toggle('hidden', !Game.isHost);
-  btnAddBot.classList.toggle('hidden', !Game.isHost || s.players.length >= SUSPECT_MAX);
-  btnLeave.textContent = Game.isHost ? 'CLOSE CASE' : 'LEAVE CASE';
-
+  // No buttons on the big screen: the first detective to join drives
+  // the case from their phone (see the rc-* handlers in onHostMessage).
   let status;
   if (Game.hostLost) {
     status = 'HOST LOST \u2014 THEIR TAB MAY HAVE CLOSED.';
-    btnStart.disabled = true;
-  } else if (!Game.isHost) {
-    status = 'SEATED. THE HOST RUNS THE CASE FROM THE BIG SCREEN.';
-    btnStart.disabled = true;
   } else if (s.players.length === 0) {
-    status = 'WAITING FOR DETECTIVES\u2026 SCAN THE QR OR SEAT THE BOTS.';
-    btnStart.disabled = true;
+    status = 'WAITING FOR DETECTIVES\u2026 SCAN THE QR OR TYPE THE CODE.';
   } else {
-    const n = s.players.length;
-    status = `${n} AT THE TABLE. BEGIN WHEN YOU ARE.`;
-    btnStart.disabled = false;
+    status = `${s.players.length} AT THE TABLE. THE FIRST DETECTIVE CONTROLS THE BIG SCREEN.`;
   }
-  $('#lobby-status').textContent = status;
+  const ls = $('#lobby-status'); if (ls) ls.textContent = status;
+  const ft = $('#folder-tab');
+  if (ft) ft.textContent = 'CASE FILE \u2014 ' + (Game.code || '----');
 }
 
 /* ---------------- seat rendering (phone screen) ---------------- */
@@ -2508,7 +2967,7 @@ function onHostMessage(m) {
         while (taken.has((name + ' ' + i).toLowerCase())) i++;
         name += ' ' + i;
       }
-      s.players.push({ id: m.id, name, avatar: m.avatar || 'detective', isBot: false });
+      s.players.push({ id: m.id, name, avatar: parseBuild(m.avatar) ? m.avatar : buildId(DEFAULT_BUILD), isBot: false });
     }
     broadcastState();
   } else if (m.t === 'leave') {
@@ -5884,9 +6343,7 @@ function addBot() {
   const s = Game.state;
   if (!Game.isHost || !s || s.phase !== 'lobby') return;
   if (s.players.length >= SUSPECT_MAX) return;
-  const used = s.players.map((p) => p.avatar);
-  const free = BOT_PERSONAS.filter((p) => !used.includes(p.avatar));
-  const persona = free.length ? pick(free) : pick(BOT_PERSONAS);
+  const persona = pick(BOT_PERSONAS);
   let name = persona.name;
   const taken = new Set(s.players.map((p) => p.name.toLowerCase()));
   if (taken.has(name.toLowerCase())) {
@@ -5894,7 +6351,7 @@ function addBot() {
     while (taken.has((name + ' ' + i).toLowerCase())) i++;
     name += ' ' + i;
   }
-  s.players.push({ id: uid(), name, avatar: persona.avatar, isBot: true,
+  s.players.push({ id: uid(), name, avatar: randomBuildId(), isBot: true,
     trait: persona.trait, alibi: persona.alibi, secret: persona.secret });
   Sound.click(700);
   broadcastState();
@@ -5946,6 +6403,8 @@ async function createRoom() {
 }
 
 function hostRoom(code) {
+  Scene.mode = 'grounds'; Scene.gateT = -1; Scene.gateOpen = 0;
+  Scene.zoom = 1; Scene.fade = 1; Scene.arrivals = []; Scene.walkers = []; Scene.seenIds = new Set();
   Game.isHost = true;
   Game.code = code;
   Game.hostLost = false;
@@ -6158,10 +6617,7 @@ function startGame() {
   const suspects = buildSuspects(Game.state.players);
   const usedAvatars = new Set();
   for (const s of suspects) {
-    if (usedAvatars.has(s.avatar)) {
-      const free = AVATARS.find((a) => !usedAvatars.has(a.id));
-      if (free) s.avatar = free.id;
-    }
+    while (usedAvatars.has(s.avatar)) s.avatar = randomBuildId();
     usedAvatars.add(s.avatar);
   }
 
@@ -6213,10 +6669,18 @@ function startGame() {
   for (const k of Object.keys(boardAnims)) delete boardAnims[k];
   drawBoard._running = false;
 
-  broadcastState();
   showScreen('game');
-  startIntro();
-  Sound.thunder();
+  Scene.mode = 'grounds';
+  Scene.gateT = 0;
+  Scene.gateOpen = 0;
+  Scene.zoom = 1;
+  Scene.fade = 1;
+  setTimeout(() => {
+    if (!Game.state || Game.state.phase !== 'intro') return;
+    broadcastState();
+    startIntro();
+    Sound.thunder();
+  }, 3400);
 }
 
 /* the host ends the introduction and opens the evidence */
@@ -6822,7 +7286,7 @@ function toggleSound() {
 function loadPrefs() {
   try {
     Game.name = localStorage.getItem('gh-name') || '';
-    Game.avatar = localStorage.getItem('gh-avatar') || 'detective';
+    Game.avatar = localStorage.getItem('gh-avatar') || buildId(DEFAULT_BUILD);
     Game.musicMode = localStorage.getItem('gh-music') === 'code' ? 'code' : 'track';
     const vb = localStorage.getItem('gh-voice');
     Game.voiceBackend = VOICE_BACKENDS.includes(vb) ? vb : 'auto';
@@ -6833,7 +7297,8 @@ function loadPrefs() {
     } else {
       syncSoundButtons();
     }
-    if (!AVATARS.some((a) => a.id === Game.avatar)) Game.avatar = 'detective';
+    if (!parseBuild(Game.avatar)) { Game.builder = { ...DEFAULT_BUILD }; Game.avatar = buildId(DEFAULT_BUILD); }
+    else Game.builder = parseBuild(Game.avatar);
     updateMusicButtons();
     updateVoiceButtons();
   } catch {}
@@ -6932,7 +7397,7 @@ function cycleTip() {
 /* ---------------- wiring: TV screen ---------------- */
 function initTV() {
   showScreen('menu');
-  buildAvatarRow('#avatar-row', 3);
+  renderBuilder();
   $('#inp-name').value = Game.name;
 
   // deep link: ?join=CODE / ?room=CODE opens the join form pre-filled
@@ -6961,15 +7426,12 @@ function initTV() {
     if (e.key === 'Enter') joinRoom($('#inp-code').value);
   });
 
-  $('#btn-start').addEventListener('click', startGame);
-  $('#btn-leave').addEventListener('click', () => { Sound.click(360); leaveRoom(); });
   $('#btn-back').addEventListener('click', returnToLobby);
   $('#casefile').addEventListener('click', (e) => {
     if (e.target.id !== 'btn-back' && typingTimer) finishBriefing();
   });
 
   // --- chapter one: the case screen (host-driven) ---
-  $('#btn-add-bot').addEventListener('click', addBot);
   $('#btn-begin-case').addEventListener('click', beginInvestigation);
   $('#btn-skip-intro').addEventListener('click', skipIntro);
   $('#btn-clue').addEventListener('click', revealNextClue);
@@ -6979,11 +7441,6 @@ function initTV() {
   $('#btn-votes').addEventListener('click', takeVotes);
   $('#btn-new-case').addEventListener('click', returnToLobby);
   $('#btn-close-case').addEventListener('click', () => { Sound.click(360); leaveRoom(); });
-
-  $('#btn-copy-code').addEventListener('click', (e) =>
-    copyText(Game.code || '', e.currentTarget, 'COPIED'));
-  $('#btn-copy-link').addEventListener('click', (e) =>
-    copyText(joinLink(), e.currentTarget, 'COPIED'));
 
   $('#btn-sound').addEventListener('click', toggleSound);
   $('#btn-sound-game').addEventListener('click', toggleSound);
@@ -7008,7 +7465,7 @@ function initTV() {
 function initPhone() {
   showScreen('phone');
   showPhoneView('join');
-  buildAvatarRow('#phone-avatar-row', 4);
+  renderBuilder();
   $('#inp-phone-name').value = Game.name;
 
   if (Game.urlCode) {
@@ -7164,13 +7621,7 @@ function init() {
     const tag = (e.target && e.target.tagName) || '';
     if (tag === 'INPUT' || tag === 'TEXTAREA') return;
     const inLobby = !$('#screen-lobby').classList.contains('hidden');
-    if (e.key === ' ' || e.key === 'Enter') {
-      if (inLobby && Game.isHost && !$('#btn-start').disabled &&
-          !$('#btn-start').classList.contains('hidden')) {
-        e.preventDefault();
-        startGame();
-      }
-    } else if (e.key === 'Escape') {
+    if (e.key === 'Escape') {
       if (inLobby || !$('#screen-briefing').classList.contains('hidden')) {
         leaveRoom();
       }
