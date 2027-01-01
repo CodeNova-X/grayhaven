@@ -597,26 +597,6 @@ function drawWatcher(ctx, t) {
   ctx.fillRect(x - 1, gy - 19, 1, 1);
   ctx.fillRect(x + 1, gy - 19, 1, 1);
 }
-function drawCrows(ctx, t) {
-  // a sagging wire across the upper-left sky, three crows perched on it.
-  // The wire is drawn one pixel per column, so it is a solid line.
-  const x0 = Math.floor(SW * 0.03), x1 = Math.floor(SW * 0.30), y0 = Math.floor(SH * 0.24);
-  const wireY = (x) => y0 + Math.round(3 * Math.sin((Math.PI * (x - x0)) / Math.max(1, x1 - x0)));
-  ctx.fillStyle = '#23232b';
-  for (let x = x0; x <= x1; x++) ctx.fillRect(x, wireY(x), 1, 1);
-  for (let i = 0; i < 3; i++) {
-    const fx = [0.25, 0.52, 0.8][i];
-    const x = x0 + Math.floor((x1 - x0) * fx);
-    const wy = wireY(x);
-    const bob = Math.sin(t * 3 + i * 2.1) > 0.92 ? 1 : 0; // heads cock, occasionally
-    ctx.fillStyle = '#0a0a0a';
-    ctx.fillRect(x - 1, wy - 5 + bob, 6, 3); // body, sitting on the wire
-    ctx.fillRect(x + 4, wy - 7 + bob, 3, 3); // head
-    ctx.fillRect(x + 7, wy - 6 + bob, 2, 1); // beak
-    ctx.fillRect(x - 4, wy - 4 + bob, 3, 2); // tail
-    ctx.fillRect(x + 1, wy - 2 + bob, 1, 2); ctx.fillRect(x + 4, wy - 2 + bob, 1, 2); // legs
-  }
-}
 function drawRats(ctx, t) {
   // three rats scurrying along the wet ground, always in a hurry
   for (let i = 0; i < 3; i++) {
@@ -962,7 +942,6 @@ function drawScene(now) {
   }
   drawMoon(ctx);
   if (inLobby && !manorOnly) {
-    drawCrows(ctx, t);
     // slow cloud blobs rolling across the grey sky: stepped, pale on top,
     // dark underside — a puff, not a horizontal bar
     for (let i = 0; i < 5; i++) {
