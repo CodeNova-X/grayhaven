@@ -441,8 +441,8 @@ body.phone-join #scene-join { display: block; }
   top: 14px;
   right: 18px;
   padding: 6px 10px;
-  border: 3px double var(--light);
-  color: var(--light);
+  border: 3px double #d98f8f;
+  color: #d98f8f;
   font-size: 10px;
   letter-spacing: 0.18em;
   transform: rotate(-8deg);
@@ -460,31 +460,11 @@ body.phone-join #scene-join { display: block; }
 .case-folder .qr-box {
   background: var(--paper);
   border: none;
-  padding: 10px 10px 12px;
+  padding: 8px 8px 10px;
   transform: rotate(-1.2deg);
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6);
 }
 .case-folder .qr-label { color: #26262b; font-weight: bold; }
-.lobby-crew .players { /* the folder pocket, with its own little tab */
-  position: relative;
-  background: rgba(0, 0, 0, 0.35);
-  border: 2px solid #3c3c44;
-  border-top: 14px solid #4a4a52;
-  padding: 12px;
-  box-shadow: inset 0 2px 0 #55555f, inset 0 12px 18px rgba(0, 0, 0, 0.45);
-}
-.lobby-crew .players::after {
-  content: '';
-  position: absolute;
-  top: -14px;
-  left: 14px;
-  width: 96px;
-  height: 14px;
-  background: #4a4a52;
-  border: 2px solid #77777f;
-  border-bottom: none;
-  border-radius: 6px 10px 0 0;
-}
 .case-folder .controls {
   border-top: 1px dashed #55555f;
   padding-top: 14px;
@@ -912,12 +892,7 @@ body.phone-join #scene-join { display: block; }
   min-height: 340px;
   justify-content: center;
 }
-/* each beat dims the street behind it differently, so the backdrop
-   changes as the facts land — manor, then the hall, then the cast */
-body[data-intro] #scene { transition: filter 0.9s ease; }
-body[data-intro="0"] #scene { filter: brightness(0.85); }
-body[data-intro="1"] #scene { filter: brightness(0.42); }
-body[data-intro="2"] #scene { filter: brightness(0.55); }
+/* the street backdrop never dims per beat — one scene, lobby to intro */
 .intro-frame[data-beat="1"],
 .intro-frame[data-beat="2"] {
   background: linear-gradient(180deg, rgba(22, 22, 28, 0.88), rgba(10, 10, 13, 0.92));
@@ -1637,20 +1612,50 @@ body[data-intro="2"] #scene { filter: brightness(0.55); }
 /* ---------- lobby: case folder left, crew joining right ---------- */
 #screen-lobby { max-width: 1720px; align-items: stretch; }
 .lobby-split { display: flex; gap: 24px; align-items: stretch; width: 100%; max-width: 1720px; }
-.lobby-split .case-folder { flex: 1.35; margin-top: 16px; }
-.lobby-split .lobby-crew { flex: 1; margin-top: 16px; display: flex; flex-direction: column; gap: 14px; }
+.lobby-split .case-folder { flex: 1; margin-top: 16px; }
 .case-folder .qr-box { align-self: center; width: fit-content; }
+/* Jackbox-style rail: six seat bars down the right edge, a muted
+   colour per seat, dashed empties waiting for a detective. */
+.lobby-rail {
+  width: 360px; flex-shrink: 0; margin-top: 16px; margin-right: -16px;
+  display: flex; flex-direction: column;
+  border: 2px solid var(--line); border-right: none;
+  background: #0c0c0f; overflow: hidden;
+}
+.rail-head { padding: 14px 16px; font-size: 10px; letter-spacing: 0.18em; color: var(--paper); border-bottom: 2px solid var(--line); }
+.rail-slots { display: flex; flex-direction: column; flex: 1; }
+.slot {
+  flex: 1; min-height: 56px; display: flex; align-items: center; gap: 14px;
+  padding: 10px 16px; border-bottom: 2px solid #000;
+}
+.slot:last-child { border-bottom: none; }
+.slot .dot {
+  width: 40px; height: 40px; border-radius: 50%; border: 3px solid var(--paper);
+  background: #1a1a20; flex-shrink: 0; display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.slot .dot canvas { width: 34px; height: auto; image-rendering: pixelated; }
+.slot.filled { animation: fadeSlideIn 0.35s ease-out backwards; }
+.slot.filled .slot-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-size: clamp(13px, 1.6vw, 18px); letter-spacing: 0.05em; color: #14141a; font-weight: bold; }
+.slot.filled .ptag { color: #14141a; border-color: #14141a; }
+.slot.seat-0 { background: #7fa8c9; } .slot.seat-1 { background: #8fb98a; }
+.slot.seat-2 { background: #d9c97a; } .slot.seat-3 { background: #c97f7f; }
+.slot.seat-4 { background: #b08ac9; } .slot.seat-5 { background: #7fc4b8; }
+.slot.empty { background: #3a3a42; }
+.slot.empty .dot { background: #111114; }
+.slot.empty .join { flex: 1; border: 2px dashed #8a8a92; padding: 9px 12px; text-align: center; color: #c8c8d2; font-size: 12px; letter-spacing: 0.1em; }
+.slot .rm { margin-left: auto; }
 @media (max-width: 860px) {
   .lobby-split { flex-direction: column; }
+  .lobby-rail { width: 100%; margin-right: 0; border-right: 2px solid var(--line); }
+  .slot { min-height: 60px; }
 }
 
-/* roomier lobby: bigger polaroid, bigger code, crew fills its panel */
-.case-folder .qr-box canvas { width: min(100%, 340px); height: auto; }
+/* roomier lobby: modest polaroid, bigger room code */
+.case-folder .qr-box canvas { width: 148px; height: auto; }
 .case-folder .room-code { font-size: 22px; letter-spacing: 0.18em; }
-.lobby-crew .players { min-height: 190px; }
 @media (min-width: 1400px) {
-  .case-folder .qr-box canvas { width: 380px; }
-  .lobby-crew .players { min-height: 260px; }
+  .case-folder .qr-box canvas { width: 160px; }
 }
 
 /* first joiner: remote host controls on the phone */

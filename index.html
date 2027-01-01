@@ -86,19 +86,18 @@
             <canvas id="qr-canvas" width="246" height="246"></canvas>
             <div id="qr-label" class="qr-label">SCAN TO JOIN</div>
           </div>
-        </div>
-
-        <div class="panel lobby-crew">
-          <div class="field-label">DETECTIVES <span id="player-count" class="count">0 / 6</span></div>
-          <div class="hint">THE CREW ASSEMBLES &mdash; SEAT YOUR DETECTIVES, THEN OPEN THE CASE.</div>
-          <div id="players" class="players"></div>
-          <div id="lobby-status" class="lobby-status">WAITING&hellip;</div>
           <div class="controls">
             <button id="btn-start" class="pixel-btn primary hidden" type="button">BEGIN INVESTIGATION</button>
             <button id="btn-add-bot" class="pixel-btn hidden" type="button">SEAT A BOT</button>
             <button id="btn-leave" class="pixel-btn danger" type="button">CLOSE CASE</button>
           </div>
+          <div id="lobby-status" class="lobby-status">WAITING&hellip;</div>
         </div>
+
+        <aside class="lobby-rail">
+          <div class="rail-head">DETECTIVES <span id="player-count" class="count">0 / 6</span></div>
+          <div id="players" class="rail-slots"></div>
+        </aside>
       </div>
 
       <footer class="foot">

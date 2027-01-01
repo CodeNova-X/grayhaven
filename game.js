@@ -568,7 +568,10 @@ function drawScene(now) {
   const t = now / 1000;
   const ctx = sceneCtx;
 
-  const inLobby = !document.querySelector('#screen-lobby')?.classList.contains('hidden');
+  // The horror street is one continuous backdrop: lobby and the intro
+  // both sit over it, so nothing swaps or dims between sections.
+  const inLobby = !document.querySelector('#screen-lobby')?.classList.contains('hidden')
+    || (typeof Game !== 'undefined' && Game.state && Game.state.phase === 'intro');
   document.body.classList.toggle('lobby-scene', inLobby);
   // sky bands — near-black when the lobby is up
   const bands = inLobby
@@ -2295,58 +2298,54 @@ function renderLobby() {
     qrBox.classList.add('hidden');
   }
 
+  // Jackbox rail: exactly SUSPECT_MAX seat bars, filled or waiting.
   const grid = $('#players');
   grid.textContent = '';
-  if (s.players.length === 0) {
-    const empty = document.createElement('div');
-    empty.className = 'hint';
-    empty.textContent = 'THE CHAIRS ARE EMPTY. SCAN THE QR, OR SEAT THE BOTS.';
-    grid.appendChild(empty);
-  }
-  for (const p of s.players) {
-    const card = document.createElement('div');
-    card.className = 'player';
-    card.appendChild(makeAvatarCanvas(avatarById(p.avatar).rows, 2));
-
+  const seat = (i) => {
+    const row = document.createElement('div');
+    row.className = 'slot seat-' + i;
+    const dot = document.createElement('div');
+    dot.className = 'dot';
+    row.appendChild(dot);
+    return [row, dot];
+  };
+  s.players.forEach((p, i) => {
+    const [row, dot] = seat(i);
+    row.classList.add('filled');
+    dot.appendChild(makeAvatarCanvas(avatarById(p.avatar).rows, 2));
     const nm = document.createElement('div');
-    nm.className = 'pname';
+    nm.className = 'slot-name';
     nm.textContent = p.name;
-    card.appendChild(nm);
-
+    row.appendChild(nm);
     if (p.isBot) {
       const tag = document.createElement('div');
-      tag.className = 'ptag';
-      tag.textContent = 'BOT';
-      card.appendChild(tag);
-    }
-    if (p.id === s.host) {
-      const tag = document.createElement('div');
-      tag.className = 'ptag host';
-      tag.textContent = 'HOST';
-      card.appendChild(tag);
+      tag.className = 'ptag'; tag.textContent = 'BOT';
+      row.appendChild(tag);
     }
     if (p.id === Net.myId) {
       const tag = document.createElement('div');
-      tag.className = 'ptag';
-      tag.textContent = 'YOU';
-      card.appendChild(tag);
-    }
-    if (p.cases) {
-      const tag = document.createElement('div');
-      tag.className = 'ptag';
-      tag.textContent = (p.solves || 0) + '/' + p.cases + ' SOLVES';
-      card.appendChild(tag);
+      tag.className = 'ptag'; tag.textContent = 'YOU';
+      row.appendChild(tag);
     }
     if (Game.isHost) {
       const rm = document.createElement('button');
-      rm.className = 'foot-btn';
+      rm.className = 'foot-btn rm';
       rm.type = 'button';
       rm.textContent = 'REMOVE';
       rm.title = 'Remove ' + p.name + ' from the lobby';
       rm.addEventListener('click', () => removePlayer(p.id));
-      card.appendChild(rm);
+      row.appendChild(rm);
     }
-    grid.appendChild(card);
+    grid.appendChild(row);
+  });
+  for (let i = s.players.length; i < SUSPECT_MAX; i++) {
+    const [row] = seat(i);
+    row.classList.add('empty');
+    const join = document.createElement('div');
+    join.className = 'join';
+    join.textContent = 'JOIN TO PLAY!';
+    row.appendChild(join);
+    grid.appendChild(row);
   }
 
   const btnStart = $('#btn-start');
