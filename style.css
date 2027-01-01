@@ -135,7 +135,7 @@ body.phone-join #scene-join { display: block; }
   will-change: opacity;
 }
 
-.title.small { font-size: clamp(20px, 5vw, 30px); }
+.title.small { font-size: clamp(34px, 7vw, 54px); }
 
 @keyframes flicker {
   0%, 100% { opacity: 1; }
@@ -367,7 +367,7 @@ body.phone-join #scene-join { display: block; }
 
 .pixel-btn.primary:hover { background: var(--white); }
 
-.pixel-btn.danger { border-color: var(--mid); color: var(--mid); }
+.pixel-btn.danger { border-color: #c94f4f; color: #d98f8f; }
 .pixel-btn.danger:hover { color: var(--paper); }
 
 .pixel-btn:disabled {
@@ -389,84 +389,42 @@ body.phone-join #scene-join { display: block; }
 /* The lobby panel is a manila-grey file folder: a tab and a binder
    clip up top, a stamped CONFIDENTIAL, the room code on a typed
    label, the QR as a polaroid, and the detectives in the pocket. */
+/* The case file: a plain rectangular manila folder like the pixel
+   icon — dark outline, a tab on top, QR filling the front. */
 .case-folder {
   position: relative;
-  margin-top: 16px;
-  padding-top: 36px;
-  background:
-    repeating-linear-gradient(0deg, transparent 0 27px, rgba(242, 242, 245, 0.035) 27px 28px),
-    linear-gradient(180deg, #3d3d46, #2a2a32 42%, #1e1e25);
-  border-color: #55555f;
-  /* the folder flap: a crease shadow across the top third */
-  box-shadow: inset 0 34px 0 rgba(0, 0, 0, 0.18), inset 0 35px 0 rgba(242, 242, 245, 0.07),
-    0 0 0 3px #000, 0 0 0 4px #55555f, 0 24px 60px rgba(0, 0, 0, 0.75);
-}
-.case-folder::before { /* the back sheet of the folder, peeking out behind */
-  content: '';
-  position: absolute;
-  inset: 12px -8px -8px 8px;
-  background: linear-gradient(180deg, #3a3a42, #222228);
-  border: 2px solid #4a4a52;
-  z-index: -1;
-  transform: rotate(-0.7deg);
-}
-.case-folder::after { /* binder clip, on the right edge so it never covers the tab */
-  content: '';
-  position: absolute;
-  top: -11px;
-  right: 26px;
-  width: 56px;
-  height: 20px;
-  background: linear-gradient(180deg, #c8c8cf, #8a8a92);
-  border: 2px solid #55555f;
-  border-radius: 4px;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+  width: 238px;
+  padding: 18px 14px 12px;
+  background: linear-gradient(180deg, #e8c98f, #dfb87e 60%, #d4ad6f);
+  border: 3px solid #222228;
+  border-radius: 2px;
+  box-shadow: inset -6px 0 0 rgba(160, 125, 70, 0.55), inset 0 -6px 0 rgba(160, 125, 70, 0.55),
+    0 14px 34px rgba(0, 0, 0, 0.65);
 }
 .folder-tab {
   position: absolute;
   top: -15px;
-  left: 22px;
-  padding: 7px 16px 8px;
-  background: #4a4a52;
-  border: 2px solid #77777f;
+  left: 12px;
+  padding: 5px 12px 6px;
+  background: #c9a869;
+  border: 3px solid #222228;
   border-bottom: none;
-  border-radius: 8px 14px 0 0;
+  border-radius: 3px 8px 0 0;
   font-size: 8px;
-  letter-spacing: 0.2em;
-  color: var(--paper);
-}
-.case-stamp {
-  position: absolute;
-  z-index: 3;
-  top: 14px;
-  right: 18px;
-  padding: 6px 10px;
-  border: 3px double #d98f8f;
-  color: #d98f8f;
-  font-size: 10px;
-  letter-spacing: 0.18em;
-  transform: rotate(-8deg);
-  opacity: 0.75;
-  pointer-events: none;
-}
-.lobby-main .room-code { /* the Jackbox code pill, out in the open */
-  background: #0c0c0f;
-  border: 2px solid var(--line);
-  border-radius: 12px;
-  box-shadow: 0 0 0 3px #000, 0 14px 34px rgba(0, 0, 0, 0.6);
-  color: #e8c96a; /* a touch of gold, like the screenshot */
-  text-shadow: none;
-  padding: 20px 10px 20px 0.3em;
+  letter-spacing: 0.16em;
+  color: #222228;
+  font-weight: bold;
+  white-space: nowrap;
 }
 .case-folder .qr-box {
-  background: var(--paper);
+  background: transparent;
   border: none;
-  padding: 8px 8px 10px;
-  transform: rotate(-1.2deg);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.6);
+  padding: 0;
+  transform: none;
+  box-shadow: none;
+  align-items: center;
 }
-.case-folder .qr-label { color: #26262b; font-weight: bold; }
-
+.case-folder .qr-label { color: #222228; font-weight: bold; letter-spacing: 0.18em; }
 
 .lobby-top {
   display: flex;
@@ -504,10 +462,10 @@ body.phone-join #scene-join { display: block; }
 
 #qr-canvas {
   display: block;
-  width: 246px;
-  height: 246px;
+  width: 196px;
+  height: 196px;
   image-rendering: pixelated;
-  background: var(--paper);
+  background: transparent;
 }
 
 .qr-label {
@@ -1610,17 +1568,16 @@ body.phone-join #scene-join { display: block; }
 /* ---------- lobby: case folder left, crew joining right ---------- */
 #screen-lobby { max-width: 1720px; align-items: stretch; }
 .lobby-split { display: flex; gap: 24px; align-items: stretch; width: 100%; max-width: 1720px; }
-.lobby-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 16px; padding-top: 16px; }
-.code-block { display: flex; flex-direction: column; gap: 10px; align-items: center; }
-.code-block .hint { text-align: center; }
-.folder-small { align-self: flex-start; margin-top: auto; padding: 16px 12px 8px; width: fit-content; }
+.lobby-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 18px; padding: 16px 0 0 24px; }
+.code-block { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 12px 16px; background: rgba(10, 10, 13, 0.55); }
+.code-block .hint, .code-block .lobby-status { text-align: left; }
 .case-folder .qr-box { align-self: center; width: fit-content; }
 /* Jackbox-style rail: six seat bars down the right edge, a muted
    colour per seat, dashed empties waiting for a detective. */
 .lobby-rail {
-  width: 284px; flex-shrink: 0; margin-top: 16px; margin-right: -16px;
-  display: flex; flex-direction: column;
-  border: 2px solid var(--line); border-right: none;
+  width: 284px; flex-shrink: 0; margin: 16px 16px 16px 0;
+  display: flex; flex-direction: column; gap: 10px; padding: 12px;
+  border: 2px solid var(--line);
   background: #0c0c0f; overflow: hidden;
 }
 .rail-head { padding: 10px 12px; font-size: 10px; letter-spacing: 0.18em; color: var(--paper); border-bottom: 2px solid var(--line); }
@@ -1639,24 +1596,20 @@ body.phone-join #scene-join { display: block; }
 .slot.filled .slot-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   font-size: 11px; letter-spacing: 0.02em; color: #14141a; font-weight: bold; }
 .slot.filled .ptag { color: #14141a; border-color: #14141a; }
-.slot.seat-0 { background: #7fa8c9; } .slot.seat-1 { background: #8fb98a; }
-.slot.seat-2 { background: #d9c97a; } .slot.seat-3 { background: #c97f7f; }
-.slot.seat-4 { background: #b08ac9; } .slot.seat-5 { background: #7fc4b8; }
+.slot.seat-0 { background: #c94f4f; } .slot.seat-1 { background: #a83a3a; }
+.slot.seat-2 { background: #d97a6a; } .slot.seat-3 { background: #8e2f2f; }
+.slot.seat-4 { background: #b8544a; } .slot.seat-5 { background: #e09a8a; }
 .slot.empty { background: #3a3a42; }
 .slot.empty .dot { background: #111114; }
 .slot.empty .join { flex: 1; white-space: nowrap; border: 2px dashed #8a8a92; padding: 6px 6px; font-size: 11px; text-align: center; color: #c8c8d2; font-size: 12px; letter-spacing: 0.1em; }
 .slot .rm { margin-left: auto; }
 @media (max-width: 860px) {
   .lobby-split { flex-direction: column; }
-  .lobby-rail { width: 100%; margin-right: 0; border-right: 2px solid var(--line); }
+  .lobby-rail { width: 100%; margin: 16px 0 0; }
   .slot { min-height: 52px; }
 }
 
 /* the QR folder is just big enough for the QR — nothing else lives in it */
-.case-folder .qr-box canvas { width: 112px; height: auto; }
-@media (min-width: 1400px) {
-  .case-folder .qr-box canvas { width: 138px; }
-}
 
 /* first joiner: remote host controls on the phone */
 .seat-controls { display: flex; flex-direction: column; gap: 8px; border: 2px solid var(--paper); padding: 12px; background: #141418; }
@@ -1671,3 +1624,22 @@ body.phone-join #scene-join { display: block; }
 .lobby-main .controls .pixel-btn { width: auto; flex: 1; }
 .lobby-main .controls #btn-start { flex: 1.6; }
 .slot .rm { padding: 4px 7px; font-size: 9px; }
+
+/* ---------- character builder ---------- */
+.builder-slot { display: block; }
+.builder { display: flex; flex-direction: column; gap: 12px; align-items: center; }
+.builder-preview {
+  background: #0c0c0f; border: 2px solid var(--light); padding: 8px;
+  display: flex; align-items: flex-end; justify-content: center; min-height: 84px;
+}
+.builder-preview canvas { width: 48px; height: auto; image-rendering: pixelated; }
+.builder-parts { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+.builder-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.builder-cap { font-size: 8px; color: var(--mid); letter-spacing: 0.15em; width: 44px; flex-shrink: 0; }
+.builder-opt {
+  font-family: inherit; font-size: 8px; letter-spacing: 0.08em;
+  padding: 7px 8px; background: #0c0c0f; color: var(--mid);
+  border: 2px solid var(--line); cursor: pointer;
+}
+.builder-opt.selected { color: var(--paper); border-color: var(--paper); background: #1a1a20; }
+.builder-random { width: 100%; }

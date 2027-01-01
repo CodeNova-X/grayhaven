@@ -46,7 +46,7 @@
           <input id="inp-code" class="pixel-input code-input" maxlength="4" autocomplete="off"
                  spellcheck="false" placeholder="XXXX">
           <label class="field-label" for="inp-name">DETECTIVE NAME</label>
-          <input id="inp-name" class="pixel-input" maxlength="16" autocomplete="off"
+          <input id="inp-name" class="pixel-input" maxlength="10" autocomplete="off"
                  spellcheck="false" placeholder="e.g. Marlowe">
           <div class="field-label">CHOOSE YOUR PORTRAIT</div>
           <div id="avatar-row" class="avatar-row"></div>
@@ -73,27 +73,18 @@
 
       <div class="lobby-split">
         <div class="lobby-main">
-          <div class="code-block">
-            <div class="field-label center">YOUR ROOM CODE IS</div>
-            <div id="room-code" class="room-code">----</div>
-            <div class="code-actions">
-              <button id="btn-copy-code" class="foot-btn" type="button">COPY CODE</button>
-              <button id="btn-copy-link" class="foot-btn" type="button">COPY JOIN LINK</button>
-            </div>
-            <div class="hint center">JOIN ON YOUR PHONE — SCAN THE QR OR TYPE THE CODE.</div>
-          </div>
-          <div class="controls">
-            <button id="btn-start" class="pixel-btn primary hidden" type="button">BEGIN INVESTIGATION</button>
-            <button id="btn-add-bot" class="pixel-btn hidden" type="button">SEAT A BOT</button>
-            <button id="btn-leave" class="pixel-btn danger" type="button">CLOSE CASE</button>
-          </div>
-          <div id="lobby-status" class="lobby-status">WAITING&hellip;</div>
           <div class="panel case-folder folder-small">
-            <div class="folder-tab">CASE FILE &mdash; 0451</div>
+            <div class="folder-tab" id="folder-tab">CASE FILE &mdash; ----</div>
             <div id="qr-box" class="qr-box">
               <canvas id="qr-canvas" width="246" height="246"></canvas>
               <div id="qr-label" class="qr-label">SCAN TO JOIN</div>
             </div>
+          </div>
+          <div class="code-block">
+            <div class="field-label center">YOUR ROOM CODE IS</div>
+            <div id="room-code" class="room-code">----</div>
+            <div class="hint center">JOIN ON YOUR PHONE — SCAN THE QR OR TYPE THE CODE.</div>
+            <div id="lobby-status" class="lobby-status center">WAITING&hellip;</div>
           </div>
         </div>
 
@@ -206,7 +197,7 @@
         </div>
 
         <label class="field-label" for="inp-phone-name">DETECTIVE NAME</label>
-        <input id="inp-phone-name" class="pixel-input" maxlength="16" autocomplete="off"
+        <input id="inp-phone-name" class="pixel-input" maxlength="10" autocomplete="off"
                spellcheck="false" placeholder="e.g. Marlowe">
 
         <div class="field-label">CHOOSE YOUR PORTRAIT</div>
