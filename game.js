@@ -85,19 +85,19 @@ function makeAvatarCanvas(rows, scale) {
    the same body with the legs mid-stride, so tokens actually walk. */
 const SPRITE_LEGS = {
   boots: {
-    idle: ['...kk..kk...', '...kk..kk...', '..kkk..kkk..', '.kkkk..kkkk.'],
-    walkA: ['..kk....kk..', '..kk....kk..', '.kkk....kkk.', 'kkkk....kkkk'],
-    walkB: ['....kk....kk', '....kk....kk', '.kkk....kkk.', 'kkkk....kkkk'],
+    idle: ['...km..mk...', '...kk..kk...', '..kkk..kkk..', '.kkkk..kkkk.'],
+    walkA: ['..km....mk..', '..kk....kk..', '.kkk....kkk.', 'kkkk....kkkk'],
+    walkB: ['....km....mk', '....kk....kk', '.kkk....kkk.', 'kkkk....kkkk'],
   },
   male: {
-    idle: ['...kk..kk...', '...kk..kk...', '..kkk..kkk..', '.RRRR..RRRR.'],
-    walkA: ['..kk....kk..', '..kk....kk..', '.kkk....kkk.', 'RRRR....RRRR'],
-    walkB: ['....kk....kk', '....kk....kk', '.kkk....kkk.', 'RRRR....RRRR'],
+    idle: ['...kk..kk...', '...kk..kk...', '..kkk..kkk..', '.eRRR..RRRe.'],
+    walkA: ['..kk....kk..', '..kk....kk..', '.kkk....kkk.', 'eRRR....RRRe'],
+    walkB: ['....kk....kk', '....kk....kk', '.kkk....kkk.', 'eRRR....RRRe'],
   },
   dress: {
-    idle: ['..kkkkkkkk..', '.kkkkkkkkkk.', '.kkkkkkkkkk.', '.RR......RR.'],
-    walkA: ['..kkkkkkkk..', '.kkkkkkkkkk.', '.kkkkkkkkkk.', 'RR........RR'],
-    walkB: ['..kkkkkkkk..', '.kkkkkkkkkk.', '.kkkkkkkkkk.', '..RR....RR..'],
+    idle: ['..kkkkkkkk..', '.kkkkkkkkkk.', '.kmmmmmmmmk.', '.eR......eR.'],
+    walkA: ['..kkkkkkkk..', '.kkkkkkkkkk.', '.kmmmmmmmmk.', 'eR........eR'],
+    walkB: ['..kkkkkkkk..', '.kkkkkkkkkk.', '.kmmmmmmmmk.', '..eR....eR..'],
   },
 };
 function spriteFrames(body, kind) {
@@ -114,18 +114,18 @@ function spriteFrames(body, kind) {
    in the join message and renders anywhere avatarById is used. */
 const CHAR_FACE = ['..kttttttk..', '..ktkttktk..', '..krttttrk..', '...kkkkkk...'];
 const CHAR_HATS = {
-  fedora: ['...rrrrrr...', '..rrrrrrrr..', 'kkkkkkkkkkkk'],
-  bob:    ['...RRRRRR...', '..RRRRRRRR..', '..RRRRRRRR..'],
-  cap:    ['....rrrr....', '..rrrrrrrr..', '..rrrrrrrr..'],
-  veil:   ['...kkkkkk...', '..kkkkkkkk..', '..kkkkkkkk..'],
-  beret:  ['....RRRRR...', '..RRRRRRRR..', '..eRRRRRRRk..'],
-  bare:   ['............', '............', '............'],
+  fedora: ['...rrrrrr...', '..rrRRRRrr..', 'kkkkkkkkkkkk'],
+  bob:    ['...RRRRRR...', '..eRRRRRRe..', '..RRRRRRRR..'],
+  cap:    ['....rrrr....', '..rrRRRRrr..', '..rrrrrrrr..'],
+  veil:   ['...kkkkkk...', '..kmmmmmmk..', '..kkkkkkkk..'],
+  beret:  ['....RRRRR...', '..eRRRRRRe..', '..eRRRRRRk..'],
+  bare:   ['...dddddd...', '..dddddddd..', '............'],
 };
 const CHAR_COATS = {
-  trench:  ['..kRRRRRRk..', '.kRwwwwwwRk.', '.kRwkkkwRk.', '..kRRRRRRk..'],
-  dress:   ['..krrrrrrk..', '.krRrrrrRk.', 'krRrrrrrrRrk', '.krrrrrrk..'],
-  suit:    ['.dkddddddkd.', '.dkdRRddkd.', '.dkddddddkd.', '..kddddddk..'],
-  black:   ['.kkkkkkkkkk.', '.kkkRRRRkkk.', '..kkkkkkkk..', '..kkkkkkkk..'],
+  trench:  ['..kRRRRRRk..', '.kRwwwwwwRk.', '.kRwkwkwkRk.', '..kRRRRRRk..'],
+  dress:   ['..krrrrrrk..', '.krRrrRrrRk.', 'krRrrrrrrRrk', '..krrrrrrk..'],
+  suit:    ['.dkddddddkd.', '.dkdRRdddkd.', '.dkdRmdRdkd.', '..kddddddk..'],
+  black:   ['.kkkkkkkkkk.', '.kkkRRRRkkk.', '.kkkRkkRkkk.', '..kkkkkkkk..'],
   white:   ['..kwwwwwwk..', '.kwwwwwwwwk.', '.kwwRRRRwwk.', '..kwwwwwwk..'],
   crimson: ['..kRRRRRRk..', '.kReeeeeeRk.', '.kReeRReeRk.', '..kRRRRRRk..'],
 };
@@ -176,7 +176,7 @@ let horrorDrops = []; // heavier rain, lobby only
 /* The grounds sequence: lobby (cars drop guests off, they wander),
    gate (doors swing open, camera pushes into the mansion), manor
    (the zoomed-in house behind the intro). */
-const Scene = { mode: 'grounds', gateT: -1, zoom: 1, fade: 1, arrivals: [], walkers: [], seenIds: new Set() };
+const Scene = { mode: 'grounds', gateT: -1, zoom: 1, zoomZ: 0, fade: 1, arrivals: [], walkers: [], seenIds: new Set() };
 let flashLevel = 0, nextFlash = rand(5, 12);
 let lastT = performance.now();
 
@@ -197,9 +197,9 @@ function makeDrop(anywhere) {
   return {
     x: rand(-6, SW + 6),
     y: anywhere ? rand(-SH, groundY || SH) : rand(-24, -2),
-    v: rand(70, 130),
-    len: randInt(3, 6),
-    a: rand(0.13, 0.3),
+    v: rand(55, 95),
+    len: randInt(2, 4),
+    a: rand(0.12, 0.26),
   };
 }
 
@@ -226,9 +226,9 @@ function buildCity() {
   lampX = Math.floor(SW * 0.72);
   groundY = Math.floor(SH * 0.70); // foreground road is 30% of the frame
 
-  const count = Math.floor((SW * SH) / 850);
+  const count = Math.min(80, Math.max(30, Math.floor((SW * SH) / 1400)));
   drops = Array.from({ length: count }, () => makeDrop(true));
-  horrorDrops = Array.from({ length: 70 }, () => makeDrop(true));
+  horrorDrops = Array.from({ length: 40 }, () => makeDrop(true));
   splashes = [];
 
   fogs = [
@@ -691,11 +691,25 @@ function drawGate(ctx, open) {
   const R = Math.floor(gw / 2), archCy = gy - 38;
   const archY = (x, r = R) => archCy - Math.floor(Math.sqrt(Math.max(0, r * r - (x - cx) * (x - cx))));
   const doorBot = gy - 4, half = Math.floor(gw / 2);
-  const lw = Math.max(2, Math.floor(half * (1 - open * 0.72)));
-  const rw = Math.max(2, Math.floor(half * (1 - open * 0.72)));
+  // what waits beyond the gate: darkness, and a path widening toward
+  // the house — revealed as the doors swing away from the centre
+  ctx.fillStyle = '#020202';
+  ctx.fillRect(gl + 1, gy - 37, gw - 2, doorBot - (gy - 37));
+  for (let y = gy - 10; y < doorBot; y++) {
+    const f = (y - (gy - 10)) / Math.max(1, doorBot - (gy - 10));
+    const pw = Math.round(6 + f * 14);
+    ctx.fillStyle = '#3a3a3a';
+    ctx.fillRect(cx - Math.floor(pw / 2), y, pw, 1);
+  }
+  ctx.fillStyle = '#555555';
+  ctx.fillRect(cx - 3, gy - 10, 6, 1);
+  // doors hinge on their pillars: they swing in, bars crowding together
+  const lw = Math.max(2, Math.floor(half * (1 - open * 0.88)));
+  const rw = Math.max(2, Math.floor(half * (1 - open * 0.88)));
+  const step = Math.max(1, Math.round(3 - open * 2));
   const door = (x0, width) => {
     // bars follow the curve: each bar starts under the arch at its own x
-    for (let x = x0; x < x0 + width; x += 3) {
+    for (let x = x0; x < x0 + width; x += step) {
       ctx.fillStyle = '#050505';
       ctx.fillRect(x, archY(x) + 2, 1, doorBot - archY(x) - 2);
     }
@@ -710,7 +724,7 @@ function drawGate(ctx, open) {
     }
   };
   door(gl + 1, lw);
-  door(gr - rw, rw);
+  door(gr - rw, rw); // anchored at gr (right pillar)
   if (open < 0.6) { // centre post under the keystone, gone once the doors swing
     ctx.fillStyle = '#050505'; ctx.fillRect(cx - 1, archY(cx) + 3, 3, doorBot - archY(cx) - 3);
     ctx.fillStyle = '#8a8a8a'; ctx.fillRect(cx - 1, archY(cx) + 1, 3, 2);
@@ -859,17 +873,18 @@ function updateArrivals(dt, t) {
 }
 function drawArrivalCars(ctx, t) {
   // Cars sit ON the road, big and close to the viewer (base at
-  // groundY + 24, drawn at 2x), not tucked up against the sidewalk.
-  const baseY = groundY + 24;
+  // groundY + 24, drawn at 3x). Passengers and walkers stand on the
+  // sidewalk itself: feet at groundY + 10, inside its band.
+  const carBaseY = groundY + 24;
+  const walkFeetY = groundY + 10;
   for (const a of Scene.arrivals) {
     if (a.state === 'alight') {
-      // the passenger steps out, big, feet below the sidewalk line
       const frame = Math.sin(t * 6) > 0 ? avatarById(a.avatar).walk[0] : avatarById(a.avatar).walk[1];
-      drawSprite(ctx, frame, Math.floor(a.target + a.dir * 16), baseY - 40, 2);
+      drawSprite(ctx, frame, Math.floor(a.target + a.dir * 24), walkFeetY - 40, 2);
     }
     ctx.save();
-    ctx.translate(Math.floor(a.x), baseY);
-    if (a.dir < 0) { ctx.scale(-2, 2); ctx.translate(-22, 0); } else ctx.scale(2, 2);
+    ctx.translate(Math.floor(a.x), carBaseY);
+    if (a.dir < 0) { ctx.scale(-3, 3); ctx.translate(-22, 0); } else ctx.scale(3, 3);
     ctx.fillStyle = '#0d0d10';
     ctx.fillRect(0, -5, 22, 4);
     ctx.fillRect(5, -8, 11, 3);
@@ -883,11 +898,10 @@ function drawArrivalCars(ctx, t) {
     ctx.fillRect(21, -4, 1, 1);
     ctx.restore();
   }
-  // joined detectives wander the foreground, 2x, feet on the road —
-  // below the sidewalk's top line, not standing on the wall.
+  // joined detectives wander the sidewalk, 2x, feet planted on it
   for (const w of Scene.walkers) {
     const frame = Math.sin(t * 6 + w.x * 0.3) > 0 ? avatarById(w.avatar).walk[0] : avatarById(w.avatar).walk[1];
-    drawSprite(ctx, frame, Math.floor(w.x), baseY - 40, 2);
+    drawSprite(ctx, frame, Math.floor(w.x), walkFeetY - 40, 2);
   }
 }
 
@@ -897,37 +911,50 @@ function drawScene(now) {
     requestAnimationFrame(drawScene);
     return;
   }
-  const dt = clamp((now - lastT) / 1000, 0, 0.1);
+  const dt = clamp((now - lastT) / 1000, 0, 0.05); // capped: a hitch slows the rain instead of teleporting it
   lastT = now;
   const t = now / 1000;
   const ctx = sceneCtx;
   const inLobby = !document.querySelector('#screen-lobby')?.classList.contains('hidden')
     || (typeof Game !== 'undefined' && Game.state && Game.state.phase === 'intro');
+  // the grounds (house, gate, wall, lamps, trees) are the backdrop for
+  // the menu as well as the lobby — only the game screens replace it
+  const showGrounds = inLobby
+    || !document.querySelector('#screen-menu')?.classList.contains('hidden');
   document.body.classList.toggle('lobby-scene', inLobby);
 
-  // gate sequence: doors swing, camera pushes in, street fades
+  // Gate sequence: the doors swing slowly open (2.8s, ease-in-out),
+  // then the camera pushes through the gate toward the house over
+  // 5.2s in all; the street fades out as the push-in completes.
   if (Scene.gateT >= 0) {
     Scene.gateT += dt;
-    const open = 1 - Math.pow(1 - Math.min(Scene.gateT / 1.8, 1), 3);
-    Scene.gateOpen = open;
-    const z = Math.min(Scene.gateT / 3.2, 1);
-    Scene.zoom = 1 + 0.9 * (1 - Math.pow(1 - z, 3));
-    Scene.fade = 1 - clamp((Scene.gateT - 1.4) / 1.8, 0, 1);
-    if (Scene.gateT >= 3.2) { Scene.mode = 'manor'; Scene.gateT = -1; Scene.arrivals = []; Scene.walkers = []; }
+    const ot = Math.min(Scene.gateT / 2.8, 1);
+    Scene.gateOpen = ot < 0.5 ? 4 * ot * ot * ot : 1 - Math.pow(-2 * ot + 2, 3) / 2;
+    Scene.zoomZ = 1 - Math.pow(1 - Math.min(Scene.gateT / 5.2, 1), 3);
+    Scene.zoom = 1 + 0.9 * Scene.zoomZ;
+    Scene.fade = 1 - clamp((Scene.gateT - 3.0) / 2.2, 0, 1);
+    if (Scene.gateT >= 5.2) { Scene.mode = 'manor'; Scene.gateT = -1; Scene.arrivals = []; Scene.walkers = []; }
   }
   const manorOnly = Scene.mode === 'manor';
 
-  const bands = inLobby ? ['#333333', '#3d3d3d', '#474747', '#515151', '#5a5a5a'] : ['#020202', '#040404', '#060606', '#080808', '#0a0a0a'];
+  const bands = showGrounds ? ['#333333', '#3d3d3d', '#474747', '#515151', '#5a5a5a'] : ['#020202', '#040404', '#060606', '#080808', '#0a0a0a'];
   const bh = Math.ceil(SH / bands.length);
   bands.forEach((c, i) => { ctx.fillStyle = c; ctx.fillRect(0, i * bh, SW, bh); });
 
-  ctx.save();
-  if (Scene.zoom !== 1) {
-    const fx = Math.floor(SW * 0.5), fy = Math.floor(groundY - SH * 0.45);
-    ctx.translate(fx, fy); ctx.scale(Scene.zoom, Scene.zoom); ctx.translate(-fx, -fy);
-  }
+  // Parallax: each depth layer zooms around the house focal point at
+  // its own rate — sky slowest, the house medium, the gate/wall and
+  // road fastest — so the push-in reads as travelling forward.
+  const pz = (depth) => {
+    ctx.save();
+    if (Scene.zoomZ > 0) {
+      const fx = Math.floor(SW * 0.5), fy = Math.floor(groundY - SH * 0.45);
+      const s = 1 + 1.3 * Scene.zoomZ * depth;
+      ctx.translate(fx, fy); ctx.scale(s, s); ctx.translate(-fx, -fy);
+    }
+  };
+  pz(0.25); // sky
   drawMoon(ctx);
-  if (inLobby && !manorOnly) {
+  if (showGrounds && !manorOnly) {
     // slow cloud blobs rolling across the grey sky: stepped, pale on top,
     // dark underside — a puff, not a horizontal bar
     for (let i = 0; i < 5; i++) {
@@ -941,7 +968,9 @@ function drawScene(now) {
       ctx.fillRect(cx + 10, cy + 6, 30, 2);
     }
   }
-  if (inLobby) {
+  ctx.restore();
+  pz(0.55); // distant ground, house, and trees behind the wall
+  if (showGrounds) {
     // flat distant ground — no hill: a straight horizon, shrubs, then the house
     const hy = horizonY();
     ctx.fillStyle = '#141414'; ctx.fillRect(0, hy, SW, groundY - hy);
@@ -977,7 +1006,7 @@ function drawScene(now) {
     // negative offsets lift the root higher on the ground plane, so the
     // tree reads as standing farther away and is drawn shorter. The wall
     // itself is drawn later and occludes their trunks, as it should.
-    if (inLobby) {
+    if (showGrounds) {
       for (const [fx, h, flip, baseOff] of [
         [0.07, 0.30, 1, 0], [0.12, 0.17, 1, -6], [0.16, 0.18, 1, -8], [0.24, 0.21, 1, -12], [0.28, 0.17, 1, -10], [0.33, 0.15, 1, -20],
         [0.67, 0.15, -1, -20], [0.72, 0.17, -1, -10], [0.76, 0.21, -1, -12], [0.84, 0.18, -1, -8], [0.88, 0.17, -1, -6], [0.92, 0.30, -1, 0],
@@ -986,7 +1015,9 @@ function drawScene(now) {
       }
     }
   }
+  ctx.restore();
   if (!manorOnly) {
+    pz(1.15); // foreground: sidewalk, road, gate, lamps — nearest, fastest
     // foreground: sidewalk band in front of the wall, then a cobbled road
     ctx.fillStyle = '#0d0d0d'; ctx.fillRect(0, groundY, SW, SH - groundY);
     ctx.fillStyle = '#1f1f1f'; ctx.fillRect(0, groundY, SW, 12);
@@ -1019,7 +1050,7 @@ function drawScene(now) {
     puddle(Math.floor(SW * 0.80), 28);
     puddle(cxr, 32);
     ctx.globalAlpha = Scene.fade;
-    if (inLobby) {
+    if (showGrounds) {
       drawBareTree(ctx, 4, Math.floor(SH * 0.62), 1);
       drawBareTree(ctx, SW - 9, Math.floor(SH * 0.58), -1);
       drawWatcher(ctx, t); drawRats(ctx, t); drawWraith(ctx, t);
@@ -1039,14 +1070,14 @@ function drawScene(now) {
       drawLampPost(ctx, t, Math.floor(SW * 0.50 + SW * 0.30));
     }
     ctx.globalAlpha = 1;
+    ctx.restore();
   }
-  ctx.restore();
 
   // rain, with water rings where drops land — splashes keep the y
   // they landed at, so they bloom across the sidewalk and the road
   // in front of the wall, not just on one line at the wall's base.
   const splashAt = (d) => {
-    if (splashes.length < 70 && Math.random() < 0.55) {
+    if (splashes.length < 50 && Math.random() < 0.35) {
       splashes.push({ x: d.x, y: Math.min(SH - 2, Math.max(groundY + 2, d.y)), r: 1, a: 0.5 });
     }
   };
@@ -1064,8 +1095,8 @@ function drawScene(now) {
   ctx.globalAlpha = 1;
   if (splashes.length) {
     for (const s of splashes) {
-      s.r += 26 * dt;
-      s.a *= Math.exp(-dt * 3.2);
+      s.r += 18 * dt;
+      s.a *= Math.exp(-dt * 2.6);
       ctx.globalAlpha = Math.max(0, s.a);
       ctx.fillStyle = '#c8c8d2';
       ctx.fillRect(Math.floor(s.x - s.r), Math.floor(s.y), Math.max(1, Math.round(s.r * 2)), 1);
@@ -1077,13 +1108,13 @@ function drawScene(now) {
   if (inLobby && !manorOnly) {
     ctx.fillStyle = '#c8c8d2';
     for (const d of horrorDrops) {
-      d.y += d.v * 1.3 * dt; d.x += d.v * dt * 0.16;
+      d.y += d.v * 1.15 * dt; d.x += d.v * dt * 0.08;
       if (d.y > groundY + 2 || d.x > SW + 8) {
         if (d.y > groundY + 2) splashAt(d);
         Object.assign(d, makeDrop(false));
       }
       ctx.globalAlpha = 0.4 * Scene.fade;
-      ctx.fillRect(Math.floor(d.x), Math.floor(d.y), 1, d.len + 1);
+      ctx.fillRect(Math.floor(d.x), Math.floor(d.y), 1, d.len);
     }
     ctx.globalAlpha = 1;
   }
@@ -1092,7 +1123,7 @@ function drawScene(now) {
   nextFlash -= dt;
   if (nextFlash <= 0) {
     triggerFlash();
-    nextFlash = inLobby ? rand(4, 9) : rand(9, 22);
+    nextFlash = showGrounds ? rand(4, 9) : rand(9, 22);
   }
   if (flashLevel > 0.01) flashLevel *= Math.exp(-dt * 5);
   else flashLevel = 0;
@@ -6481,7 +6512,7 @@ async function createRoom() {
 }
 
 function hostRoom(code) {
-  Scene.mode = 'grounds'; Scene.gateT = -1; Scene.gateOpen = 0;
+  Scene.mode = 'grounds'; Scene.gateT = -1; Scene.gateOpen = 0; Scene.zoomZ = 0;
   Scene.zoom = 1; Scene.fade = 1; Scene.arrivals = []; Scene.walkers = []; Scene.seenIds = new Set();
   Game.isHost = true;
   Game.code = code;
@@ -6752,13 +6783,14 @@ function startGame() {
   Scene.gateT = 0;
   Scene.gateOpen = 0;
   Scene.zoom = 1;
+  Scene.zoomZ = 0;
   Scene.fade = 1;
   setTimeout(() => {
     if (!Game.state || Game.state.phase !== 'intro') return;
     broadcastState();
     startIntro();
     Sound.thunder();
-  }, 3400);
+  }, 5300);
 }
 
 /* the host ends the introduction and opens the evidence */
