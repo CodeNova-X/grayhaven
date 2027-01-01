@@ -49,6 +49,10 @@ const PAL = {
   s: '#a8a8b0', // light
   p: '#d6d6da', // pale
   w: '#f2f2f5', // white
+  t: '#d9a878', // skin
+  r: '#7a1518', // blood red (deep)
+  R: '#b82830', // house red
+  e: '#e05a4a', // faded red (highlights)
 };
 
 // Normalise rows to a common width so a stray typo can't break the art.
@@ -86,14 +90,14 @@ const SPRITE_LEGS = {
     walkB: ['....kk....kk', '....kk....kk', '.kkk....kkk.', 'kkkk....kkkk'],
   },
   male: {
-    idle: ['...kk..kk...', '...kk..kk...', '..kkk..kkk..', '.wwww..wwww.'],
-    walkA: ['..kk....kk..', '..kk....kk..', '.kkk....kkk.', 'wwww....wwww'],
-    walkB: ['....kk....kk', '....kk....kk', '.kkk....kkk.', 'wwww....wwww'],
+    idle: ['...kk..kk...', '...kk..kk...', '..kkk..kkk..', '.RRRR..RRRR.'],
+    walkA: ['..kk....kk..', '..kk....kk..', '.kkk....kkk.', 'RRRR....RRRR'],
+    walkB: ['....kk....kk', '....kk....kk', '.kkk....kkk.', 'RRRR....RRRR'],
   },
   dress: {
-    idle: ['..kkkkkkkk..', '.kkkkkkkkkk.', '.kkkkkkkkkk.', '.ww......ww.'],
-    walkA: ['..kkkkkkkk..', '.kkkkkkkkkk.', '.kkkkkkkkkk.', 'ww........ww'],
-    walkB: ['..kkkkkkkk..', '.kkkkkkkkkk.', '.kkkkkkkkkk.', '..ww....ww..'],
+    idle: ['..kkkkkkkk..', '.kkkkkkkkkk.', '.kkkkkkkkkk.', '.RR......RR.'],
+    walkA: ['..kkkkkkkk..', '.kkkkkkkkkk.', '.kkkkkkkkkk.', 'RR........RR'],
+    walkB: ['..kkkkkkkk..', '.kkkkkkkkkk.', '.kkkkkkkkkk.', '..RR....RR..'],
   },
 };
 function spriteFrames(body, kind) {
@@ -108,20 +112,22 @@ function spriteFrames(body, kind) {
    No presets: every detective is assembled from parts — hat, coat
    and legs. The id is just the parts, so a built character travels
    in the join message and renders anywhere avatarById is used. */
-const CHAR_FACE = ['..kppppppk..', '..kpkppkpk..', '..kppppppk..', '...kkkkkk...'];
+const CHAR_FACE = ['..kttttttk..', '..ktkttktk..', '..krttttrk..', '...kkkkkk...'];
 const CHAR_HATS = {
-  fedora: ['...kkkkkk...', '..kkkkkkkk..', 'kkkkkkkkkkkk'],
-  bob:    ['...dddddd...', '..dddddddd..', '..dddddddd..'],
-  cap:    ['....dddd....', '..dddddddd..', '..dddddddd..'],
+  fedora: ['...rrrrrr...', '..rrrrrrrr..', 'kkkkkkkkkkkk'],
+  bob:    ['...RRRRRR...', '..RRRRRRRR..', '..RRRRRRRR..'],
+  cap:    ['....rrrr....', '..rrrrrrrr..', '..rrrrrrrr..'],
   veil:   ['...kkkkkk...', '..kkkkkkkk..', '..kkkkkkkk..'],
+  beret:  ['....RRRRR...', '..RRRRRRRR..', '..eRRRRRRRk..'],
   bare:   ['............', '............', '............'],
 };
 const CHAR_COATS = {
-  trench: ['..kggggggk..', '.kgwwwwwwgk.', '.kgwkwwkwgk.', '..kggggggk..'],
-  dress:  ['..kwwwwwwk..', '.kmmmmmmmmk.', 'kmkmmmmmmkmk', '.kmmmmmmk..'],
-  suit:   ['.dkddddddkd.', '.dkdwddwdkd.', '.dkddddddkd.', '..kddddddk..'],
-  black:  ['.kkkkkkkkkk.', '.kkkmmmmkkk.', '..kkkkkkkk..', '..kkkkkkkk..'],
-  white:  ['..kwwwwwwk..', '.kwwwwwwwwk.', '.kwwwkkwwwk.', '..kwwwwwwk..'],
+  trench:  ['..kRRRRRRk..', '.kRwwwwwwRk.', '.kRwkkkwRk.', '..kRRRRRRk..'],
+  dress:   ['..krrrrrrk..', '.krRrrrrRk.', 'krRrrrrrrRrk', '.krrrrrrk..'],
+  suit:    ['.dkddddddkd.', '.dkdRRddkd.', '.dkddddddkd.', '..kddddddk..'],
+  black:   ['.kkkkkkkkkk.', '.kkkRRRRkkk.', '..kkkkkkkk..', '..kkkkkkkk..'],
+  white:   ['..kwwwwwwk..', '.kwwwwwwwwk.', '.kwwRRRRwwk.', '..kwwwwwwk..'],
+  crimson: ['..kRRRRRRk..', '.kReeeeeeRk.', '.kReeRReeRk.', '..kRRRRRRk..'],
 };
 const CHAR_LEGS = { trousers: 'male', boots: 'boots', skirt: 'dress' };
 const CHAR_PARTS = [
@@ -985,11 +991,17 @@ function drawScene(now) {
     ctx.fillStyle = '#333333';
     ctx.fillRect(0, hedgeY, Math.floor(SW * 0.5) - 14, 1);
     ctx.fillRect(Math.floor(SW * 0.5) + 14, hedgeY, SW - Math.floor(SW * 0.5) - 14, 1);
-    // Distant trees rooted ON the horizon line (hy, the same line the
-    // mansion stands on), behind the house. Distance reads as height:
-    // tall ones near the horizon's front, short ones far behind.
-    for (const [fx, h, flip] of [[0.04, 0.13, 1], [0.11, 0.19, -1], [0.19, 0.10, 1], [0.27, 0.16, -1], [0.35, 0.11, 1], [0.69, 0.12, -1], [0.77, 0.17, 1], [0.86, 0.10, -1], [0.94, 0.15, 1]]) {
-      drawBareTree(ctx, Math.floor(SW * fx), Math.floor(SH * h), flip, hy);
+    // Distant trees scattered on the flat ground BELOW the horizon
+    // line, behind the house — no row on the line itself. Each entry is
+    // [x fraction, height, flip, pixels below the horizon]: the lower
+    // the root, the nearer the tree, so those are drawn taller.
+    for (const [fx, h, flip, drop] of [
+      [0.03, 0.15, 1, 12], [0.09, 0.11, -1, 5], [0.15, 0.19, 1, 22], [0.21, 0.10, -1, 4],
+      [0.27, 0.16, 1, 16], [0.33, 0.12, -1, 8], [0.38, 0.18, 1, 20], [0.64, 0.11, -1, 6],
+      [0.70, 0.17, 1, 18], [0.76, 0.12, -1, 7], [0.82, 0.20, 1, 24], [0.89, 0.11, -1, 5],
+      [0.95, 0.16, 1, 14],
+    ]) {
+      drawBareTree(ctx, Math.floor(SW * fx), Math.floor(SH * h), flip, hy + drop);
     }
     drawMansion(ctx, t);
     // Mid-distance trees behind the wall, clear of the mansion's face.
@@ -999,8 +1011,8 @@ function drawScene(now) {
     // itself is drawn later and occludes their trunks, as it should.
     if (inLobby) {
       for (const [fx, h, flip, baseOff] of [
-        [0.07, 0.30, 1, 0], [0.24, 0.21, 1, -12], [0.33, 0.15, 1, -20],
-        [0.67, 0.15, -1, -20], [0.76, 0.21, -1, -12], [0.92, 0.30, -1, 0],
+        [0.07, 0.30, 1, 0], [0.16, 0.18, 1, -8], [0.24, 0.21, 1, -12], [0.33, 0.15, 1, -20],
+        [0.67, 0.15, -1, -20], [0.76, 0.21, -1, -12], [0.84, 0.18, -1, -8], [0.92, 0.30, -1, 0],
       ]) {
         drawBareTree(ctx, Math.floor(SW * fx), Math.floor(SH * h), flip, groundY + baseOff);
       }
