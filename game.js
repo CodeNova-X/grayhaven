@@ -1021,25 +1021,14 @@ function drawScene(now) {
       for (let x = jointOff + 4; x < SW; x += 9) ctx.fillRect(x, prev + 1, 1, hgt - 1);
       prev = y0;
     });
-    // driveway: cobbled, gate -> viewer. Wide at the gate, jointed like
-    // the road, so it reads as road surface, not a shape on top of it.
+    // the road runs straight across the bottom, edge to edge:
+    // a dashed centre line, like any street.
     const cxr = Math.floor(SW * 0.5);
-    for (let y = groundY + 12; y < SH; y++) {
-      const f = (y - groundY - 12) / Math.max(1, SH - groundY - 12);
-      const wdt = Math.round(44 + f * 52);
-      ctx.fillStyle = '#232323'; ctx.fillRect(cxr - Math.floor(wdt / 2), y, wdt, 1);
-      if ((y - groundY) % 6 === 0) {
-        ctx.fillStyle = '#0a0a0a'; ctx.fillRect(cxr - Math.floor(wdt / 2), y, wdt, 1);
-      }
-      if ((y - groundY) % 6 === 3) {
-        ctx.fillStyle = '#101010';
-        for (let x = cxr - Math.floor(wdt / 2) + ((y % 2) ? 4 : 0); x < cxr + Math.floor(wdt / 2); x += 9) ctx.fillRect(x, y, 1, 1);
-      }
-      ctx.fillStyle = '#6a6a6a';
-      ctx.fillRect(cxr - Math.floor(wdt / 2), y, 1, 1);
-      ctx.fillRect(cxr + Math.floor(wdt / 2) - 1, y, 1, 1);
+    if (groundY + 38 < SH) {
+      ctx.fillStyle = 'rgba(216,216,222,0.35)';
+      for (let x = 4; x < SW; x += 18) ctx.fillRect(x, groundY + 38, 9, 1);
     }
-    // wet reflections: puddles under the lamps and on the driveway
+    // wet reflections: puddles under the lamps and on the road
     const puddle = (x, wdt) => {
       [[wdt, 0.14], [wdt - 6, 0.11], [wdt - 12, 0.08], [6, 0.06]].forEach(([w, aa], ri) => {
         ctx.fillStyle = `rgba(235,235,235,${aa + 0.02 * Math.sin(t * 2.1 + ri)})`;
