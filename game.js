@@ -77,7 +77,7 @@ function makeAvatarCanvas(rows, scale) {
   return cv;
 }
 
-/* Full-body suspects: 12x14 torso + 4 rows of legs. The walk frames are
+/* Full-body suspects: 12x16 body + 4 rows of legs. The walk frames are
    the same body with the legs mid-stride, so tokens actually walk. */
 const SPRITE_LEGS = {
   male: {
@@ -105,16 +105,16 @@ const AVATARS = [
     ...spriteFrames([
       '...kkkkkk...', '..kkkkkkkk..', '..kddddddk..', 'kkkkkkkkkkkk',
       '..kppppppk..', '..kpkppkpk..', '..kppppppk..', '...kkkkkk...',
-      '..kggggggk..', '.kgwwwwwwgk.', '.kgwwkkwwgk.', '..kggggggk..',
-      '..kggggggk..', '..kggggggk..'
+      '..kggggggk..', '.kgwwwwwwgk.', '.kgwkwwkwgk.', '..kggggggk..',
+      '.gkggggggkg.', '.gkggggggkg.', '..kggggggk..', '..kggggggk..'
     ], 'male') },
   { id: 'reporter', name: 'VIVIAN',
     tagline: "She\u2019d trade a secret for a byline. Anyone\u2019s.",
     ...spriteFrames([
       '...dddddd...', '..dddddddd..', '..kppppppk..', '.dkppppppkd.',
       '.dkpkppkpkd.', '.dkppppppkd.', '..dddddddd..', '..kwwwwwwk..',
-      '.kmmmmmmmmk.', 'kmkmmmmmmkmk', 'kmkmmmmmmkmk', '..kmmmmmmk..',
-      '..kmmmmmmk..', '..kmmmmmmk..'
+      '.kmmmmmmmmk.', 'kmkmmmmmmkmk', 'kmkmmmmmmkmk', '.kmmmmmmmmk.',
+      '..kmmmmmmk..', '..kmmmmmmk..', '..kmmmmmmk..', '..kmmmmmmk..'
     ], 'dress') },
   { id: 'sergeant', name: 'HOLLOWAY',
     tagline: "Twenty years on the force. He\u2019s seen this house before.",
@@ -122,39 +122,40 @@ const AVATARS = [
       '....dddd....', '..dddddddd..', '..dddddddd..', '..kppppppk..',
       '..kpkppkpk..', '..kppppppk..', '...kkkkkk...', '..kddddddk..',
       '.dkddddddkd.', '.dkdwddwdkd.', '.dkddddddkd.', '..kddddddk..',
-      '..kddddddk..', '..kddddddk..'
+      '..kddddddk..', '..kkkkkkkk..', '..kddddddk..', '..kddddddk..'
     ], 'male') },
   { id: 'widow', name: 'CORDELIA',
     tagline: "Mourning in black. Everyone knows why \u2014 or doesn\u2019t.",
     ...spriteFrames([
       '...kkkkkk...', '..kkkkkkkk..', '..kkppppkk..', '..kkppppkk..',
       '..kkpkpkpk..', '..kkppppkk..', '...kkkkkk...', '..kkkkkkkk..',
-      '.kkkkkkkkkk.', '.kkkkkkkkkk.', '..kkkkkkkk..', '..kkkkkkkk..',
-      '..kkkkkkkk..', '..kkkkkkkk..'
+      '.kkkkkkkkkk.', '.kkkmmmmkkk.', '..kkkkkkkk..', '..kkkkkkkk..',
+      '..kkkkkkkk..', '..kkkkkkkk..', '..kkkkkkkk..', '..kkkkkkkk..'
     ], 'dress') },
   { id: 'butler', name: 'BUTLER',
     tagline: "He kept this house\u2019s secrets. Now there\u2019s one more.",
     ...spriteFrames([
       '............', '...pppppp...', '..kppppppk..', '..kpkppkpk..',
       '..kppppppk..', '...kkkkkk...', '..kwwwwwwk..', '.kkwwwwwwkk.',
-      '.kkkwwwwkkk.', '..kkkkkkkk..', '..kkkkkkkk..', '..kkkkkkkk..',
-      '..kkkkkkkk..', '..kkkkkkkk..'
+      '.kkkwwwwkkk.', '..kkkkkkkk..', '.kkkkkkkkkk.', '.kkkkkkkkkk.',
+      '..kkkkkkkk..', '..kkkkkkkk..', '..kkkkkkkk..', '..kkkkkkkk..'
     ], 'male') },
   { id: 'doctor', name: 'DOCTOR',
     tagline: "He signed the death certificate. He\u2019ll sign anything.",
     ...spriteFrames([
       '...kkkkkk...', '..kssssssk..', '..kppppppk..', '..kpkppkpk..',
       '..kppppppk..', '...kkkkkk...', '..kwwwwwwk..', '.kwwwwwwwwk.',
-      '.kwwwkkwwwk.', '.kwwwkkwwwk.', '..kwwwwwwk..', '..kwwwwwwk..',
-      '..kwwwwwwk..', '..kwwwwwwk..'
+      '.kwwwkkwwwk.', '.kwwwkkwwwk.', '.kwwwwwwwwk.', '..kwwwwwwk..',
+      '..kwwwwwwk..', '..kwwwwwwk..', '..kwwwwwwk..', '..kwwwwwwk..'
     ], 'male') },
-];
-const avatarById = (id) =>
+];const avatarById = (id) =>
   AVATARS.find((a) => a.id === id) || AVATARS[0];
 
 /* ---------------- the city scene ---------------- */
 const sceneCv = $('#scene');
 const sceneCtx = sceneCv.getContext('2d');
+const joinCv = $('#scene-join');
+const joinCtx = joinCv.getContext('2d');
 const flashEl = $('#flash');
 const PX = 4; // css pixels per game pixel
 
@@ -229,6 +230,8 @@ function resizeScene() {
   SH = Math.max(80, Math.ceil(window.innerHeight / PX));
   sceneCv.width = SW;
   sceneCv.height = SH;
+  joinCv.width = SW;
+  joinCv.height = SH;
   buildCity();
 }
 
@@ -354,7 +357,95 @@ function triggerFlash() {
   if (Sound.on) Sound.thunder(rand(0.4, 1.6));
 }
 
+/* The manor hallway — the phone join/seat background. Inside the
+   house, not the rainy street: wallpaper, doors, portraits, and a
+   flickering chandelier. Quiet and dark behind the avatar picker. */
+function drawJoinScene(now) {
+  const ctx = joinCtx, t = now / 1000;
+  const wallH = Math.floor(SH * 0.72);
+  // wallpaper: alternating damask stripes
+  for (let x = 0; x < SW; x += 4) {
+    ctx.fillStyle = (x / 4) % 2 ? '#141419' : '#18181f';
+    ctx.fillRect(x, 0, 4, wallH);
+  }
+  // chair rail + wainscoting
+  ctx.fillStyle = '#3a3a42';
+  ctx.fillRect(0, wallH - 2, SW, 2);
+  ctx.fillStyle = '#101014';
+  ctx.fillRect(0, wallH - 2, SW, SH - wallH);
+  ctx.strokeStyle = '#2c2c34';
+  for (let x = 4; x < SW; x += 16) ctx.strokeRect(x + 0.5, wallH + 3.5, 12, SH - wallH - 7);
+  // floorboards
+  ctx.fillStyle = '#0a0a0d';
+  ctx.fillRect(0, SH - 12, SW, 12);
+  ctx.strokeStyle = '#1c1c22';
+  for (let x = 2; x < SW; x += 12) {
+    ctx.beginPath(); ctx.moveTo(x, SH - 12); ctx.lineTo(x, SH); ctx.stroke();
+  }
+  // three panel doors
+  for (const fx of [0.16, 0.5, 0.84]) {
+    const dw = Math.max(18, Math.floor(SW * 0.15)), dx = Math.floor(fx * SW - dw / 2);
+    const dy = Math.floor(SH * 0.16), dh = wallH - dy - 2;
+    ctx.fillStyle = '#3a3a42';
+    ctx.fillRect(dx - 2, dy - 2, dw + 4, dh + 2);
+    ctx.fillStyle = '#101014';
+    ctx.fillRect(dx, dy, dw, dh);
+    ctx.strokeStyle = '#2c2c34';
+    ctx.strokeRect(dx + 3.5, dy + 4.5, dw - 7, dh * 0.34);
+    ctx.strokeRect(dx + 3.5, dy + dh * 0.48, dw - 7, dh * 0.4);
+    ctx.fillStyle = '#a8a8b0';
+    ctx.fillRect(dx + dw - 5, dy + dh * 0.5, 2, 2);
+  }
+  // framed portraits between the doors
+  for (const fx of [0.33, 0.67]) {
+    const px = Math.floor(fx * SW) - 5, py = Math.floor(SH * 0.22);
+    ctx.fillStyle = '#55555f';
+    ctx.fillRect(px - 2, py - 2, 14, 18);
+    ctx.fillStyle = '#26262b';
+    ctx.fillRect(px, py, 10, 14);
+    ctx.fillStyle = '#d6d6da';
+    ctx.fillRect(px + 3, py + 3, 4, 4);
+    ctx.fillStyle = '#0b0b0d';
+    ctx.fillRect(px + 4, py + 4, 1, 1);
+    ctx.fillRect(px + 6, py + 4, 1, 1);
+    ctx.fillStyle = '#77777f';
+    ctx.fillRect(px + 2, py + 8, 6, 4);
+  }
+  // chandelier: chain, arms, flickering candles
+  const cx = Math.floor(SW / 2);
+  const flick = 0.55 + 0.3 * Math.sin(t * 9.3) * Math.sin(t * 2.7) + 0.15 * Math.sin(t * 23);
+  ctx.fillStyle = '#3a3a42';
+  ctx.fillRect(cx - 1, 0, 2, 12);
+  ctx.fillRect(cx - 12, 12, 24, 2);
+  ctx.fillStyle = `rgba(235,235,244,${0.07 * flick + 0.03})`;
+  ctx.fillRect(cx - 18, 14, 36, 18);
+  for (const dx of [-11, 0, 11]) {
+    ctx.fillStyle = `rgba(242,242,245,${0.75 * flick + 0.2})`;
+    ctx.fillRect(cx + dx - 1, 9, 2, 4);
+  }
+  // rug
+  ctx.fillStyle = '#1c1c22';
+  ctx.beginPath();
+  ctx.moveTo(cx, SH - 12);
+  ctx.lineTo(cx + Math.floor(SW * 0.3), SH - 5);
+  ctx.lineTo(cx, SH);
+  ctx.lineTo(cx - Math.floor(SW * 0.3), SH - 5);
+  ctx.closePath(); ctx.fill();
+  // dust motes drifting in the chandelier light
+  ctx.fillStyle = 'rgba(216,216,222,0.5)';
+  for (let i = 0; i < 10; i++) {
+    const mx = Math.floor(SW * (0.15 + 0.7 * ((i * 0.37 + t * 0.008) % 1)));
+    const my = Math.floor(SH * (0.2 + 0.45 * ((i * 0.53 + t * 0.02) % 1)));
+    ctx.fillRect(mx, my, 1, 1);
+  }
+}
+
 function drawScene(now) {
+  if (document.body.classList.contains('phone-join')) {
+    drawJoinScene(now);
+    requestAnimationFrame(drawScene);
+    return;
+  }
   const dt = clamp((now - lastT) / 1000, 0, 0.1);
   lastT = now;
   const t = now / 1000;
@@ -1920,6 +2011,8 @@ function showScreen(name) {
 }
 
 function showPhoneView(which) {
+  document.body.classList.toggle('phone-join',
+    Game.mode === 'phone' && (which === 'join' || which === 'seat'));
   $('#phone-join').classList.toggle('hidden', which !== 'join');
   $('#phone-seat').classList.toggle('hidden', which !== 'seat');
   $('#phone-game').classList.toggle('hidden', which !== 'game');
@@ -3655,19 +3748,24 @@ const WEAPONS = [
 /* 11x11 board: 3x3 rooms on a corridor grid (x=3, x=7, y=3, y=7).
    Entry tiles sit on the corridor edge; stepping on one puts you
    in the room and ends the move, exactly like the board game. */
+/* 11x11 board with rooms of different sizes: 4x2 library, 2x3 pantry
+   and card room, 4x3 billiard and hall, 3x3 the rest. Corridors
+   (every non-room tile) stay fully connected; entry tiles sit on a
+   corridor edge, and stepping on one puts you in the room and ends
+   the move, exactly like the board game. */
 const BOARD_ROOMS = [
   { id: 'study', x: 0, y: 0, w: 3, h: 3, entry: { x: 2, y: 1 } },
-  { id: 'library', x: 4, y: 0, w: 3, h: 3, entry: { x: 4, y: 1 } },
-  { id: 'pantry', x: 8, y: 0, w: 3, h: 3, entry: { x: 8, y: 1 } },
-  { id: 'card-room', x: 0, y: 4, w: 3, h: 3, entry: { x: 1, y: 4 } },
-  { id: 'billiard-room', x: 4, y: 4, w: 3, h: 3, entry: { x: 5, y: 4 } },
+  { id: 'library', x: 4, y: 0, w: 4, h: 2, entry: { x: 4, y: 1 } },
+  { id: 'pantry', x: 9, y: 0, w: 2, h: 3, entry: { x: 9, y: 1 } },
+  { id: 'card-room', x: 0, y: 4, w: 2, h: 3, entry: { x: 1, y: 4 } },
+  { id: 'billiard-room', x: 3, y: 4, w: 4, h: 3, entry: { x: 5, y: 4 } },
   { id: 'conservatory', x: 8, y: 4, w: 3, h: 3, entry: { x: 9, y: 4 } },
-  { id: 'hall', x: 0, y: 8, w: 3, h: 3, entry: { x: 1, y: 8 } },
-  { id: 'dining-room', x: 4, y: 8, w: 3, h: 3, entry: { x: 5, y: 8 } },
-  { id: 'sunroom', x: 8, y: 8, w: 3, h: 3, entry: { x: 9, y: 8 } },
+  { id: 'hall', x: 0, y: 8, w: 4, h: 3, entry: { x: 3, y: 8 } },
+  { id: 'dining-room', x: 5, y: 8, w: 3, h: 3, entry: { x: 5, y: 8 } },
+  { id: 'sunroom', x: 9, y: 8, w: 2, h: 3, entry: { x: 9, y: 8 } },
 ];
 const BOARD_STARTS = [
-  { x: 3, y: 0 }, { x: 7, y: 0 }, { x: 3, y: 10 }, { x: 7, y: 10 },
+  { x: 3, y: 0 }, { x: 8, y: 0 }, { x: 4, y: 10 }, { x: 8, y: 10 },
   { x: 0, y: 3 }, { x: 10, y: 3 },
 ];
 const boardRoomAt = (x, y) =>
@@ -4322,13 +4420,131 @@ const boardLastPos = {};
 const boardAnims = {}; // playerId -> { path, start }
 let boardLastDraw = null;
 
+/* Per-room dressing, drawn in the lower part of each room so the
+   label and the door diamond stay readable. Grayscale, pixel-simple. */
+function drawRoomDecor(ctx, r, cell) {
+  const ox = r.x * cell, oy = r.y * cell, rw = r.w * cell, rh = r.h * cell;
+  const cx = ox + rw / 2, by = oy + rh * 0.52; // decor baseline
+  ctx.strokeStyle = '#55555f';
+  ctx.fillStyle = '#77777f';
+  ctx.lineWidth = 1;
+  const rect = (x, y, w, h) => { ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); };
+  const dot = (x, y, s) => { ctx.fillRect(x - s / 2, y - s / 2, s, s); };
+  switch (r.id) {
+    case 'study': // desk + safe
+      rect(cx - rw * 0.28, by + 8, rw * 0.56, 7);
+      rect(cx + rw * 0.34, by + 2, 9, 9);
+      dot(cx + rw * 0.34 + 4, by + 6, 2);
+      break;
+    case 'library': // a shelf of books along the lower wall
+      for (let i = 0; i < Math.max(4, Math.floor(rw / 9)); i++) {
+        const x = ox + 6 + i * 9;
+        ctx.fillRect(x, by + 6 - (i % 3), 4, 12 + (i % 3));
+      }
+      rect(ox + 4, by + 18, rw - 8, 2);
+      break;
+    case 'pantry': // jars on a shelf
+      for (let i = 0; i < 3; i++) {
+        const x = ox + rw * (0.18 + i * 0.32);
+        rect(x, by + 6, 9, 12);
+        ctx.fillRect(x + 1, by + 4, 7, 2);
+      }
+      rect(ox + 4, by + 18, rw - 8, 2);
+      break;
+    case 'card-room': // table + four chairs
+      rect(cx - rw * 0.32, by + 6, rw * 0.64, 9);
+      for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        ctx.fillRect(cx + dx * rw * 0.4 - 3, by + 6 + dy * 8 - 3, 6, 6);
+      }
+      break;
+    case 'billiard-room': // pool table with corner pockets
+      rect(cx - rw * 0.36, by + 4, rw * 0.72, 13);
+      for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+        dot(cx + dx * (rw * 0.36 - 2), by + 4 + (dy < 0 ? 1 : 12), 3);
+      }
+      dot(cx, by + 10, 2);
+      break;
+    case 'conservatory': // round window + plant pots
+      ctx.beginPath(); ctx.arc(cx, by + 9, 8, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - 8, by + 9); ctx.lineTo(cx + 8, by + 9);
+      ctx.moveTo(cx, by + 1); ctx.lineTo(cx, by + 17);
+      ctx.stroke();
+      for (const dx of [-1, 1]) {
+        ctx.beginPath();
+        ctx.moveTo(cx + dx * (rw / 2 - 8), by + 16);
+        ctx.lineTo(cx + dx * (rw / 2 - 4), by + 6);
+        ctx.lineTo(cx + dx * (rw / 2 - 10), by + 6);
+        ctx.closePath(); ctx.fill();
+      }
+      break;
+    case 'hall': // coat rack + runner
+      ctx.beginPath(); ctx.moveTo(ox + rw * 0.25, by + 18); ctx.lineTo(ox + rw * 0.25, by + 2); ctx.stroke();
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(ox + rw * 0.25, by + 5 + i * 5); ctx.lineTo(ox + rw * 0.25 - 4, by + 3 + i * 5); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(ox + rw * 0.25, by + 5 + i * 5); ctx.lineTo(ox + rw * 0.25 + 4, by + 3 + i * 5); ctx.stroke();
+      }
+      rect(ox + rw * 0.55, by + 12, rw * 0.38, 4); // runner
+      break;
+    case 'dining-room': // long table + plates
+      rect(cx - rw * 0.34, by + 6, rw * 0.68, 8);
+      for (let i = 0; i < 3; i++) {
+        ctx.beginPath();
+        ctx.arc(cx + (i - 1) * rw * 0.22, by + 10, 3, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      break;
+    case 'sunroom': // round window, curtains drawn
+      ctx.beginPath(); ctx.arc(cx, by + 9, 8, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - 8, by + 9); ctx.lineTo(cx + 8, by + 9);
+      ctx.moveTo(cx, by + 1); ctx.lineTo(cx, by + 17);
+      ctx.stroke();
+      for (const dx of [-1, 1]) {
+        for (let i = 0; i < 4; i++) ctx.fillRect(cx + dx * (rw / 2 - 6) + (i % 2 ? 1 : 0), by + 2 + i * 4, 3, 3);
+      }
+      break;
+  }
+}
+
+/* The board, drawn. A camera eases toward the player whose turn it
+   is (zoom 1.12, clamped so the manor always fills the canvas), so
+   the action glides between turns instead of cutting. Tokens walk
+   along their path with stride-synced frames and a step bob. */
+const boardFx = {}; // playerId -> time a room-entry ring started
 function drawBoard(cv, s, c, opts) {
   if (!cv || !s || !s.case) return;
   boardLastDraw = { cv, s, c, opts: opts || {} };
   const ctx = cv.getContext('2d');
-  const cell = cv.width / 11;
+  const W = cv.width, H = cv.height;
+  const cell = W / 11;
+  // --- camera: ease toward the current player ---
+  const curP = s.players[s.case.turn];
+  // Full manor on the corridor; zoom in on the room when the current
+  // player is inside one, so suggestions and refutations get a close-up.
+  const camScale = curP && curP.room ? 1.16 : 1;
+  const maxPan = W * (camScale - 1) / 2;
+  let tx = 0, ty = 0;
+  if (curP && curP.pos) {
+    tx = clamp((curP.pos.x + 0.5) * cell - W / 2, -maxPan, maxPan);
+    ty = clamp((curP.pos.y + 0.5) * cell - H / 2, -maxPan, maxPan);
+  }
+  if (!cv._cam) cv._cam = { x: tx, y: ty, scale: camScale };
+  const cam = cv._cam;
+  const camDist = Math.hypot(tx - cam.x, ty - cam.y);
+  if (camDist > 0.4 || Math.abs(camScale - cam.scale) > 0.005) {
+    cam.x += (tx - cam.x) * 0.07; cam.y += (ty - cam.y) * 0.07;
+    cam.scale += (camScale - cam.scale) * 0.06;
+  } else { cam.x = tx; cam.y = ty; cam.scale = camScale; }
+  cv._camDrawn = { x: cam.x, y: cam.y, scale: cam.scale, width: W, height: H };
   ctx.fillStyle = '#0a0a0d';
-  ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  ctx.translate(W / 2, H / 2);
+  ctx.scale(cam.scale, cam.scale);
+  ctx.translate(-W / 2 - cam.x, -H / 2 - cam.y);
   // corridors: checkerboard stone
   for (let y = 0; y < 11; y++) {
     for (let x = 0; x < 11; x++) {
@@ -4347,6 +4563,7 @@ function drawBoard(cv, s, c, opts) {
     ctx.strokeStyle = '#77777f';
     ctx.lineWidth = 2;
     ctx.strokeRect(r.x * cell + 1, r.y * cell + 1, r.w * cell - 2, r.h * cell - 2);
+    drawRoomDecor(ctx, r, cell);
     // Short board labels: the full names overflow a 3-cell room.
     const SHORT = { study: 'STUDY', library: 'LIBRARY', pantry: 'PANTRY', 'card-room': 'CARD ROOM',
       'billiard-room': 'BILLIARD', conservatory: 'CONSERVATORY', hall: 'HALL',
@@ -4391,32 +4608,38 @@ function drawBoard(cv, s, c, opts) {
       boardLastPos[p.id] = { x: p.pos.x, y: p.pos.y };
     }
   }
-  let anyAnim = false;
+  let anyAnim = camDist > 0.4 || Math.abs(camScale - cam.scale) > 0.005;
   for (const p of s.players) {
     if (!p.pos) continue;
     let disp = { x: p.pos.x, y: p.pos.y };
-    let moving = false;
+    let moving = false, bob = 0, strideFrac = 0;
     const anim = boardAnims[p.id];
     if (anim) {
       const elapsed = performance.now() - anim.start;
-      const segMs = 130;
+      const segMs = 140;
       const seg = Math.min(anim.path.length - 2, Math.floor(elapsed / segMs));
-      const frac = Math.min(1, (elapsed - seg * segMs) / segMs);
+      const raw = Math.min(1, (elapsed - seg * segMs) / segMs);
+      // ease each step in and out: a step, a settle, a step
+      strideFrac = raw;
+      const frac = raw < 0.5 ? 2 * raw * raw : 1 - Math.pow(-2 * raw + 2, 2) / 2;
       const a = anim.path[seg], b = anim.path[seg + 1] || a;
       disp = { x: a.x + (b.x - a.x) * frac, y: a.y + (b.y - a.y) * frac };
+      bob = -2 * Math.sin(raw * Math.PI);
       moving = true;
-      if (elapsed >= (anim.path.length - 1) * segMs) delete boardAnims[p.id];
-      else anyAnim = true;
+      if (elapsed >= (anim.path.length - 1) * segMs) {
+        delete boardAnims[p.id];
+        if (p.room) boardFx[p.id] = performance.now(); // room-entry ring
+      } else anyAnim = true;
     }
     const sameTile = (byTile[tileKey(Math.round(disp.x), Math.round(disp.y))] || 0);
     byTile[tileKey(Math.round(disp.x), Math.round(disp.y))] = sameTile + 1;
     const ox = sameTile ? (sameTile - 1) * 8 - 4 : 0;
     const av = avatarById(p.avatar);
-    const rows = moving && av.walk ? av.walk[Math.floor(performance.now() / 130) % 2] : av.rows;
-    const scale = 2; // 24x36 sprite in a 30-36px cell: feet on the tile, head intact
+    const rows = moving && av.walk ? av.walk[strideFrac < 0.5 ? 0 : 1] : av.rows;
+    const scale = 2; // 24x40 sprite in a 30-36px cell: feet on the tile, head intact
     const w = rows[0].length * scale, h = rows.length * scale;
     const px = (disp.x + 0.5) * cell - w / 2 + ox;
-    const py = Math.max(0, (disp.y + 1) * cell - h + 2); // top row: never clip the head
+    const py = Math.max(0, (disp.y + 1) * cell - h + 2 + bob); // top row: never clip the head
     ctx.save();
     if (p.eliminated) ctx.globalAlpha = 0.35;
     drawSprite(ctx, rows, px, py, scale);
@@ -4435,7 +4658,22 @@ function drawBoard(cv, s, c, opts) {
       ctx.moveTo(cx + 8, cy - 8); ctx.lineTo(cx - 8, cy + 8);
       ctx.stroke();
     }
+    // room-entry ring: a diamond opens around the newcomer and fades
+    if (boardFx[p.id]) {
+      const age = performance.now() - boardFx[p.id];
+      if (age < 650) {
+        const r = 8 + (age / 650) * 18;
+        ctx.strokeStyle = 'rgba(242,242,245,' + (1 - age / 650).toFixed(2) + ')';
+        ctx.lineWidth = 2;
+        const cx = (p.pos.x + 0.5) * cell, cy = (p.pos.y + 0.5) * cell;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r, cy);
+        ctx.closePath(); ctx.stroke();
+        if (age < 650) anyAnim = true;
+      } else delete boardFx[p.id];
+    }
   }
+  ctx.restore();
   if (anyAnim && !drawBoard._running) {
     drawBoard._running = true;
     requestAnimationFrame(() => {
@@ -6588,8 +6826,14 @@ function initPhone() {
       if (s && s.case && s.phase === 'play' && !s.case.pending) {
         const cur = s.players[s.case.turn];
         const rect = e.target.getBoundingClientRect();
-        const x = Math.floor((e.clientX - rect.left) / rect.width * 11);
-        const y = Math.floor((e.clientY - rect.top) / rect.height * 11);
+        // Undo the camera zoom/pan so taps land on the right tile.
+        const cam = e.target._camDrawn || { x: 0, y: 0, scale: 1, width: e.target.width, height: e.target.height };
+        const cx = (e.clientX - rect.left) * (cam.width / rect.width);
+        const cy = (e.clientY - rect.top) * (cam.height / rect.height);
+        const wx = (cx - cam.width / 2) / cam.scale + cam.width / 2 + cam.x;
+        const wy = (cy - cam.height / 2) / cam.scale + cam.height / 2 + cam.y;
+        const x = Math.floor(wx / (cam.width / 11));
+        const y = Math.floor(wy / (cam.height / 11));
         if (cur && cur.id === Net.myId && s.case.rolled && s.case.stepsLeft > 0 &&
             boardReachable(cur.pos, s.case.stepsLeft).has(x + ',' + y)) {
           sendMove(x, y);
