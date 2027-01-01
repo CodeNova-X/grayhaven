@@ -170,8 +170,7 @@ const PX = 4; // css pixels per game pixel
 let SW = 0, SH = 0; // scene size in game pixels
 let farBuildings = [], nearBuildings = [];
 let drops = [], fogs = [], splashes = [];
-let lampX = 0, figX = 0, groundY = 0;
-let figDir = 1; // the umbrella figure paces the street, lamp to lamp
+let lampX = 0, groundY = 0;
 let carX = -60, carSpeed = 0, carNext = rand(6, 14); // next passing car
 let horrorDrops = []; // heavier rain, lobby only
 /* The grounds sequence: lobby (cars drop guests off, they wander),
@@ -232,7 +231,6 @@ function buildCity() {
   }
 
   lampX = Math.floor(SW * 0.72);
-  figX = lampX - 16;
   groundY = Math.floor(SH * 0.70); // foreground road is 30% of the frame
 
   const count = Math.floor((SW * SH) / 850);
@@ -324,32 +322,6 @@ function drawMoon(ctx) {
   ctx.fillStyle = '#c9c9c9';
   ctx.fillRect(cx - 2, cy + r - 1, 8, 1);
 }
-function drawFigure(ctx, t) {
-  const fx = figX, gy = groundY;
-  const ink = '#050507', rim = '#23232b';
-  const stride = Math.sin(t * 6) > 0; // legs alternate with the pace
-  const bob = stride ? 0 : 1;
-
-  // umbrella
-  ctx.fillStyle = ink;
-  ctx.fillRect(fx - 5, gy - 17 - bob, 12, 2);
-  ctx.fillRect(fx - 4, gy - 18 - bob, 10, 1);
-  ctx.fillRect(fx - 3, gy - 19 - bob, 8, 1);
-  ctx.fillStyle = rim; // rim light
-  ctx.fillRect(fx + 6, gy - 17 - bob, 1, 2);
-  // pole
-  ctx.fillStyle = ink;
-  ctx.fillRect(fx + 1, gy - 15 - bob, 1, 8);
-  // head + coat + legs (one leg lifts per stride)
-  ctx.fillRect(fx - 2, gy - 9 - bob, 3, 3);
-  ctx.fillRect(fx - 2, gy - 6 - bob, 6, 4);
-  ctx.fillStyle = rim;
-  ctx.fillRect(fx + 3, gy - 6 - bob, 1, 4);
-  ctx.fillStyle = ink;
-  ctx.fillRect(fx - 1, gy - 2, 1, stride ? 2 : 1);
-  ctx.fillRect(fx + 1, gy - 2, 1, stride ? 1 : 2);
-}
-
 function drawCar(ctx) {
   if (carSpeed === 0) return;
   const x = Math.floor(carX), gy = groundY;
@@ -662,9 +634,14 @@ function drawFogParticles(ctx, dt, scale) {
   ctx.globalAlpha = 1;
 }
 function drawFence(ctx, gateLeft, gateRight) {
-  // substantial brick wall, iron spikes on top — the grounds' boundary
+  // Substantial brick wall, iron spikes on top — the grounds' boundary.
+  // Drawn symmetrically about the gate: the same piers, mirrored, on
+  // both sides, and brick joints / spikes on one global grid.
   const gy = groundY, wallTop = gy - 32;
-  const segment = (x0, x1) => {
+  const leftPiers = [];
+  for (let px = 22; px < gateLeft - 3; px += 44) leftPiers.push(px);
+  const rightPiers = leftPiers.map((px) => SW - px - 4).sort((a, b) => a - b);
+  const segment = (x0, x1, piers) => {
     if (x1 <= x0) return;
     ctx.fillStyle = '#262626'; ctx.fillRect(x0, wallTop, x1 - x0, gy - wallTop);
     ctx.fillStyle = '#0a0a0a';
@@ -672,28 +649,32 @@ function drawFence(ctx, gateLeft, gateRight) {
     let row = 0;
     for (let y = wallTop; y < gy; y += 3, row++) {
       const off = row % 2 ? 3 : 0;
-      for (let x = x0 + off + 6; x < x1 - 1; x += 12) ctx.fillRect(x, y, 1, Math.min(3, gy - y));
+      for (let x = off + 6; x < x1; x += 12) {
+        if (x >= x0) ctx.fillRect(x, y, 1, Math.min(3, gy - y));
+      }
     }
     // cap course
     ctx.fillStyle = '#4a4a4a'; ctx.fillRect(x0, wallTop - 2, x1 - x0, 2);
     ctx.fillStyle = '#777777'; ctx.fillRect(x0, wallTop - 2, x1 - x0, 1);
     ctx.fillStyle = '#0d0d0d'; ctx.fillRect(x0, gy - 2, x1 - x0, 2);
-    // stone piers breaking the wall into bays
-    for (let px = x0 + 22; px < x1 - 3; px += 44) {
+    // stone piers breaking the wall into bays (mirrored left/right)
+    for (const px of piers) {
+      if (px < x0 || px + 4 > x1) continue;
       ctx.fillStyle = '#3d3d3d'; ctx.fillRect(px, wallTop - 2, 4, gy - wallTop + 2);
       ctx.fillStyle = '#0d0d0d'; ctx.fillRect(px + 3, wallTop - 2, 1, gy - wallTop + 2);
       ctx.fillStyle = '#555555'; ctx.fillRect(px - 1, wallTop - 4, 6, 2);
     }
-    // iron spikes on top
+    // iron spikes on top, on the global grid so both sides line up
     ctx.fillStyle = '#050505';
-    for (let x = x0 + 2; x < x1 - 1; x += 5) {
+    for (let x = 2; x < x1; x += 5) {
+      if (x < x0) continue;
       ctx.fillRect(x, wallTop - 9, 1, 7);
       ctx.fillRect(x - 1, wallTop - 8, 1, 1); ctx.fillRect(x + 1, wallTop - 8, 1, 1);
       ctx.fillRect(x, wallTop - 10, 1, 1);
     }
   };
-  segment(0, gateLeft);
-  segment(gateRight, SW);
+  segment(0, gateLeft, leftPiers);
+  segment(gateRight, SW, rightPiers);
 }
 function drawGate(ctx, open) {
   const cx = Math.floor(SW * 0.5), gw = Math.floor(SW * 0.24);
@@ -896,33 +877,39 @@ function updateArrivals(dt, t) {
   }
 }
 function drawArrivalCars(ctx, t) {
+  // Cars sit ON the road, big and close to the viewer (base at
+  // groundY + 24, drawn at 2x), not tucked up against the sidewalk.
+  const baseY = groundY + 24;
   for (const a of Scene.arrivals) {
     if (a.state === 'alight') {
-      // the passenger steps out while the car idles
+      // the passenger steps out, big, feet below the sidewalk line
       const frame = Math.sin(t * 6) > 0 ? avatarById(a.avatar).walk[0] : avatarById(a.avatar).walk[1];
-      drawSprite(ctx, frame, Math.floor(a.target + a.dir * 8), groundY - 16, 1);
+      drawSprite(ctx, frame, Math.floor(a.target + a.dir * 16), baseY - 40, 2);
     }
     ctx.save();
-    ctx.translate(Math.floor(a.x), 0);
-    if (a.dir < 0) ctx.scale(-1, 1), ctx.translate(-22, 0);
+    ctx.translate(Math.floor(a.x), baseY);
+    if (a.dir < 0) { ctx.scale(-2, 2); ctx.translate(-22, 0); } else ctx.scale(2, 2);
     ctx.fillStyle = '#0d0d10';
-    ctx.fillRect(0, groundY - 5, 22, 4);
-    ctx.fillRect(5, groundY - 8, 11, 3);
+    ctx.fillRect(0, -5, 22, 4);
+    ctx.fillRect(5, -8, 11, 3);
     ctx.fillStyle = '#1c1c22';
-    ctx.fillRect(6, groundY - 7, 4, 2);
-    ctx.fillRect(12, groundY - 7, 4, 2);
+    ctx.fillRect(6, -7, 4, 2);
+    ctx.fillRect(12, -7, 4, 2);
     ctx.fillStyle = '#050507';
-    ctx.fillRect(3, groundY - 2, 4, 2);
-    ctx.fillRect(15, groundY - 2, 4, 2);
+    ctx.fillRect(3, -2, 4, 2);
+    ctx.fillRect(15, -2, 4, 2);
     ctx.fillStyle = 'rgba(240,240,248,0.9)';
-    ctx.fillRect(21, groundY - 4, 1, 1);
+    ctx.fillRect(21, -4, 1, 1);
     ctx.restore();
   }
+  // joined detectives wander the foreground, 2x, feet on the road —
+  // below the sidewalk's top line, not standing on the wall.
   for (const w of Scene.walkers) {
     const frame = Math.sin(t * 6 + w.x * 0.3) > 0 ? avatarById(w.avatar).walk[0] : avatarById(w.avatar).walk[1];
-    drawSprite(ctx, frame, Math.floor(w.x), groundY - 16, 1);
+    drawSprite(ctx, frame, Math.floor(w.x), baseY - 40, 2);
   }
 }
+
 function drawScene(now) {
   if (document.body.classList.contains('phone-join')) {
     drawJoinScene(now);
@@ -998,7 +985,7 @@ function drawScene(now) {
     for (const [fx, h, flip, drop] of [
       [0.03, 0.15, 1, 12], [0.09, 0.11, -1, 5], [0.15, 0.19, 1, 22], [0.21, 0.10, -1, 4],
       [0.27, 0.16, 1, 16], [0.33, 0.12, -1, 8], [0.38, 0.18, 1, 20], [0.64, 0.11, -1, 6],
-      [0.70, 0.17, 1, 18], [0.76, 0.12, -1, 7], [0.82, 0.20, 1, 24], [0.89, 0.11, -1, 5],
+      [0.70, 0.17, 1, 18], [0.76, 0.12, -1, 7], [0.82, 0.20, 1, 24], [0.45, 0.12, 1, 10], [0.58, 0.13, -1, 9], [0.89, 0.11, -1, 5],
       [0.95, 0.16, 1, 14],
     ]) {
       drawBareTree(ctx, Math.floor(SW * fx), Math.floor(SH * h), flip, hy + drop);
@@ -1011,8 +998,8 @@ function drawScene(now) {
     // itself is drawn later and occludes their trunks, as it should.
     if (inLobby) {
       for (const [fx, h, flip, baseOff] of [
-        [0.07, 0.30, 1, 0], [0.16, 0.18, 1, -8], [0.24, 0.21, 1, -12], [0.33, 0.15, 1, -20],
-        [0.67, 0.15, -1, -20], [0.76, 0.21, -1, -12], [0.84, 0.18, -1, -8], [0.92, 0.30, -1, 0],
+        [0.07, 0.30, 1, 0], [0.12, 0.17, 1, -6], [0.16, 0.18, 1, -8], [0.24, 0.21, 1, -12], [0.33, 0.15, 1, -20],
+        [0.67, 0.15, -1, -20], [0.76, 0.21, -1, -12], [0.84, 0.18, -1, -8], [0.88, 0.17, -1, -6], [0.92, 0.30, -1, 0],
       ]) {
         drawBareTree(ctx, Math.floor(SW * fx), Math.floor(SH * h), flip, groundY + baseOff);
       }
@@ -1028,16 +1015,10 @@ function drawScene(now) {
     for (let x = 10; x < SW; x += 20) ctx.fillRect(x, groundY + 1, 1, 10);
     ctx.fillStyle = '#333333';
     for (let x = 5; x < SW; x += 20) ctx.fillRect(x, groundY + 1, 1, 2);
-    // asphalt: flat courses with only horizontal seams — no brick joints.
-    const courses = [20, 28, 37, 47, 54];
-    let prev = groundY + 12;
-    courses.forEach((off, ci) => {
-      const y0 = Math.min(SH, groundY + off);
-      ctx.fillStyle = ci % 2 ? '#161616' : '#1c1c1c';
-      ctx.fillRect(0, prev, SW, Math.max(1, y0 - prev));
-      ctx.fillStyle = '#2e2e2e'; ctx.fillRect(0, prev, SW, 1);
-      prev = y0;
-    });
+    // one flat asphalt surface below the sidewalk — no striped courses,
+    // just a single faint seam where the road meets the bottom edge.
+    ctx.fillStyle = '#1a1a1a'; ctx.fillRect(0, groundY + 12, SW, SH - groundY - 12);
+    ctx.fillStyle = '#242424'; ctx.fillRect(0, groundY + 12, SW, 1);
     // the road runs straight across the bottom, edge to edge:
     // a dashed centre line, like any street.
     const cxr = Math.floor(SW * 0.5);
@@ -1045,24 +1026,21 @@ function drawScene(now) {
       ctx.fillStyle = 'rgba(216,216,222,0.35)';
       for (let x = 4; x < SW; x += 18) ctx.fillRect(x, groundY + 38, 9, 1);
     }
-    // wet reflections: puddles under the lamps and on the road
+    // wet patches under the lamps and in front of the gate: flat, wide
+    // and shallow — a wet sheen on the road, not a stacked triangle.
     const puddle = (x, wdt) => {
-      [[wdt, 0.14], [wdt - 6, 0.11], [wdt - 12, 0.08], [6, 0.06]].forEach(([w, aa], ri) => {
-        ctx.fillStyle = `rgba(235,235,235,${aa + 0.02 * Math.sin(t * 2.1 + ri)})`;
-        ctx.fillRect(x - Math.floor(w / 2), groundY + 14 + ri * 3, w, 2);
-      });
+      ctx.fillStyle = `rgba(235,235,235,${0.10 + 0.02 * Math.sin(t * 2.1)})`;
+      ctx.fillRect(x - Math.floor(wdt / 2), groundY + 20, wdt, 2);
+      ctx.fillStyle = `rgba(235,235,235,${0.06 + 0.015 * Math.sin(t * 2.1 + 1)})`;
+      ctx.fillRect(x - Math.floor(wdt / 2) + 3, groundY + 23, Math.max(4, wdt - 6), 1);
     };
-    puddle(Math.floor(SW * 0.20), 26);
-    puddle(Math.floor(SW * 0.76), 26);
-    puddle(cxr, 30);
+    puddle(Math.floor(SW * 0.20), 28);
+    puddle(Math.floor(SW * 0.80), 28);
+    puddle(cxr, 32);
     ctx.globalAlpha = Scene.fade;
     if (inLobby) {
-      figX += figDir * 2.4 * dt;
-      if (figX < SW * 0.25) { figX = SW * 0.25; figDir = 1; }
-      if (figX > SW * 0.85) { figX = SW * 0.85; figDir = -1; }
       drawBareTree(ctx, 4, Math.floor(SH * 0.62), 1);
       drawBareTree(ctx, SW - 9, Math.floor(SH * 0.58), -1);
-      drawFigure(ctx, t);
       drawWatcher(ctx, t); drawRats(ctx, t); drawWraith(ctx, t);
       const gw = Math.floor(SW * 0.24);
       drawFence(ctx, Math.floor(SW * 0.5) - gw / 2 - 12, Math.floor(SW * 0.5) + gw / 2 + 12);
@@ -1075,23 +1053,28 @@ function drawScene(now) {
       }
       updateArrivals(dt, t);
       drawArrivalCars(ctx, t);
-      // lamp posts stand in front of the wall, nearest the viewer
-      drawLampPost(ctx, t, Math.floor(SW * 0.20));
-      drawLampPost(ctx, t, Math.floor(SW * 0.76));
+      // lamp posts stand in front of the wall, mirrored about the gate
+      drawLampPost(ctx, t, Math.floor(SW * 0.50 - SW * 0.30));
+      drawLampPost(ctx, t, Math.floor(SW * 0.50 + SW * 0.30));
     }
     ctx.globalAlpha = 1;
   }
   ctx.restore();
 
-  // rain, with little rings where drops land
+  // rain, with water rings where drops land — splashes keep the y
+  // they landed at, so they bloom across the sidewalk and the road
+  // in front of the wall, not just on one line at the wall's base.
+  const splashAt = (d) => {
+    if (splashes.length < 70 && Math.random() < 0.55) {
+      splashes.push({ x: d.x, y: Math.min(SH - 2, Math.max(groundY + 2, d.y)), r: 1, a: 0.5 });
+    }
+  };
   ctx.fillStyle = '#c8c8d2';
   for (const d of drops) {
     d.y += d.v * dt;
     d.x += d.v * dt * 0.16;
-    if (d.y > groundY + 4 || d.x > SW + 8) {
-      if (d.y > groundY + 4 && splashes.length < 40 && Math.random() < 0.3) {
-        splashes.push({ x: d.x, r: 1, a: 0.3 });
-      }
+    if (d.y > groundY + 2 || d.x > SW + 8) {
+      if (d.y > groundY + 2) splashAt(d);
       Object.assign(d, makeDrop(false));
     }
     ctx.globalAlpha = d.a * (manorOnly ? 0.5 : 1);
@@ -1100,20 +1083,24 @@ function drawScene(now) {
   ctx.globalAlpha = 1;
   if (splashes.length) {
     for (const s of splashes) {
-      s.r += 16 * dt;
-      s.a *= Math.exp(-dt * 4);
+      s.r += 26 * dt;
+      s.a *= Math.exp(-dt * 3.2);
       ctx.globalAlpha = Math.max(0, s.a);
       ctx.fillStyle = '#c8c8d2';
-      ctx.fillRect(Math.floor(s.x - s.r), groundY + 2, Math.max(1, Math.round(s.r * 2)), 1);
+      ctx.fillRect(Math.floor(s.x - s.r), Math.floor(s.y), Math.max(1, Math.round(s.r * 2)), 1);
+      ctx.fillRect(Math.floor(s.x - s.r * 0.55), Math.floor(s.y) - 1, Math.max(1, Math.round(s.r * 1.1)), 1);
     }
-    splashes = splashes.filter((s) => s.a > 0.03);
+    splashes = splashes.filter((s) => s.a > 0.03 && s.r < 9);
     ctx.globalAlpha = 1;
   }
   if (inLobby && !manorOnly) {
     ctx.fillStyle = '#c8c8d2';
     for (const d of horrorDrops) {
       d.y += d.v * 1.3 * dt; d.x += d.v * dt * 0.16;
-      if (d.y > groundY + 4 || d.x > SW + 8) Object.assign(d, makeDrop(false));
+      if (d.y > groundY + 2 || d.x > SW + 8) {
+        if (d.y > groundY + 2) splashAt(d);
+        Object.assign(d, makeDrop(false));
+      }
       ctx.globalAlpha = 0.4 * Scene.fade;
       ctx.fillRect(Math.floor(d.x), Math.floor(d.y), 1, d.len + 1);
     }
@@ -1357,6 +1344,14 @@ const Sound = {
   },
 
   setOn(v) {
+    // Phones are effects-only: no sound button, no music, no rain bed,
+    // no voice. The first tap just unlocks the audio context so the
+    // click / dice / refute effects can play.
+    if (typeof Game !== 'undefined' && Game.mode === 'phone') {
+      this.on = !!v;
+      if (v) { this.ensure(); this.resume(); }
+      return this.on;
+    }
     this.on = v;
     if (v) {
       if (!this.startRain()) this.on = false;
@@ -1816,6 +1811,7 @@ const Track = {
    'code' is the procedural WebAudio loop; 'track' is the recorded
    instrumental. Both run forever; the choice is remembered between visits. */
 function startMusic() {
+  if (Game.mode === 'phone') return; // phones never play music
   if (Game.musicMode === 'track') {
     if (!Track.start()) Music.start();
     return;
@@ -2611,6 +2607,8 @@ function showScreen(name) {
 }
 
 function showPhoneView(which) {
+  document.body.classList.toggle('phone-paper',
+    Game.mode === 'phone' && which === 'join');
   document.body.classList.toggle('phone-join',
     Game.mode === 'phone' && (which === 'join' || which === 'seat'));
   $('#phone-join').classList.toggle('hidden', which !== 'join');
@@ -7278,7 +7276,7 @@ function cycleVoice() {
 
 function syncSoundButtons(text) {
   const label = text || 'SOUND: ' + (Sound.on ? 'ON' : 'OFF');
-  for (const sel of ['#btn-sound', '#btn-sound-game', '#btn-sound-phone']) {
+  for (const sel of ['#btn-sound', '#btn-sound-game']) {
     const el = $(sel);
     if (el) el.textContent = label;
   }
@@ -7640,7 +7638,7 @@ function init() {
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       stopMusic();
-    } else if (Sound.on) {
+    } else if (Sound.on && Game.mode !== 'phone') {
       startMusic();
     }
   });
