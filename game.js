@@ -2317,21 +2317,11 @@ function renderLobby() {
     nm.className = 'slot-name';
     nm.textContent = p.name;
     row.appendChild(nm);
-    if (p.isBot) {
-      const tag = document.createElement('div');
-      tag.className = 'ptag'; tag.textContent = 'BOT';
-      row.appendChild(tag);
-    }
-    if (p.id === Net.myId) {
-      const tag = document.createElement('div');
-      tag.className = 'ptag'; tag.textContent = 'YOU';
-      row.appendChild(tag);
-    }
     if (Game.isHost) {
       const rm = document.createElement('button');
       rm.className = 'foot-btn rm';
       rm.type = 'button';
-      rm.textContent = 'REMOVE';
+      rm.textContent = '\u2715';
       rm.title = 'Remove ' + p.name + ' from the lobby';
       rm.addEventListener('click', () => removePlayer(p.id));
       row.appendChild(rm);
