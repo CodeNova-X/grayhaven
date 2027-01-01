@@ -995,6 +995,13 @@ function drawScene(now) {
     ctx.fillRect(0, hedgeY, Math.floor(SW * 0.5) - 14, 1);
     ctx.fillRect(Math.floor(SW * 0.5) + 14, hedgeY, SW - Math.floor(SW * 0.5) - 14, 1);
     drawMansion(ctx, t);
+    // more trees behind the wall, kept clear of the mansion's face
+    if (inLobby) {
+      drawBareTree(ctx, Math.floor(SW * 0.07), Math.floor(SH * 0.30), 1);
+      drawBareTree(ctx, Math.floor(SW * 0.26), Math.floor(SH * 0.20), 1);
+      drawBareTree(ctx, Math.floor(SW * 0.74), Math.floor(SH * 0.20), -1);
+      drawBareTree(ctx, Math.floor(SW * 0.92), Math.floor(SH * 0.30), -1);
+    }
   }
   if (!manorOnly) {
     // foreground: sidewalk band in front of the wall, then a cobbled road
