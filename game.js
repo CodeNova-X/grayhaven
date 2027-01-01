@@ -985,21 +985,25 @@ function drawScene(now) {
     ctx.fillStyle = '#333333';
     ctx.fillRect(0, hedgeY, Math.floor(SW * 0.5) - 14, 1);
     ctx.fillRect(Math.floor(SW * 0.5) + 14, hedgeY, SW - Math.floor(SW * 0.5) - 14, 1);
-    // distant trees rooted ON the horizon line, behind the mansion.
-    // Nearer ones are taller, farther ones shorter and sparser.
-    const horizonY = groundY - 26;
-    for (const [fx, h, flip] of [[0.05, 0.20, 1], [0.13, 0.12, -1], [0.21, 0.17, 1], [0.30, 0.11, -1], [0.36, 0.14, 1], [0.68, 0.12, -1], [0.76, 0.18, 1], [0.85, 0.11, -1], [0.94, 0.16, 1]]) {
-      drawBareTree(ctx, Math.floor(SW * fx), Math.floor(SH * h), flip, horizonY);
+    // Distant trees rooted ON the horizon line (hy, the same line the
+    // mansion stands on), behind the house. Distance reads as height:
+    // tall ones near the horizon's front, short ones far behind.
+    for (const [fx, h, flip] of [[0.04, 0.13, 1], [0.11, 0.19, -1], [0.19, 0.10, 1], [0.27, 0.16, -1], [0.35, 0.11, 1], [0.69, 0.12, -1], [0.77, 0.17, 1], [0.86, 0.10, -1], [0.94, 0.15, 1]]) {
+      drawBareTree(ctx, Math.floor(SW * fx), Math.floor(SH * h), flip, hy);
     }
     drawMansion(ctx, t);
-    // more trees behind the wall, kept clear of the mansion's face
+    // Mid-distance trees behind the wall, clear of the mansion's face.
+    // Each has its own base: baseY 0 sits at the wall (nearest, tallest),
+    // negative offsets lift the root higher on the ground plane, so the
+    // tree reads as standing farther away and is drawn shorter. The wall
+    // itself is drawn later and occludes their trunks, as it should.
     if (inLobby) {
-      drawBareTree(ctx, Math.floor(SW * 0.07), Math.floor(SH * 0.30), 1);
-      drawBareTree(ctx, Math.floor(SW * 0.26), Math.floor(SH * 0.20), 1);
-      drawBareTree(ctx, Math.floor(SW * 0.35), Math.floor(SH * 0.15), 1);
-      drawBareTree(ctx, Math.floor(SW * 0.67), Math.floor(SH * 0.15), -1);
-      drawBareTree(ctx, Math.floor(SW * 0.74), Math.floor(SH * 0.20), -1);
-      drawBareTree(ctx, Math.floor(SW * 0.92), Math.floor(SH * 0.30), -1);
+      for (const [fx, h, flip, baseOff] of [
+        [0.07, 0.30, 1, 0], [0.24, 0.21, 1, -12], [0.33, 0.15, 1, -20],
+        [0.67, 0.15, -1, -20], [0.76, 0.21, -1, -12], [0.92, 0.30, -1, 0],
+      ]) {
+        drawBareTree(ctx, Math.floor(SW * fx), Math.floor(SH * h), flip, groundY + baseOff);
+      }
     }
   }
   if (!manorOnly) {
