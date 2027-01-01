@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.6.3
+   big-screen build v0.7.0
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -481,8 +481,10 @@ const PX = 4; // css pixels per game pixel
 
 let SW = 0, SH = 0; // scene size in game pixels
 let farBuildings = [], nearBuildings = [];
-let drops = [], fogs = [];
+let drops = [], fogs = [], splashes = [];
 let lampX = 0, figX = 0, groundY = 0;
+let figDir = 1; // the umbrella figure paces the street, lamp to lamp
+let carX = -60, carSpeed = 0, carNext = rand(6, 14); // next passing car
 let flashLevel = 0, nextFlash = rand(5, 12);
 let lastT = performance.now();
 
@@ -535,6 +537,7 @@ function buildCity() {
 
   const count = Math.floor((SW * SH) / 850);
   drops = Array.from({ length: count }, () => makeDrop(true));
+  splashes = [];
 
   fogs = [
     { y: Math.floor(SH * 0.52), h: randInt(6, 10), v: rand(2, 4), a: 0.05, off: rand(0, 200) },
@@ -598,28 +601,73 @@ function drawLamp(ctx, t) {
   ctx.fillRect(cx - 18, groundY + 2, 36, 1);
 }
 
-function drawFigure(ctx) {
+function drawMoon(ctx) {
+  const cx = Math.floor(SW * 0.16), cy = Math.max(12, Math.floor(SH * 0.18)), r = 11;
+  // halo, then a blocky disc with a crater or two — cheap and very noir
+  ctx.fillStyle = 'rgba(205,205,216,0.05)';
+  ctx.fillRect(cx - r - 5, cy - r - 5, (r + 5) * 2, (r + 5) * 2);
+  ctx.fillStyle = 'rgba(205,205,216,0.09)';
+  ctx.fillRect(cx - r - 2, cy - r - 2, (r + 2) * 2, (r + 2) * 2);
+  ctx.fillStyle = '#c9c9d1';
+  for (let dy = -r; dy <= r; dy++) {
+    const w = Math.floor(Math.sqrt(r * r - dy * dy));
+    ctx.fillRect(cx - w, cy + dy, w * 2 + 1, 1);
+  }
+  ctx.fillStyle = '#a8a8b0';
+  ctx.fillRect(cx - 4, cy - 3, 3, 2);
+  ctx.fillRect(cx + 3, cy + 4, 2, 2);
+  ctx.fillRect(cx + 1, cy - 6, 2, 1);
+}
+
+function drawFigure(ctx, t) {
   const fx = figX, gy = groundY;
   const ink = '#050507', rim = '#23232b';
+  const stride = Math.sin(t * 6) > 0; // legs alternate with the pace
+  const bob = stride ? 0 : 1;
 
   // umbrella
   ctx.fillStyle = ink;
-  ctx.fillRect(fx - 5, gy - 17, 12, 2);
-  ctx.fillRect(fx - 4, gy - 18, 10, 1);
-  ctx.fillRect(fx - 3, gy - 19, 8, 1);
+  ctx.fillRect(fx - 5, gy - 17 - bob, 12, 2);
+  ctx.fillRect(fx - 4, gy - 18 - bob, 10, 1);
+  ctx.fillRect(fx - 3, gy - 19 - bob, 8, 1);
   ctx.fillStyle = rim; // rim light
-  ctx.fillRect(fx + 6, gy - 17, 1, 2);
+  ctx.fillRect(fx + 6, gy - 17 - bob, 1, 2);
   // pole
   ctx.fillStyle = ink;
-  ctx.fillRect(fx + 1, gy - 15, 1, 8);
-  // head + coat + legs
-  ctx.fillRect(fx - 2, gy - 9, 3, 3);
-  ctx.fillRect(fx - 2, gy - 6, 6, 4);
+  ctx.fillRect(fx + 1, gy - 15 - bob, 1, 8);
+  // head + coat + legs (one leg lifts per stride)
+  ctx.fillRect(fx - 2, gy - 9 - bob, 3, 3);
+  ctx.fillRect(fx - 2, gy - 6 - bob, 6, 4);
   ctx.fillStyle = rim;
-  ctx.fillRect(fx + 3, gy - 6, 1, 4);
+  ctx.fillRect(fx + 3, gy - 6 - bob, 1, 4);
   ctx.fillStyle = ink;
-  ctx.fillRect(fx - 1, gy - 2, 1, 2);
-  ctx.fillRect(fx + 1, gy - 2, 1, 2);
+  ctx.fillRect(fx - 1, gy - 2, 1, stride ? 2 : 1);
+  ctx.fillRect(fx + 1, gy - 2, 1, stride ? 1 : 2);
+}
+
+function drawCar(ctx) {
+  if (carSpeed === 0) return;
+  const x = Math.floor(carX), gy = groundY;
+  // headlight cone sweeping ahead of the car
+  ctx.fillStyle = 'rgba(232,232,242,0.06)';
+  for (let i = 0; i < 12; i++) {
+    ctx.fillRect(x + 22 + i * 2, gy - 4 - Math.floor(i / 3), 2, 3 + Math.floor(i / 3));
+  }
+  // body + cabin, silhouette against the wet street
+  ctx.fillStyle = '#0d0d10';
+  ctx.fillRect(x, gy - 5, 22, 4);
+  ctx.fillRect(x + 5, gy - 8, 11, 3);
+  ctx.fillStyle = '#1c1c22';
+  ctx.fillRect(x + 6, gy - 7, 4, 2);
+  ctx.fillRect(x + 12, gy - 7, 4, 2);
+  ctx.fillStyle = '#050507';
+  ctx.fillRect(x + 3, gy - 2, 4, 2);
+  ctx.fillRect(x + 15, gy - 2, 4, 2);
+  // headlight + taillight
+  ctx.fillStyle = 'rgba(240,240,248,0.9)';
+  ctx.fillRect(x + 21, gy - 4, 1, 1);
+  ctx.fillStyle = '#3a3a42';
+  ctx.fillRect(x, gy - 4, 1, 1);
 }
 
 function triggerFlash() {
@@ -641,6 +689,8 @@ function drawScene(now) {
     ctx.fillRect(0, i * bh, SW, bh);
   });
 
+  drawMoon(ctx);
+
   // horizon glow behind the city
   ctx.fillStyle = '#15151a';
   ctx.fillRect(0, groundY - 26, SW, 26);
@@ -652,19 +702,48 @@ function drawScene(now) {
   ctx.fillStyle = '#07070a';
   ctx.fillRect(0, groundY, SW, SH - groundY);
 
+  // the umbrella figure paces the street between the lamp and the dark
+  figX += figDir * 2.4 * dt;
+  if (figX < SW * 0.25) { figX = SW * 0.25; figDir = 1; }
+  if (figX > SW * 0.85) { figX = SW * 0.85; figDir = -1; }
   drawLamp(ctx, t);
-  drawFigure(ctx);
+  drawFigure(ctx, t);
 
-  // rain
+  // occasional car, headlights sweeping the wet street
+  if (carSpeed > 0) {
+    carX += carSpeed * dt;
+    if (carX > SW + 30) { carSpeed = 0; carX = -60; carNext = rand(18, 40); }
+  } else if ((carNext -= dt) <= 0) {
+    carX = -30; carSpeed = rand(30, 55);
+  }
+  drawCar(ctx);
+
+  // rain, with little rings where drops land
   ctx.fillStyle = '#c8c8d2';
   for (const d of drops) {
     d.y += d.v * dt;
     d.x += d.v * dt * 0.16;
-    if (d.y > groundY + 4 || d.x > SW + 8) Object.assign(d, makeDrop(false));
+    if (d.y > groundY + 4 || d.x > SW + 8) {
+      if (d.y > groundY + 4 && splashes.length < 40 && Math.random() < 0.3) {
+        splashes.push({ x: d.x, r: 1, a: 0.3 });
+      }
+      Object.assign(d, makeDrop(false));
+    }
     ctx.globalAlpha = d.a;
     ctx.fillRect(Math.floor(d.x), Math.floor(d.y), 1, d.len);
   }
   ctx.globalAlpha = 1;
+  if (splashes.length) {
+    for (const s of splashes) {
+      s.r += 16 * dt;
+      s.a *= Math.exp(-dt * 4);
+      ctx.globalAlpha = Math.max(0, s.a);
+      ctx.fillStyle = '#c8c8d2';
+      ctx.fillRect(Math.floor(s.x - s.r), groundY + 2, Math.max(1, Math.round(s.r * 2)), 1);
+    }
+    splashes = splashes.filter((s) => s.a > 0.03);
+    ctx.globalAlpha = 1;
+  }
 
   // drifting fog
   for (const f of fogs) {
@@ -771,8 +850,108 @@ const Sound = {
     } catch {}
   },
 
+  resume() {
+    try {
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    } catch {}
+  },
+
+  setRainLevel(v) {
+    // Phase mood: the storm settles over the verdict, loosens for the floor.
+    if (!this.rain || !this.ctx) return;
+    try {
+      this.rain.gain.cancelScheduledValues(this.ctx.currentTime);
+      this.rain.gain.setTargetAtTime(0.07 * v, this.ctx.currentTime, 0.6);
+    } catch {}
+  },
+
+  toneAt(freq, delay, dur, type, gain, slideTo) {
+    if (!this.on || !this.ensure()) return;
+    this.resume();
+    try {
+      const ctx = this.ctx, t0 = ctx.currentTime + delay;
+      const o = ctx.createOscillator();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, t0);
+      if (slideTo) o.frequency.exponentialRampToValueAtTime(Math.max(20, slideTo), t0 + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(gain, t0 + 0.015);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g).connect(this.master);
+      o.start(t0);
+      o.stop(t0 + dur + 0.05);
+    } catch {}
+  },
+
+  noiseAt(delay, dur, gain, filterFreq) {
+    if (!this.on || !this.ensure()) return;
+    this.resume();
+    try {
+      const ctx = this.ctx, t0 = ctx.currentTime + delay;
+      const src = ctx.createBufferSource();
+      src.buffer = this.noiseBuffer(dur + 0.1);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.frequency.value = filterFreq;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(gain, t0 + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      src.connect(lp).connect(g).connect(this.master);
+      src.start(t0);
+      src.stop(t0 + dur + 0.1);
+    } catch {}
+  },
+
+  /* Generated one-shot effects for game beats — no audio files needed. */
+  sfx(name) {
+    if (!this.on || !this.ensure()) return;
+    switch (name) {
+      case 'reveal':
+        this.toneAt(95, 0, 0.28, 'sine', 0.3, 42);
+        this.noiseAt(0, 0.12, 0.12, 400);
+        this.toneAt(660, 0.02, 0.06, 'square', 0.04);
+        break;
+      case 'floor':
+        this.toneAt(440, 0, 0.12, 'square', 0.05);
+        this.toneAt(660, 0.12, 0.16, 'square', 0.05);
+        break;
+      case 'accuse':
+        this.toneAt(220, 0, 0.3, 'sawtooth', 0.06, 110);
+        this.toneAt(110, 0.25, 0.35, 'sine', 0.12, 55);
+        break;
+      case 'verdict':
+        this.thunder(0.1);
+        this.toneAt(58, 0, 0.7, 'sine', 0.25, 34);
+        this.toneAt(196, 0.15, 0.5, 'square', 0.04, 98);
+        break;
+      case 'pin':
+        this.toneAt(880, 0, 0.07, 'square', 0.06);
+        this.toneAt(440, 0.07, 0.09, 'square', 0.05);
+        break;
+      case 'question':
+        this.toneAt(520, 0, 0.18, 'square', 0.05, 360);
+        break;
+      case 'rumor':
+        this.toneAt(180, 0, 0.35, 'sine', 0.12, 90);
+        break;
+      case 'deal':
+        [523, 659, 784].forEach((f, i) => this.toneAt(f, i * 0.08, 0.18, 'triangle', 0.08));
+        break;
+      case 'lock':
+        this.toneAt(820, 0, 0.08, 'square', 0.06);
+        this.toneAt(520, 0.08, 0.12, 'square', 0.05);
+        break;
+      case 'chat':
+        this.tick();
+        break;
+    }
+  },
+
   click(freq = 660) {
     if (!this.on || !this.ensure()) return;
+    this.resume();
     try {
       const ctx = this.ctx;
       const t0 = ctx.currentTime;
@@ -792,6 +971,7 @@ const Sound = {
   /* a barely-there typewriter tick for the stage lines */
   tick() {
     if (!this.on || !this.ensure()) return;
+    this.resume();
     try {
       const ctx = this.ctx;
       const t0 = ctx.currentTime;
@@ -1121,7 +1301,7 @@ const Music = {
    seamless — the track never empties out and never clicks. If the file
    cannot be loaded, it falls back to the code score so the house is never
    silent. The owner can A/B this against the procedural score.            */
-const TRACK_SRC = 'music/noir.mp3?v=63';
+const TRACK_SRC = 'music/noir.mp3?v=70';
 const Track = {
   buffer: null,
   bus: null,
@@ -1503,6 +1683,7 @@ const Net = {
   auxOpening: false,
   pingPending: false,
   seen: new Map(), // dedupe keys for bridged messages
+  auxTimer: null, // pending bridge retry after an aux drop
 
   send(bytes) {
     if (this.ws && this.ws.readyState === 1) {
@@ -1524,7 +1705,10 @@ const Net = {
      the other, so two clients that landed on different brokers still hear
      each other. Copies of the same message are deduped for a few seconds. */
   relay(topic, payload, from) {
-    const key = topic + '|' + payload;
+    // Dedupe on sender too: two players may legitimately send identical text.
+    let fromId = '';
+    try { fromId = JSON.parse(payload).from || ''; } catch {}
+    const key = topic + '|' + fromId + '|' + payload;
     const now = Date.now();
     for (const [k, t] of this.seen) if (now - t > 4000) this.seen.delete(k);
     if (this.seen.has(key)) return;
@@ -1598,7 +1782,21 @@ const Net = {
     ws.onclose = () => {
       this.auxReady = false;
       if (this.auxWs === ws) this.auxWs = null;
+      // The bridge must not die silently for the rest of the game.
+      if (!this.closedByUser && this.ready) {
+        clearTimeout(this.auxTimer);
+        this.auxTimer = setTimeout(() => this.openAux(), 3000);
+      }
     };
+  },
+
+  // Send on both sockets when the bridge is up: outbound messages must not
+  // depend on the broker echoing them back for the relay to forward them
+  // (notably private deal topics, which the host never subscribes to).
+  sendBoth(topic, payload, retain) {
+    const pkt = mqttPubPacket(topic, payload, retain);
+    this.send(pkt);
+    if (this.auxReady) this.sendTo(this.auxWs, pkt);
   },
 
   publish(obj) {
@@ -1606,7 +1804,7 @@ const Net = {
     const retain = obj.t === 'state';
     const payload = JSON.stringify(obj);
     if (this.ready && this.topic) {
-      this.send(mqttPubPacket(this.topic, payload, retain));
+      this.sendBoth(this.topic, payload, retain);
       return Promise.resolve();
     }
     // not connected yet: queue it (latest state wins, rest capped)
@@ -1622,7 +1820,7 @@ const Net = {
     obj.from = this.myId;
     const payload = JSON.stringify(obj);
     if (this.ready) {
-      this.send(mqttPubPacket(topic, payload, false));
+      this.sendBoth(topic, payload, false);
       return Promise.resolve();
     }
     this.queue.push({ topic, payload, retain: false });
@@ -1672,7 +1870,18 @@ const Net = {
 
     this.connectPromise = run().then(
       () => { this.connectPromise = null; },
-      (e) => { this.connectPromise = null; throw e; }
+      (e) => {
+        this.connectPromise = null;
+        // A failed walk must not be the last attempt: guests publish rarely,
+        // so without this a transient broker outage would strand them forever.
+        if (!this.closedByUser) {
+          clearTimeout(this.reconnectTimer);
+          this.reconnectTimer = setTimeout(() => {
+            this.connect().catch(() => {});
+          }, 3000);
+        }
+        throw e;
+      }
     );
     return this.connectPromise;
   },
@@ -1789,7 +1998,7 @@ const Net = {
       }
       this.pingPending = true;
       this.send([0xc0, 0x00]);
-    }, 30000);
+    }, 15000);
   },
 
   stopKeepalive() {
@@ -1804,6 +2013,8 @@ const Net = {
     this.stopKeepalive();
     clearTimeout(this.reconnectTimer);
     this.reconnectTimer = null;
+    clearTimeout(this.auxTimer);
+    this.auxTimer = null;
     this.ready = false;
     this.auxClose();
     this.queue = [];
@@ -1840,6 +2051,7 @@ const Game = {
   rumorSel: null, // phone: rumor target being picked ('' = picker open)
   questionSel: null, // phone: third-degree target being picked ('' = picker open)
   boardSel: null, // phone: the board — exhibit being pinned ('' = clue picker open)
+  viewRoom: null, // phone: manor room the detective is looking inside
   voted: false, // phone: this client has locked in its accusation
   rumorUsed: false, // this client (the murderer) has planted its rumor
   lastPhase: null, // phone: last seen phase (for resetting pick state)
@@ -1848,7 +2060,13 @@ const Game = {
   localSusp: null, // host-only: the bots' suspicion model
   localAccusations: null, // host-only: votes cast so far
   localObjectives: null, // host-only: each seat's private objective (v0.6.0)
+  localClues: null, // host-only: full clue deck incl. genuine/pointsTo
+  localDeals: null, // host-only: per-seat private deal payloads (re-dealable)
   rumorPlanted: false, // host-only: rumor already planted this case
+  pinnedHost: null, // guest-only: host id pinned from the first state seen
+  lastStateMsgTs: 0, // guest-only: last accepted state ts (monotonic guard)
+  remoteVotedIds: null, // guest-only: ids that have voted (targets stay secret)
+  lastRedealAt: 0, // guest-only: throttle for deal re-requests
   botTimer: null,
   clock: null, // the 1s wall-clock tick (host: enforces, all: paints)
 
@@ -2069,6 +2287,15 @@ function renderLobby() {
       tag.textContent = (p.solves || 0) + '/' + p.cases + ' SOLVES';
       card.appendChild(tag);
     }
+    if (Game.isHost) {
+      const rm = document.createElement('button');
+      rm.className = 'foot-btn';
+      rm.type = 'button';
+      rm.textContent = 'REMOVE';
+      rm.title = 'Remove ' + p.name + ' from the lobby';
+      rm.addEventListener('click', () => removePlayer(p.id));
+      card.appendChild(rm);
+    }
     grid.appendChild(card);
   }
 
@@ -2121,18 +2348,35 @@ function renderSeat() {
 }
 
 /* ---------------- host logic ---------------- */
+// Public projection of the case: revealed clues travel with text/room only.
+// The full deck (genuine + pointsTo, unrevealed clues) stays host-side in
+// Game.localClues — publishing s.case wholesale would hand the murderer to
+// anyone who subscribes to the room topic.
+function publicCase(c) {
+  if (!c) return null;
+  return {
+    ...c,
+    clues: (c.clues || []).map((clue, i) =>
+      i < c.cluesRevealed
+        ? { text: clue.text, room: clue.room || null, prop: clue.prop || null }
+        : { text: '', room: null }
+    ),
+  };
+}
+
 function broadcastState() {
   const s = Game.state;
   if (!s) return;
-  // sync the roster and the public case state; host-only secrets
-  // (localMurdererId, localSusp, localAccusations) live on Game, not here
   Net.publish({
     t: 'state',
     ts: Date.now(),
     phase: s.phase,
     host: s.host,
     players: s.players,
-    case: s.case || null,
+    case: publicCase(s.case),
+    // Who has voted, not for whom: lets phones confirm their lock-in and
+    // guest TVs show progress without leaking targets.
+    votedIds: Game.localAccusations ? Object.keys(Game.localAccusations) : [],
   });
   if (s.phase === 'intro' || s.phase === 'evidence' || s.phase === 'discussion' ||
       s.phase === 'accusation' || s.phase === 'verdict') {
@@ -2145,6 +2389,23 @@ function broadcastState() {
 function onHostMessage(m) {
   const s = Game.state;
   if (!s) return;
+  // The public broker trusts no one: an action's claimed id must be the
+  // socket identity that published it, or anyone could vote/chat as anyone.
+  if (!m.id || m.id !== m.from) return;
+
+  if (m.t === 'redeal') {
+    // A guest who missed its QoS 0 deal (disconnect, broker switch) asks
+    // again; only a real human seat in an open case gets a fresh copy.
+    if (s.phase !== 'lobby' && Game.localDeals && Game.localDeals[m.id]) {
+      const p = s.players.find((q) => q.id === m.id);
+      if (p && !p.isBot) {
+        Net.publishTo(ROOM_PREFIX + Game.code + '-deal-' + m.id, {
+          t: 'deal', to: m.id, ...Game.localDeals[m.id],
+        });
+      }
+    }
+    return;
+  }
 
   if (m.t === 'join') {
     // the case is already open — no new houseguests mid-game
@@ -2221,6 +2482,7 @@ function handleRumor(m) {
   if (!target || target.id === m.id) return;
   Game.rumorPlanted = true;
   s.case.rumorPlanted = true;
+  Sound.sfx('rumor');
   // the whisper lands on the whole room: it lifts the target and drags
   // suspicion off the murderer, giving the room a new name to lean on
   rumorShiftInto(Game.localSusp, s.players, Game.localMurdererId, target.id);
@@ -2255,6 +2517,7 @@ function handlePin(m) {
   if (!target || target.id === m.id) return;
   if (pins.some((p) => p.by === m.id && p.clue === clueIdx && p.to === target.id)) return;
   pins.push({ id: uid(), by: m.id, clue: clueIdx, to: target.id });
+  Sound.sfx('pin');
   const me = s.players.find((p) => p.id === m.id);
   if (me) {
     addChat(me, pick(PIN_LINES)
@@ -2292,6 +2555,7 @@ function handleQuestion(m) {
   const target = s.players.find((p) => p.id === m.to);
   if (!asker || !target || target.id === m.id) return;
   asked[m.id] = target.id;
+  Sound.sfx('question');
   addChat(asker, pick(QUESTION_TPL).replaceAll('{target}', target.name), 'question');
   if (target.isBot) {
     // the answer lands after a beat — the room leans in
@@ -2377,15 +2641,23 @@ function lastRevealedClue() {
 }
 
 /* ---------------- case phases (host-driven) ---------------- */
+// Rain mood per phase: settles over the verdict, loosens for the floor.
+function setRainForPhase(phase) {
+  const lvl = { intro: 0.9, evidence: 1, discussion: 1.1, accusation: 1.2, verdict: 1.35, lobby: 0.8 }[phase];
+  if (lvl) Sound.setRainLevel(lvl);
+}
+
 function revealNextClue() {
   const s = Game.state;
   if (!Game.isHost || !s || s.phase !== 'evidence' || !s.case) return;
-  if (s.case.cluesRevealed >= s.case.clues.length) return;
+  const deck = Game.localClues || s.case.clues;
+  if (s.case.cluesRevealed >= deck.length) return;
   s.case.cluesRevealed++;
-  const clue = s.case.clues[s.case.cluesRevealed - 1];
+  const clue = deck[s.case.cluesRevealed - 1];
   // every innocent detective weighs the fresh exhibit on their private board
   weighClueInto(Game.localSusp, s.players, Game.localMurdererId, clue);
-  Sound.click(520);
+  Sound.sfx('reveal');
+  triggerFlash();
   broadcastState();
   // one bot mutters about the fresh clue
   setTimeout(() => {
@@ -2404,9 +2676,22 @@ function openFloor() {
   if (!Game.isHost || !s || s.phase !== 'evidence') return;
   s.phase = 'discussion';
   if (s.case) s.case.discEndsAt = Date.now() + DISCUSSION_SECS * 1000;
-  Sound.click(660);
+  Sound.sfx('floor');
+  setRainForPhase('discussion');
   broadcastState();
   scheduleBotChat();
+}
+
+/* The host may buy the floor one extra minute, once per case — enough for
+   humans to actually argue, without reopening the stalemate problem. */
+function extendFloor() {
+  const s = Game.state;
+  if (!Game.isHost || !s || s.phase !== 'discussion' || !s.case || s.case.floorExtended) return;
+  if (!s.case.discEndsAt) return;
+  s.case.floorExtended = true;
+  s.case.discEndsAt += 60 * 1000;
+  Sound.click(700);
+  broadcastState();
 }
 
 function callAccusations() {
@@ -2415,7 +2700,8 @@ function callAccusations() {
   s.phase = 'accusation';
   if (s.case) s.case.accEndsAt = Date.now() + ACCUSE_SECS * 1000;
   Game.localAccusations = {};
-  Sound.click(760);
+  Sound.sfx('accuse');
+  setRainForPhase('accusation');
   broadcastState();
   scheduleBotAccusations();
 }
@@ -2426,7 +2712,7 @@ function takeVotes() {
   // any detective who hasn't named anyone caves to the evidence (no stalemates)
   for (const p of s.players) {
     if (!Game.localAccusations[p.id]) {
-      Game.localAccusations[p.id] = botAccusation(p, s.players, Game.localMurdererId, Game.localSusp);
+      Game.localAccusations[p.id] = botAccusation(p, s.players, Game.localMurdererId, Game.localSusp, Game.localObjectives);
     }
   }
   const result = tallyVotes(Game.localAccusations, Game.localMurdererId, s.case.pins);
@@ -2455,7 +2741,8 @@ function takeVotes() {
     }
   }
   s.phase = 'verdict';
-  Sound.thunder();
+  Sound.sfx('verdict');
+  setRainForPhase('verdict');
   broadcastState();
 }
 
@@ -2487,7 +2774,7 @@ function scheduleBotAccusations() {
       const st = Game.state;
       if (!st || st.phase !== 'accusation') return;
       if (Game.localAccusations[bot.id]) return;
-      Game.localAccusations[bot.id] = botAccusation(bot, st.players, Game.localMurdererId, Game.localSusp);
+      Game.localAccusations[bot.id] = botAccusation(bot, st.players, Game.localMurdererId, Game.localSusp, Game.localObjectives);
       broadcastState();
     }, delay);
     delay += rand(600, 1400);
@@ -2696,6 +2983,7 @@ function renderEvidenceList(el, c) {
     const row = document.createElement('div');
     row.className = 'exhibit';
     if (i === c.cluesRevealed - 1) row.classList.add('fresh'); // the newest exhibit slams down
+    if (clue.room) row.appendChild(drawRoomCanvas(roomIdFromName(clue.room), clue.prop || null));
     const tag = document.createElement('span');
     tag.className = 'exhibit-tag';
     tag.textContent = 'EXHIBIT ' + (EXHIBITS[i] || i + 1);
@@ -2712,6 +3000,221 @@ function renderEvidenceList(el, c) {
     row.appendChild(txt);
     el.appendChild(row);
   });
+}
+
+/* ---------------- the house: pixel rooms for every exhibit ----------------
+   Each clue comes from a room of Ashford Manor. The room is drawn, not
+   described — a 48×36 pixel scene per room, with the clue's prop marked. */
+const HOUSE_ROOMS = [
+  { id: 'study', name: 'THE STUDY', line: 'Victor\u2019s desk. The safe. The ledger was kept here.' },
+  { id: 'library', name: 'THE LIBRARY', line: 'Shelves to the ceiling, and a pipe in every corner.' },
+  { id: 'pantry', name: 'THE PANTRY', line: 'Decanters, jars, and the cook\u2019s eye on everything.' },
+  { id: 'corridor', name: 'THE CORRIDOR', line: 'A runner, two doors, and the rain at both ends.' },
+  { id: 'card-room', name: 'THE CARD ROOM', line: 'Six chairs, one table, and a great deal of debt.' },
+  { id: 'billiard-room', name: 'THE BILLIARD ROOM', line: 'Chalk, cloth, and a cue that never lies.' },
+  { id: 'conservatory', name: 'THE CONSERVATORY', line: 'Glass all around. The rain is the only witness.' },
+  { id: 'sunroom', name: 'THE SUNROOM', line: 'A round window and a curtain drawn from inside.' },
+];
+const roomIdFromName = (name) =>
+  String(name || '').toLowerCase().replace(/^the\s+/, '').replace(/\s+/g, '-');
+const houseRoom = (id) => HOUSE_ROOMS.find((r) => r.id === id) || null;
+
+const PROP_MARKS = {
+  window: [24, 9], safe: [38, 22], print: [24, 30], mud: [24, 30], pipe: [14, 26],
+  brandy: [30, 24], shelf: [18, 16], note: [34, 22], cufflink: [32, 25],
+  voices: [24, 15], car: [40, 29], cards: [24, 22], dealer: [24, 22],
+  cue: [30, 20], door: [24, 12], curtain: [10, 14], plant: [8, 26],
+};
+
+function drawRoomCanvas(roomId, prop) {
+  const cv = document.createElement('canvas');
+  cv.width = 48; cv.height = 36;
+  cv.className = 'room-thumb';
+  drawRoomScene(cv.getContext('2d'), roomId, prop);
+  return cv;
+}
+
+function drawRoomScene(ctx, roomId, prop) {
+  const R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+  const INK = '#0b0b0d', WALL = '#141418', FLOOR = '#0a0a0d', MID = '#3a3a42', LIGHT = '#a8a8b0', PALE = '#d6d6da';
+  // wall, baseboard, floor
+  R(0, 0, 48, 24, WALL);
+  R(0, 24, 48, 2, MID);
+  R(0, 26, 48, 10, FLOOR);
+  R(0, 29, 48, 1, '#1c1c22');
+  const windowAt = (x, y, w, h) => {
+    R(x - 1, y - 1, w + 2, h + 2, MID);
+    R(x, y, w, h, '#22222a');
+    R(x + Math.floor(w / 2), y, 1, h, MID);
+    R(x, y + Math.floor(h / 2), w, 1, MID);
+    ctx.fillStyle = 'rgba(200,200,210,0.35)';
+    for (let i = 0; i < 3; i++) ctx.fillRect(x + 2 + i * Math.floor(w / 3), y + 2, 1, 3);
+  };
+  const doorAt = (x) => {
+    R(x, 10, 8, 16, INK);
+    R(x + 1, 11, 6, 14, '#101014');
+    R(x + 5, 17, 1, 1, PALE);
+  };
+  const shelfAt = (x, y) => {
+    R(x, y, 12, 1, MID); R(x, y + 5, 12, 1, MID); R(x, y + 10, 12, 1, MID);
+    for (let i = 0; i < 6; i++) R(x + 1 + i * 2, y - 3 + (i % 2) * 5, 1, 3, i % 2 ? LIGHT : MID);
+  };
+  const lampAt = (x, y) => {
+    R(x + 2, y, 1, 8, INK);
+    R(x, y - 2, 5, 2, PALE);
+    R(x - 1, y, 7, 1, 'rgba(235,235,244,0.35)');
+  };
+  const plantAt = (x) => {
+    R(x + 1, 22, 4, 5, INK);
+    R(x, 18, 6, 4, MID); R(x - 1, 15, 2, 3, LIGHT); R(x + 4, 14, 2, 3, LIGHT);
+  };
+  switch (roomId) {
+    case 'study':
+      shelfAt(2, 10); doorAt(40);
+      R(14, 20, 16, 3, MID); R(15, 23, 2, 3, INK); R(26, 23, 2, 3, INK); // desk
+      R(34, 18, 9, 8, '#1c1c22'); R(35, 19, 7, 6, INK); // safe
+      R(38, 21, 2, 2, PALE); // dial
+      windowAt(20, 3, 10, 9); lampAt(10, 16);
+      break;
+    case 'library':
+      shelfAt(2, 9); shelfAt(34, 9);
+      windowAt(20, 3, 10, 9);
+      R(19, 21, 10, 4, MID); R(20, 25, 2, 1, INK); R(27, 25, 2, 1, INK); // chair
+      lampAt(14, 17);
+      break;
+    case 'pantry':
+      shelfAt(2, 8); shelfAt(24, 8);
+      R(6, 20, 20, 3, MID); R(8, 23, 2, 3, INK); R(22, 23, 2, 3, INK); // sideboard
+      R(10, 17, 2, 3, LIGHT); R(15, 17, 2, 3, PALE); R(20, 17, 2, 3, LIGHT); // decanters
+      R(38, 21, 6, 5, INK); doorAt(40);
+      break;
+    case 'corridor':
+      doorAt(3); doorAt(37);
+      R(16, 28, 16, 6, '#1c1c22'); R(16, 28, 16, 1, MID); // runner
+      R(23, 0, 1, 8, INK); R(21, 8, 5, 3, PALE); // hanging lamp
+      windowAt(20, 3, 8, 7);
+      break;
+    case 'card-room':
+      windowAt(20, 3, 10, 9);
+      R(13, 19, 22, 6, '#1c1c22'); R(13, 19, 22, 1, MID); // table
+      R(18, 21, 4, 2, PALE); R(25, 21, 4, 2, LIGHT); // cards
+      R(14, 26, 5, 3, INK); R(29, 26, 5, 3, INK); // chairs
+      lampAt(8, 16);
+      break;
+    case 'billiard-room':
+      R(6, 14, 36, 10, '#22222a'); R(6, 14, 36, 1, MID); R(6, 23, 36, 1, MID); // table
+      R(8, 16, 32, 6, '#141418');
+      R(12, 18, 2, 2, PALE); R(22, 17, 2, 2, LIGHT); R(30, 19, 2, 2, MID); R(36, 18, 2, 2, LIGHT); // balls
+      R(32, 15, 12, 1, MID); // cue
+      windowAt(20, 3, 10, 8);
+      break;
+    case 'conservatory':
+      windowAt(14, 2, 20, 14); // the big glass wall
+      plantAt(4); plantAt(38);
+      R(18, 25, 12, 2, MID); // bench
+      break;
+    case 'sunroom':
+      R(20, 3, 8, 8, '#22222a'); R(20, 3, 8, 1, MID); R(20, 10, 8, 1, MID); // round window
+      R(20, 3, 1, 8, MID); R(27, 3, 1, 8, MID);
+      R(4, 4, 4, 18, MID); R(40, 4, 4, 18, MID); // curtains
+      plantAt(8);
+      R(28, 21, 9, 4, MID); R(29, 25, 2, 1, INK); // chair
+      break;
+    default:
+      windowAt(20, 3, 10, 9); doorAt(38); lampAt(8, 16);
+  }
+  // rug, then the prop marker — a white diamond on the thing that matters
+  if (prop && PROP_MARKS[prop]) {
+    const [mx, my] = PROP_MARKS[prop];
+    ctx.strokeStyle = PALE; ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(mx, my - 4); ctx.lineTo(mx + 4, my); ctx.lineTo(mx, my + 4); ctx.lineTo(mx - 4, my);
+    ctx.closePath(); ctx.stroke();
+    R(mx, my, 1, 1, PALE);
+  }
+}
+
+/* the manor floor-plan: every room, what the exhibits say about it.
+   TV: highlights the room the newest exhibit came from. Phones: tap a
+   room to look inside it — each detective explores on their own. */
+function renderHouseMap(el, s, c, opts) {
+  opts = opts || {};
+  const revealed = c.clues.slice(0, c.cluesRevealed);
+  const latestRoom = revealed.length ? roomIdFromName(revealed[revealed.length - 1].room) : '';
+  const key = [c.id, c.cluesRevealed, latestRoom, opts.selected || ''].join(':');
+  if (el.dataset.mapKey === key) return;
+  el.dataset.mapKey = key;
+  el.textContent = '';
+  for (const room of HOUSE_ROOMS) {
+    const found = revealed.filter((cl) => roomIdFromName(cl.room) === room.id);
+    const tile = document.createElement('div');
+    tile.className = 'room-tile' +
+      (found.length ? ' found' : '') +
+      (room.id === latestRoom ? ' fresh' : '') +
+      (room.id === opts.selected ? ' selected' : '');
+    if (opts.interactive) {
+      tile.classList.add('tap');
+      tile.dataset.room = room.id;
+    }
+    tile.appendChild(drawRoomCanvas(room.id, found.length ? found[found.length - 1].prop : null));
+    const nm = document.createElement('div');
+    nm.className = 'room-name';
+    nm.textContent = room.name;
+    tile.appendChild(nm);
+    const st = document.createElement('div');
+    st.className = 'room-status';
+    st.textContent = found.length
+      ? found.length + (found.length === 1 ? ' EXHIBIT' : ' EXHIBITS')
+      : 'UNEXPLORED';
+    tile.appendChild(st);
+    el.appendChild(tile);
+  }
+}
+
+function renderHouseBox(body, s, c) {
+  const box = document.createElement('div');
+  box.className = 'game-box house-box';
+  const label = document.createElement('div');
+  label.className = 'field-label';
+  label.textContent = 'ASHFORD MANOR — TAP A ROOM TO LOOK INSIDE';
+  box.appendChild(label);
+  const map = document.createElement('div');
+  map.className = 'house-map';
+  box.appendChild(map);
+  renderHouseMap(map, s, c, { interactive: true, selected: Game.viewRoom });
+  if (Game.viewRoom && houseRoom(Game.viewRoom)) {
+    const room = houseRoom(Game.viewRoom);
+    const detail = document.createElement('div');
+    detail.className = 'room-detail';
+    detail.appendChild(drawRoomCanvas(room.id, null));
+    const info = document.createElement('div');
+    info.className = 'room-detail-info';
+    const nm = document.createElement('div');
+    nm.className = 'room-detail-name';
+    nm.textContent = room.name;
+    info.appendChild(nm);
+    const ln = document.createElement('div');
+    ln.className = 'hint';
+    ln.textContent = room.line;
+    info.appendChild(ln);
+    const found = c.clues.slice(0, c.cluesRevealed)
+      .filter((cl) => roomIdFromName(cl.room) === room.id);
+    for (const cl of found) {
+      const ex = document.createElement('div');
+      ex.className = 'room-exhibit';
+      ex.textContent = cl.text;
+      info.appendChild(ex);
+    }
+    if (!found.length) {
+      const none = document.createElement('div');
+      none.className = 'hint';
+      none.textContent = 'NOTHING PULLED FROM HERE YET.';
+      info.appendChild(none);
+    }
+    detail.appendChild(info);
+    box.appendChild(detail);
+  }
+  body.appendChild(box);
 }
 
 /* the murmur ticker: while the exhibits are being pulled the chat log is
@@ -2842,6 +3345,12 @@ function stopTyping() {
 /* the chat log — visual-novel style: each line carries the speaker's face.
    Newest at the bottom, auto-scrolled. */
 function renderChatLog(el, chat, players) {
+  // The heartbeat re-renders the discussion every few seconds; rebuilding
+  // up to 80 avatar canvases each time is pure waste. Skip when unchanged.
+  const lastId = chat.length ? chat[chat.length - 1].id : 'empty';
+  const key = chat.length + ':' + lastId;
+  if (el.dataset.chatKey === key) return;
+  el.dataset.chatKey = key;
   el.textContent = '';
   if (!chat.length) {
     const empty = document.createElement('div');
@@ -3089,8 +3598,14 @@ function renderGame() {
   verBox.classList.toggle('hidden', s.phase !== 'verdict');
   introBox.classList.toggle('hidden', s.phase !== 'intro');
   boardBox.classList.toggle('hidden', s.phase !== 'discussion');
+  const houseBox = $('#house-box');
+  if (houseBox) houseBox.classList.toggle('hidden', s.phase !== 'evidence' && s.phase !== 'discussion');
 
   if (s.phase === 'intro') renderIntroFrame(introBox);
+  if (s.phase === 'evidence' || s.phase === 'discussion') {
+    const hm = $('#house-map');
+    if (hm) renderHouseMap(hm, s, c, {});
+  }
   if (s.phase === 'evidence') {
     renderEvidenceList($('#evidence-list'), c);
     renderMurmurTicker(c); // the bots still whisper while the log is dark
@@ -3107,11 +3622,15 @@ function renderGame() {
   }
   if (s.phase === 'accusation') {
     const counts = {};
-    for (const v of Object.values(Game.localAccusations || {})) {
-      counts[v] = (counts[v] || 0) + 1;
+    if (Game.isHost) {
+      for (const v of Object.values(Game.localAccusations || {})) {
+        counts[v] = (counts[v] || 0) + 1;
+      }
     }
     renderSuspectGrid($('#suspect-grid'), s, { interactive: false, voteCounts: counts });
-    const voted = Object.keys(Game.localAccusations || {}).length;
+    const voted = Game.isHost
+      ? Object.keys(Game.localAccusations || {}).length
+      : (Game.remoteVotedIds || []).length;
     $('#accuse-progress').textContent =
       voted + ' OF ' + s.players.length + ' HAVE NAMED SOMEONE';
   }
@@ -3135,6 +3654,8 @@ function renderGame() {
   btnClue.classList.toggle('hidden', !hostUI || s.phase !== 'evidence');
   btnFloor.classList.toggle('hidden', !hostUI || s.phase !== 'evidence');
   btnAccuse.classList.toggle('hidden', !hostUI || s.phase !== 'discussion');
+  const btnExtend = $('#btn-extend');
+  if (btnExtend) btnExtend.classList.toggle('hidden', !hostUI || s.phase !== 'discussion' || !!c.floorExtended);
   btnVotes.classList.toggle('hidden', !hostUI || s.phase !== 'accusation');
   btnNew.classList.toggle('hidden', !hostUI || s.phase !== 'verdict');
   btnClose.classList.toggle('hidden', !hostUI || s.phase !== 'verdict');
@@ -3155,19 +3676,20 @@ function renderPhoneGame() {
   $('#pg-phase').textContent = PHASE_LABEL[s.phase] || '';
   $('#pg-narration').textContent = PHASE_NARRATION[s.phase] || '';
   renderRoleCard($('#role-card'));
+  const myVoted = (Game.remoteVotedIds || []).includes(Net.myId);
 
   const body = $('#pg-body');
   // the heartbeat re-renders the phone too — skip the rebuild when
   // nothing on screen changed, and never lose what the detective typed
   const key = [
     c.id, s.phase, c.cluesRevealed, (c.chat || []).length,
-    Game.voted ? 1 : 0, Game.accuseTarget || '',
+    myVoted ? 1 : 0, Game.accuseTarget || '',
     Game.rumorSel === null ? 'n' : Game.rumorSel === '' ? 'p' : Game.rumorSel,
     Game.questionSel === null ? 'n' : Game.questionSel === '' ? 'p' : Game.questionSel,
     Game.boardSel === null ? 'n' : Game.boardSel === '' ? 'p' : Game.boardSel,
     (c.pins || []).length,
-    Game.rumorUsed ? 1 : 0, Game.myRole ? Game.myRole.role : '-',
-    Game.introStep, s.players.length,
+    c.rumorPlanted ? 1 : 0, Game.myRole ? Game.myRole.role : '-',
+    Game.introStep, s.players.length, Game.viewRoom || '-',
   ].join(':');
   if (body.dataset.key === key) return;
   const oldInp = document.getElementById('pg-chat-input');
@@ -3181,13 +3703,14 @@ function renderPhoneGame() {
   // line simply survive every heartbeat.
   const shellKey = [
     Game.myRole ? Game.myRole.role : '-',
-    Game.rumorUsed ? 1 : 0,
+    c.rumorPlanted ? 1 : 0,
     Game.rumorSel === null ? 'n' : Game.rumorSel === '' ? 'p' : Game.rumorSel,
     Game.questionSel === null ? 'n' : Game.questionSel === '' ? 'p' : Game.questionSel,
     Game.boardSel === null ? 'n' : Game.boardSel === '' ? 'p' : Game.boardSel,
     (c.pins || []).length,
     c.asked && c.asked[Net.myId] ? 'spent' : 'fresh',
     c.pendingAnswer && c.pendingAnswer.to === Net.myId ? 'witness' : '-',
+    Game.viewRoom || '-',
   ].join(':');
   const oldBox = oldInp ? oldInp.closest('.game-box') : null;
   if (s.phase === 'discussion' && oldBox && body.dataset.shellKey === shellKey) {
@@ -3217,6 +3740,7 @@ function renderPhoneGame() {
     renderEvidenceList(list, c);
     box.appendChild(list);
     body.appendChild(box);
+    renderHouseBox(body, s, c);
     renderBoardBox(body, s, c);
     $('#pg-status').textContent = 'EYES ON THE BIG SCREEN, DETECTIVE.';
   }
@@ -3266,6 +3790,7 @@ function renderPhoneGame() {
     // re-focus only now that the input is attached — focus() on a detached
     // node is a no-op, so the keyboard would drop after every heartbeat
     if (wasFocused) inp.focus();
+    renderHouseBox(body, s, c);
 
     // the third degree — one question per detective, per case
     const qbox = document.createElement('div');
@@ -3324,7 +3849,7 @@ function renderPhoneGame() {
     body.appendChild(qbox);
 
     // the murderer's one dirty trick
-    if (Game.myRole && Game.myRole.role === 'murderer' && !Game.rumorUsed) {
+    if (Game.myRole && Game.myRole.role === 'murderer' && !c.rumorPlanted) {
       const rbox = document.createElement('div');
       rbox.className = 'game-box rumor-box';
       const rlabel = document.createElement('div');
@@ -3379,9 +3904,9 @@ function renderPhoneGame() {
     box.className = 'game-box';
     const label = document.createElement('div');
     label.className = 'field-label';
-    label.textContent = Game.voted ? 'YOUR ACCUSATION IS LOCKED' : 'NAME THE MURDERER';
+    label.textContent = myVoted ? 'YOUR ACCUSATION IS LOCKED' : 'NAME THE MURDERER';
     box.appendChild(label);
-    if (!Game.voted) {
+    if (!myVoted) {
       const grid = document.createElement('div');
       grid.className = 'suspect-grid';
       grid.id = 'pg-suspect-grid';
@@ -3442,8 +3967,13 @@ function renderPhoneGame() {
 
 /* your secret role, face-down until the deal arrives */
 function renderRoleCard(el) {
-  el.textContent = '';
   const role = Game.myRole;
+  // Rebuild only when the deal itself changes — the heartbeat calls this
+  // constantly, and rebuilding would restart the entrance animation.
+  const key = role ? [role.role, role.objective, role.trait, role.alibi, role.secret].join('|') : '-';
+  if (el.dataset.roleKey === key) return;
+  el.dataset.roleKey = key;
+  el.textContent = '';
   if (!role) {
     el.classList.add('hidden');
     return;
@@ -3494,30 +4024,32 @@ function renderRoleCard(el) {
 function sendChat(text) {
   const t = String(text || '').replace(/[<>]/g, '').trim().slice(0, 140);
   if (!t || !Game.state) return;
+  Sound.sfx('chat');
   Net.publish({ t: 'chat', id: Net.myId, text: t });
 }
 
 function sendAccuse(to) {
   const s = Game.state;
-  if (!s || s.phase !== 'accusation' || Game.voted) return;
+  if (!s || s.phase !== 'accusation') return;
+  if ((Game.remoteVotedIds || []).includes(Net.myId)) return; // host confirmed
   const target = s.players.find((p) => p.id === to);
   if (!target || target.id === Net.myId) return;
   Game.accuseTarget = to;
-  Game.voted = true;
+  // Not marked voted locally: a dropped QoS 0 message would otherwise lock
+  // the phone into a vote the host never saw. The host confirms via votedIds.
   Net.publish({ t: 'accuse', id: Net.myId, to });
-  Sound.click(820);
+  Sound.sfx('lock');
   renderPhoneGame();
 }
 
 function sendRumor(to) {
   const s = Game.state;
-  if (!s || s.phase !== 'discussion' || Game.rumorUsed) return;
+  if (!s || s.phase !== 'discussion' || (s.case && s.case.rumorPlanted)) return;
   const target = s.players.find((p) => p.id === to);
   if (!target || target.id === Net.myId) return;
-  Game.rumorUsed = true;
   Game.rumorSel = null;
   Net.publish({ t: 'rumor', id: Net.myId, to });
-  Sound.click(300);
+  Sound.sfx('rumor');
   renderPhoneGame();
 }
 
@@ -3530,7 +4062,7 @@ function sendQuestion(to) {
   if (!target || target.id === Net.myId) return;
   Game.questionSel = null;
   Net.publish({ t: 'question', id: Net.myId, to });
-  Sound.click(260);
+  Sound.sfx('question');
   renderPhoneGame();
 }
 
@@ -3543,7 +4075,7 @@ function sendPin(clue, to) {
   if (pins.filter((p) => p.by === Net.myId).length >= PINS_PER_DETECTIVE) return;
   Game.boardSel = null;
   Net.publish({ t: 'pin', id: Net.myId, clue, to });
-  Sound.click(300);
+  Sound.sfx('pin');
   renderPhoneGame();
 }
 
@@ -3665,6 +4197,15 @@ function renderBoardBox(body, s, c) {
   body.appendChild(box);
 }
 
+/* Host-only lobby cleanup: a phone that vanished never sends `leave`. */
+function removePlayer(id) {
+  const s = Game.state;
+  if (!Game.isHost || !s || s.phase !== 'lobby') return;
+  s.players = s.players.filter((p) => p.id !== id);
+  Sound.click(360);
+  broadcastState();
+}
+
 /* ---------------- lobby: seat a bot ---------------- */
 function addBot() {
   const s = Game.state;
@@ -3680,7 +4221,8 @@ function addBot() {
     while (taken.has((name + ' ' + i).toLowerCase())) i++;
     name += ' ' + i;
   }
-  s.players.push({ id: uid(), name, avatar: persona.avatar, isBot: true });
+  s.players.push({ id: uid(), name, avatar: persona.avatar, isBot: true,
+    trait: persona.trait, alibi: persona.alibi, secret: persona.secret });
   Sound.click(700);
   broadcastState();
 }
@@ -3777,6 +4319,9 @@ async function joinRoom(codeRaw) {
   Game.isHost = false;
   Game.code = code;
   Game.hostLost = false;
+  Game.pinnedHost = null;
+  Game.lastStateMsgTs = 0;
+  Game.remoteVotedIds = null;
   Game.state = null;
   setConn('wait', 'KNOCKING\u2026');
 
@@ -3820,6 +4365,13 @@ function onGuestMessage(m) {
     // Retained state from a dead room can arrive instantly on subscribe;
     // anything older than STALE_MS is a ghost, not a live host.
     if (m.ts && Date.now() - m.ts > STALE_MS) return;
+    // Pin the first host seen and never accept state (or replays) from
+    // anyone else / from the past — the broker is public and unauthenticated.
+    if (Game.pinnedHost && m.host && m.host !== Game.pinnedHost) return;
+    if (m.ts && Game.lastStateMsgTs && m.ts <= Game.lastStateMsgTs) return;
+    if (!Game.pinnedHost && m.host) Game.pinnedHost = m.host;
+    if (m.ts) Game.lastStateMsgTs = m.ts;
+    if (Array.isArray(m.votedIds)) Game.remoteVotedIds = m.votedIds;
     setBusy(false);
     Game.lastStateTs = Date.now();
     Game.state = m;
@@ -3832,10 +4384,19 @@ function onGuestMessage(m) {
       Game.rumorSel = null;
       Game.questionSel = null;
       Game.boardSel = null;
+      Game.viewRoom = null;
       Game.voted = false;
+      Game.remoteVotedIds = [];
       if (!inGame) Game.myRole = null; // back in the lobby: roles are dealt again next case
       if (m.phase === 'intro') startIntro();
       else stopIntro();
+      setRainForPhase(m.phase);
+      if (m.phase === 'accusation' || m.phase === 'verdict') triggerFlash();
+    }
+    // Deal lost on the way (QoS 0)? Ask the host again, throttled.
+    if (inGame && !Game.myRole && Date.now() - Game.lastRedealAt > 5000) {
+      Game.lastRedealAt = Date.now();
+      Net.publish({ t: 'redeal', id: Net.myId });
     }
     if (Game.mode === 'phone') {
       showScreen('phone');
@@ -3855,8 +4416,10 @@ function onGuestMessage(m) {
       if ($('#screen-lobby').classList.contains('hidden')) showScreen('lobby');
       renderLobby();
     }
-  } else if (m.t === 'deal' && m.to === Net.myId) {
+  } else if (m.t === 'deal' && m.to === Net.myId &&
+             (!Game.pinnedHost || m.from === Game.pinnedHost)) {
     // your secret role, dealt privately — never broadcast to the room
+    Sound.sfx('deal');
     Game.myRole = { role: m.role, objective: m.objective || 'solve', trait: m.trait, alibi: m.alibi, secret: m.secret };
     Game.rumorUsed = false;
     Game.voted = false;
@@ -3909,11 +4472,24 @@ function startGame() {
 
   Game.state.players = suspects.map((s) => ({
     id: s.id, name: s.name, avatar: s.avatar, isBot: s.isBot,
+    cases: s.cases, solves: s.solves, // cross-case records survive the deal
   }));
   Game.state.phase = 'intro';
+  Game.localClues = generateClues(suspects, murdererId);
+  Game.localDeals = {};
+  for (const suspect of suspects) {
+    if (suspect.isBot) continue;
+    Game.localDeals[suspect.id] = {
+      role: suspect.id === murdererId ? 'murderer' : 'innocent',
+      objective: suspect.objective || 'solve',
+      trait: suspect.trait || 'a houseguest',
+      alibi: suspect.alibi || '',
+      secret: suspect.secret || '',
+    };
+  }
   Game.state.case = {
     id: uid(), // case-unique token: the rebuild guards hang off this
-    clues: generateClues(suspects, murdererId),
+    clues: Game.localClues,
     cluesRevealed: 0,
     chat: [],
     rumorPlanted: false,
@@ -3937,7 +4513,8 @@ function startGame() {
 function beginInvestigation() {
   const s = Game.state;
   if (!Game.isHost || !s || s.phase !== 'intro') return;
-  Sound.click(700);
+  Sound.sfx('floor');
+  setRainForPhase('evidence');
   stopIntro();
   s.phase = 'evidence';
   broadcastState();
@@ -3959,15 +4536,9 @@ function skipIntro() {
    could sniff it */
 function dealRoles(suspects, murdererId) {
   for (const s of suspects) {
-    if (s.isBot) continue;
+    if (s.isBot || !Game.localDeals) continue;
     Net.publishTo(ROOM_PREFIX + Game.code + '-deal-' + s.id, {
-      t: 'deal',
-      to: s.id,
-      role: s.id === murdererId ? 'murderer' : 'innocent',
-      objective: s.objective || 'solve',
-      trait: s.trait || 'a houseguest',
-      alibi: s.alibi || '',
-      secret: s.secret || '',
+      t: 'deal', to: s.id, ...Game.localDeals[s.id],
     });
   }
 }
@@ -3990,6 +4561,7 @@ function resetCaseState() {
   Game.rumorSel = null;
   Game.questionSel = null;
   Game.boardSel = null;
+  Game.viewRoom = null;
   Game.voted = false;
   Game.rumorUsed = false;
   Game.lastPhase = null;
@@ -3998,6 +4570,10 @@ function resetCaseState() {
   Game.localSusp = null;
   Game.localAccusations = null;
   Game.localObjectives = null;
+  Game.localClues = null;
+  Game.localDeals = null;
+  Game.remoteVotedIds = null;
+  Game.lastRedealAt = 0;
   Game.rumorPlanted = false;
   clearTimeout(Game.botTimer);
   Game.botTimer = null;
@@ -4028,6 +4604,8 @@ function leaveRoom() {
   Game.code = null;
   Game.state = null;
   Game.hostLost = false;
+  Game.pinnedHost = null;
+  Game.lastStateMsgTs = 0;
   if (Game.mode === 'phone') {
     showScreen('phone');
     showPhoneView('join');
@@ -4187,20 +4765,28 @@ const HOURS = ['nine', 'ten', 'eleven', 'midnight'];
    Every exhibit is tagged with the room of the manor it came from —
    a little of Clue, a lot of atmosphere. */
 const GENUINE_CLUES = [
-  { room: 'the study', text: 'The study window was latched from the inside. {name} says they never went near it.' },
-  { room: 'the study', text: 'A wet shoe-print, size ten, ran from the safe to the door — then stopped dead. There was no exit.' },
-  { room: 'the library', text: 'The missing ledger page smelled of pipe ash. {name}\u2019s pipe was the only one lit all night.' },
-  { room: 'the study', text: 'The safe was opened with the combination. Only Victor — and {name} — ever knew it.' },
-  { room: 'the pantry', text: 'Two sips of brandy, gone cold on the sideboard. The victim poured for a guest who stayed very late.' },
-  { room: 'the study', text: 'Mud on the rug, but none on the step. Whoever tracked it crossed the study, not the hall.' },
+  { room: 'the study', prop: 'window', text: 'The study window was latched from the inside. {name} says they never went near it.' },
+  { room: 'the study', prop: 'print', text: 'A wet shoe-print, size ten, ran from the safe to the door — then stopped dead. {name} is the only guest who wears a ten.' },
+  { room: 'the library', prop: 'pipe', text: 'The missing ledger page smelled of pipe ash. {name}\u2019s pipe was the only one lit all night.' },
+  { room: 'the study', prop: 'safe', text: 'The safe was opened with the combination. Only Victor — and {name} — ever knew it.' },
+  { room: 'the pantry', prop: 'brandy', text: 'Two sips of brandy, gone cold on the sideboard. The victim poured for {name}, who stayed very late.' },
+  { room: 'the study', prop: 'mud', text: 'Mud on the rug, but none on the step. {name}\u2019s coat was caked with it — whoever tracked it crossed the study, not the hall.' },
+  { room: 'the card room', prop: 'cards', text: 'The card table was still set for six — one chair pushed back, one glass untouched. {name}\u2019s seat.' },
+  { room: 'the billiard room', prop: 'cue', text: 'A cue lay where it had fallen, chalk still on the tip. {name} had just played — and left in a hurry.' },
+  { room: 'the conservatory', prop: 'door', text: 'Wet footprints stopped at the conservatory door. {name} came in from the rain and never went back out.' },
+  { room: 'the sunroom', prop: 'curtain', text: 'The sunroom curtain was drawn from inside. {name} had been watching the rain from the dark.' },
 ];
 const PLANTED_CLUES = [
-  { room: 'the corridor', text: 'A houseguest swears the voices raised in the corridor were {name}\u2019s, and the victim\u2019s.' },
-  { room: 'the pantry', text: 'The cook recalls {name} in the pantry that night — "looking for something."' },
-  { room: null, text: 'Someone saw {name} slip Victor a note just before the lights went out.' },
-  { room: null, text: 'The gardener says {name} stood out in the rain for an age. An age.' },
-  { room: 'the study', text: 'Someone swears they picked a cufflink up beside the safe - and names {name} as its owner.' },
-  { room: null, text: 'The chauffeur swears {name}\u2019s car was due back at midnight. It never came back.' },
+  { room: 'the corridor', prop: 'voices', text: 'A houseguest swears the voices raised in the corridor were {name}\u2019s, and the victim\u2019s.' },
+  { room: 'the pantry', prop: 'shelf', text: 'The cook recalls {name} in the pantry that night — "looking for something."' },
+  { room: 'the study', prop: 'note', text: 'Someone saw {name} slip Victor a note just before the lights went out.' },
+  { room: 'the corridor', prop: 'car', text: 'The gardener says {name} stood out in the rain for an age. An age.' },
+  { room: 'the study', prop: 'cufflink', text: 'Someone swears they picked a cufflink up beside the safe - and names {name} as its owner.' },
+  { room: 'the corridor', prop: 'car', text: 'The chauffeur swears {name}\u2019s car was due back at midnight. It never came back.' },
+  { room: 'the card room', prop: 'dealer', text: 'A dealer swears {name} counted cards all night — and counted wrong.' },
+  { room: 'the billiard room', prop: 'cue', text: 'Someone saw {name} racking balls alone at midnight, nobody else around.' },
+  { room: 'the conservatory', prop: 'plant', text: 'The gardener swears {name} was in the conservatory at midnight, watering nothing.' },
+  { room: 'the sunroom', prop: 'curtain', text: 'A maid recalls {name} in the sunroom, staring at the rain like it owed them money.' },
 ];
 
 /* --- what the bots say on the floor --- */
@@ -4262,9 +4848,16 @@ const ANSWER_MURDERER_VAGUE = [
 
 /* Build the six suspects: keep the humans who joined, fill the rest with bots. */
 function buildSuspects(players) {
+  const flavorDeck = shuffle(GUEST_FLAVOR); // deal without replacement
   const suspects = players.slice(0, SUSPECT_MAX).map((p) => {
-    if (p.isBot) return p;
-    const f = pick(GUEST_FLAVOR);
+    if (p.isBot) {
+      // Pre-seated lobby bots need their persona's alibi/secret too.
+      const persona = BOT_PERSONAS.find((b) => b.avatar === p.avatar);
+      return persona
+        ? { ...p, trait: p.trait || persona.trait, alibi: p.alibi || persona.alibi, secret: p.secret || persona.secret }
+        : p;
+    }
+    const f = flavorDeck.pop() || pick(GUEST_FLAVOR);
     return { ...p, trait: 'a houseguest', alibi: f.alibi, secret: f.secret };
   });
   while (suspects.length < SUSPECT_MAX) {
@@ -4283,12 +4876,12 @@ function generateClues(suspects, murdererId) {
   const innocents = suspects.filter((s) => s.id !== murdererId);
   const clues = [];
   for (const tpl of shuffle(GENUINE_CLUES).slice(0, 3)) {
-    clues.push({ text: tpl.text.replaceAll('{name}', murderer.name), pointsTo: murdererId, genuine: true, room: tpl.room });
+    clues.push({ text: tpl.text.replaceAll('{name}', murderer.name), pointsTo: murdererId, genuine: true, room: tpl.room, prop: tpl.prop || null });
   }
   const targets = shuffle(innocents).slice(0, 3);
   const planted = shuffle(PLANTED_CLUES);
   for (let i = 0; i < 3; i++) {
-    clues.push({ text: planted[i].text.replaceAll('{name}', targets[i].name), pointsTo: targets[i].id, genuine: false, room: planted[i].room });
+    clues.push({ text: planted[i].text.replaceAll('{name}', targets[i].name), pointsTo: targets[i].id, genuine: false, room: planted[i].room, prop: planted[i].prop || null });
   }
   return shuffle(clues);
 }
@@ -4343,8 +4936,10 @@ const SUSPECT_NOISE = {
   overReadPlanted: 0.44,// ...or over-reads a planted frame as fact
   hunchWeight: 2,       // a private pull toward one suspect, whatever the evidence says
   misread: 0.08,        // outright loses the thread and names at random
-  rumorLift: 4,         // the murderer's whisper lifts its target this much
-  rumorDrag: 2,         // ...and drags suspicion off the murderer this much
+  rumorLift: 0.8,       // the murderer's whisper lifts its target this much
+  rumorDrag: 0.4,       // ...and drags suspicion off the murderer this much
+  // (was 4 / 2: a planted rumor then cut the room's catch rate from ~60% to
+  // under 1% in the headless sim; 1.4 / 0.8 still cut it by ~34 points.)
 };
 
 /* Deal every seat a gut hunch: a private pull toward one other suspect, seeded
@@ -4387,15 +4982,29 @@ function rumorShiftInto(susp, suspects, murdererId, targetId) {
   }
 }
 
-/* Who a bot accuses. Innocents follow their private board - evidence and hunch -
-   with a little jitter so even a clear read can slip; the murderer frames someone. */
-function botAccusation(voter, suspects, murdererId, susp) {
+/* Who a bot accuses. Bots play their dealt objective: solvers trust the
+   board, hiders vote noisily to keep the room's eye elsewhere, and the
+   murderer frames whoever the room already leans toward. */
+function botAccusation(voter, suspects, murdererId, susp, objectives) {
   const others = suspects.filter((s) => s.id !== voter.id);
   if (!others.length) return voter.id;
-  if (voter.id === murdererId) return pick(others).id;
+  if (voter.id === murdererId) {
+    // Frame the front-runner: whoever the rest of the room already suspects
+    // most is the cheapest name to push over the line.
+    let best = others[0], bestScore = -1;
+    for (const o of others) {
+      let total = 0;
+      for (const s of suspects) if (s.id !== murdererId) total += ((susp && susp[s.id]) || {})[o.id] || 0;
+      if (total > bestScore) { best = o; bestScore = total; }
+    }
+    return best.id;
+  }
   const mine = (susp && susp[voter.id]) || {};
-  if (Math.random() < SUSPECT_NOISE.misread) return pick(others).id;
-  const scored = others.map((s) => ({ id: s.id, score: (mine[s.id] || 0) + Math.random() * 0.4 }));
+  const obj = (objectives && objectives[voter.id]) || 'solve';
+  const misread = obj === 'survive' ? SUSPECT_NOISE.misread * 1.5 : SUSPECT_NOISE.misread;
+  const jitter = obj === 'solve' ? 0.15 : obj === 'survive' ? 0.7 : 0.4;
+  if (Math.random() < misread) return pick(others).id;
+  const scored = others.map((s) => ({ id: s.id, score: (mine[s.id] || 0) + Math.random() * jitter }));
   scored.sort((a, b) => b.score - a.score);
   return scored[0].id;
 }
@@ -4439,6 +5048,20 @@ function savePrefs() {
   } catch {}
 }
 
+function syncSoundButtons(text) {
+  const label = text || 'SOUND: ' + (Sound.on ? 'ON' : 'OFF');
+  for (const sel of ['#btn-sound', '#btn-sound-game', '#btn-sound-phone']) {
+    const el = $(sel);
+    if (el) el.textContent = label;
+  }
+}
+
+function toggleSound() {
+  Sound.setOn(!Sound.on);
+  syncSoundButtons();
+  savePrefs();
+}
+
 function loadPrefs() {
   try {
     Game.name = localStorage.getItem('gh-name') || '';
@@ -4446,8 +5069,10 @@ function loadPrefs() {
     Game.musicMode = localStorage.getItem('gh-music') === 'code' ? 'code' : 'track';
     const sound = localStorage.getItem('gh-sound') === '1';
     if (sound) {
-      // AudioContext needs a user gesture; just hint at the toggle.
-      $('#btn-sound').textContent = 'SOUND: TAP TO ENABLE';
+      // AudioContext needs a user gesture; just hint at the toggles.
+      syncSoundButtons('SOUND: TAP TO ENABLE');
+    } else {
+      syncSoundButtons();
     }
     if (!AVATARS.some((a) => a.id === Game.avatar)) Game.avatar = 'detective';
     updateMusicButtons();
@@ -4590,6 +5215,7 @@ function initTV() {
   $('#btn-clue').addEventListener('click', revealNextClue);
   $('#btn-floor').addEventListener('click', openFloor);
   $('#btn-accuse-phase').addEventListener('click', callAccusations);
+  $('#btn-extend').addEventListener('click', extendFloor);
   $('#btn-votes').addEventListener('click', takeVotes);
   $('#btn-new-case').addEventListener('click', returnToLobby);
   $('#btn-close-case').addEventListener('click', () => { Sound.click(360); leaveRoom(); });
@@ -4599,11 +5225,8 @@ function initTV() {
   $('#btn-copy-link').addEventListener('click', (e) =>
     copyText(joinLink(), e.currentTarget, 'COPIED'));
 
-  $('#btn-sound').addEventListener('click', () => {
-    const nowOn = Sound.setOn(!Sound.on);
-    $('#btn-sound').textContent = 'SOUND: ' + (nowOn ? 'ON' : 'OFF');
-    savePrefs();
-  });
+  $('#btn-sound').addEventListener('click', toggleSound);
+  $('#btn-sound-game').addEventListener('click', toggleSound);
 
   // A/B the two scores: procedural (code) vs recorded instrumental (track)
   $('#btn-music').addEventListener('click', () => {
@@ -4653,6 +5276,8 @@ function initPhone() {
     leaveRoom();
   });
 
+  $('#btn-sound-phone').addEventListener('click', toggleSound);
+
   // --- chapter one: the case screen (phone) ---
   $('#btn-pg-leave').addEventListener('click', () => {
     Sound.click(360);
@@ -4662,8 +5287,16 @@ function initPhone() {
   // the phone game body is rebuilt every render, so use delegation
   const pgBody = $('#pg-body');
   pgBody.addEventListener('click', (e) => {
-    const el = e.target.closest('[data-act], .suspect.tap, #btn-pg-accuse, #btn-pg-chat-send');
+    const el = e.target.closest('[data-act], .suspect.tap, .room-tile.tap, #btn-pg-accuse, #btn-pg-chat-send');
     if (!el) return;
+
+    // tap a manor room: look inside it (local only — nobody else sees this)
+    if (el.classList.contains('room-tile')) {
+      Game.viewRoom = Game.viewRoom === el.dataset.room ? null : el.dataset.room;
+      Sound.click(520);
+      renderPhoneGame();
+      return;
+    }
 
     // tap a suspect in the accusation grid
     if (el.classList.contains('suspect')) {

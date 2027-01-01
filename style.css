@@ -1,6 +1,6 @@
 /* ============================================================
    GRAYHAVEN — pixel noir murder mystery
-   big-screen build v0.6.3 — monochrome, rain, CRT
+   big-screen build v0.7.0 — monochrome, rain, CRT
    ============================================================ */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -445,7 +445,14 @@ body {
   background: #0c0c0f;
   border: 2px solid var(--line);
   padding: 7px 9px;
+  animation: fadeSlideIn 0.35s ease-out backwards;
 }
+.player:nth-child(2) { animation-delay: 0.05s; }
+.player:nth-child(3) { animation-delay: 0.1s; }
+.player:nth-child(4) { animation-delay: 0.15s; }
+.player:nth-child(5) { animation-delay: 0.2s; }
+.player:nth-child(6) { animation-delay: 0.25s; }
+.player:nth-child(7) { animation-delay: 0.3s; }
 
 .player canvas { width: 32px; height: 32px; image-rendering: pixelated; }
 
@@ -693,6 +700,15 @@ body {
   font-size: 9px;
   line-height: 1.9;
   letter-spacing: 0.03em;
+  animation: fadeSlideIn 0.3s ease-out;
+}
+
+@keyframes fadeSlideIn {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+@keyframes popIn {
+  from { opacity: 0; transform: scale(0.8); }
 }
 
 .chat-avatar {
@@ -980,8 +996,9 @@ body {
   image-rendering: pixelated;
 }
 
+.suspect { transition: border-color 0.12s, transform 0.12s, background 0.12s; }
 .suspect.tap { cursor: pointer; }
-.suspect.tap:hover { border-color: var(--mid); }
+.suspect.tap:hover { border-color: var(--mid); transform: translateY(-2px); }
 .suspect.selected { border-color: var(--paper); background: #1a1a20; }
 .suspect.murderer { border-color: var(--white); background: #1a1a20; }
 
@@ -1139,6 +1156,7 @@ body {
   background: #0c0c0f;
   border: 2px solid var(--light);
   padding: 14px;
+  animation: cardIn 0.45s ease-out;
 }
 
 .role-card.murderer {
@@ -1283,6 +1301,7 @@ body {
   padding: 3px 5px;
   letter-spacing: 0.05em;
   line-height: 1.5;
+  animation: popIn 0.25s ease-out;
 }
 
 .board-none {
@@ -1295,3 +1314,68 @@ body {
 .chat-line.pin { border-left: 2px solid var(--light); padding-left: 7px; }
 .chat-line.pin .chat-name { color: var(--white); }
 .speech-tag.pin { color: var(--white); }
+
+/* ---------- the house: room scenes + floor-plan ---------- */
+.room-thumb {
+  width: 96px;
+  height: 72px;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+  border: 1px solid var(--line);
+  background: #0a0a0d;
+}
+.exhibit .room-thumb { margin-right: 2px; }
+
+.house-map {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.room-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  background: #0c0c0f;
+  border: 2px solid var(--line);
+  padding: 7px 4px 6px;
+  text-align: center;
+}
+.room-tile canvas { width: 72px; height: 54px; }
+.room-tile.found { border-color: var(--mid); }
+.room-tile.fresh { border-color: var(--paper); animation: popIn 0.35s ease-out; }
+.room-tile.selected { border-color: var(--white); background: #1a1a20; }
+.room-tile.tap { cursor: pointer; }
+.room-tile.tap:active { transform: scale(0.97); }
+.room-name { font-size: 7px; color: var(--paper); letter-spacing: 0.05em; line-height: 1.6; }
+.room-status { font-size: 6px; color: var(--mid); letter-spacing: 0.08em; }
+
+.room-detail {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  background: #0a0a0d;
+  border: 2px solid var(--line);
+  padding: 10px;
+  animation: fadeSlideIn 0.3s ease-out;
+}
+.room-detail > canvas { width: 144px; height: 108px; }
+.room-detail-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 7px; }
+.room-detail-name { font-size: 10px; color: var(--white); letter-spacing: 0.1em; }
+.room-exhibit { font-size: 8px; color: var(--paper); line-height: 1.9; letter-spacing: 0.03em; }
+
+@media (max-width: 540px) {
+  .house-map { grid-template-columns: repeat(2, 1fr); }
+  .room-thumb { width: 64px; height: 48px; }
+  .room-detail { flex-direction: column; align-items: center; }
+  .room-detail > canvas { width: 192px; height: 144px; }
+}
+
+/* respect a calm system: no flicker, no pulses, no entrances */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

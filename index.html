@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=63">
+  <link rel="stylesheet" href="style.css?v=70">
 </head>
 <body>
   <canvas id="scene"></canvas>
@@ -58,7 +58,7 @@
         <span id="conn" class="conn"><span class="dot"></span><span id="conn-text">OFFLINE</span></span>
         <button id="btn-sound" class="foot-btn" type="button">SOUND: OFF</button>
         <button id="btn-music" class="foot-btn" type="button">MUSIC: TRACK</button>
-        <span class="ver">BIG SCREEN BUILD v0.6.3</span>
+        <span class="ver">BIG SCREEN BUILD v0.7.0</span>
       </footer>
     </section>
 
@@ -135,6 +135,11 @@
           <div id="evidence-list" class="evidence-list"></div>
         </div>
 
+        <div id="house-box" class="game-box hidden">
+          <div class="field-label">ASHFORD MANOR &mdash; THE ROOMS</div>
+          <div id="house-map" class="house-map"></div>
+        </div>
+
         <div id="chat-box" class="game-box hidden">
           <div class="field-label">THE FLOOR IS OPEN &mdash; TALK, LIE, ACCUSE</div>
           <div id="stage" class="stage"></div>
@@ -160,6 +165,7 @@
           <button id="btn-clue" class="pixel-btn primary hidden" type="button">REVEAL NEXT CLUE</button>
           <button id="btn-floor" class="pixel-btn hidden" type="button">OPEN THE FLOOR</button>
           <button id="btn-accuse-phase" class="pixel-btn hidden" type="button">CALL ACCUSATIONS</button>
+          <button id="btn-extend" class="pixel-btn hidden" type="button">EXTEND THE FLOOR +1:00</button>
           <button id="btn-votes" class="pixel-btn primary hidden" type="button">TAKE THE VOTES</button>
           <button id="btn-new-case" class="pixel-btn primary hidden" type="button">NEW CASE</button>
           <button id="btn-close-case" class="pixel-btn danger hidden" type="button">CLOSE CASE</button>
@@ -167,6 +173,7 @@
       </div>
 
       <footer class="foot">
+        <button id="btn-sound-game" class="foot-btn" type="button">SOUND: OFF</button>
         <button id="btn-music-game" class="foot-btn" type="button">MUSIC: TRACK</button>
         <span class="ver">KEEP THIS SCREEN OPEN &mdash; IT IS THE CASE</span>
       </footer>
@@ -220,7 +227,8 @@
       </div>
 
       <footer class="foot">
-        <span class="ver">PHONE BUILD v0.6.3</span>
+        <button id="btn-sound-phone" class="foot-btn" type="button">SOUND: OFF</button>
+        <span class="ver">PHONE BUILD v0.7.0</span>
       </footer>
     </section>
 
@@ -230,7 +238,7 @@
     <div class="noscript">GRAYHAVEN needs JavaScript to run. Enable it, detective.</div>
   </noscript>
 
-  <script src="qr.js?v=63"></script>
-  <script src="game.js?v=63"></script>
+  <script src="qr.js?v=70"></script>
+  <script src="game.js?v=70"></script>
 </body>
 </html>
