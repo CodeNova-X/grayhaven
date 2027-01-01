@@ -973,11 +973,21 @@ function drawScene(now) {
     ctx.fillStyle = '#333333';
     ctx.fillRect(0, hedgeY, Math.floor(SW * 0.5) - 14, 1);
     ctx.fillRect(Math.floor(SW * 0.5) + 14, hedgeY, SW - Math.floor(SW * 0.5) - 14, 1);
+    // distant trees on the horizon, behind the mansion
+    ctx.fillStyle = '#1c1c22';
+    for (const [fx, h] of [[0.06, 0.16], [0.14, 0.12], [0.22, 0.18], [0.33, 0.13], [0.70, 0.15], [0.80, 0.19], [0.88, 0.13], [0.95, 0.17]]) {
+      const x = Math.floor(SW * fx), hh = Math.floor(SH * h), base = Math.floor(groundY - SH * 0.30);
+      ctx.fillRect(x, base - hh, 2, hh);
+      ctx.fillRect(x - 4, base - hh + 3, 5, 1);
+      ctx.fillRect(x + 1, base - hh + 6, 5, 1);
+    }
     drawMansion(ctx, t);
     // more trees behind the wall, kept clear of the mansion's face
     if (inLobby) {
       drawBareTree(ctx, Math.floor(SW * 0.07), Math.floor(SH * 0.30), 1);
       drawBareTree(ctx, Math.floor(SW * 0.26), Math.floor(SH * 0.20), 1);
+      drawBareTree(ctx, Math.floor(SW * 0.35), Math.floor(SH * 0.15), 1);
+      drawBareTree(ctx, Math.floor(SW * 0.67), Math.floor(SH * 0.15), -1);
       drawBareTree(ctx, Math.floor(SW * 0.74), Math.floor(SH * 0.20), -1);
       drawBareTree(ctx, Math.floor(SW * 0.92), Math.floor(SH * 0.30), -1);
     }
