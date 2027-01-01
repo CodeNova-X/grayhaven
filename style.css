@@ -1585,7 +1585,7 @@ body.phone-join #scene-join { display: block; }
 }
 
 /* ---------- lobby: case folder left, crew joining right ---------- */
-#screen-lobby { max-width: 1720px; align-items: stretch; min-height: 100vh; justify-content: flex-end; }
+#screen-lobby { max-width: 1720px; align-items: stretch; min-height: calc(100vh - 56px); justify-content: flex-end; }
 #screen-lobby .masthead { margin-bottom: auto; } /* title top, folder + code + LIVE footer on the floor */
 .lobby-split { display: flex; gap: 24px; align-items: stretch; width: 100%; max-width: 1720px; min-height: calc(100vh - 230px); }
 .lobby-main { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-end; gap: 14px; padding: 0 0 24px 24px; }
