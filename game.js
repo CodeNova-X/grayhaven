@@ -1490,12 +1490,18 @@ function updateMusicButtons() {
   }
 }
 
-/* ---------------- voice: the house speaks (Web Speech API) ----------------
-   No audio files, no key, no server — the browser's own speech engine reads
-   the house's lines aloud. Tied to the sound toggle (silent when sound is
-   off, or when the browser has no speech engine), and it only speaks on the
-   big screen so a room of phones never talks over the TV. The verdict gets
-   its own line a beat after the title lands. */
+/* ---------------- voice: the house speaks ----------------
+   Three tiers, best first:
+   1. LIVE PHONON — the local Ollama server's TTS model (Captain Silas
+      Blackwater), fetched on demand. Only possible when the host page is
+      served over http://localhost (https pages can't call http://localhost
+      — mixed content — and the GitHub Pages origin isn't CORS-allowed).
+   2. RECORDED PHONON — the same voice, pre-rendered to voice/*.wav and
+      shipped with the site, so the house sounds good everywhere, including
+      GitHub Pages, with no server at all.
+   3. WEB SPEECH — the browser's own engine, last resort.
+   Tied to the sound toggle and spoken only on the big screen. The verdict
+   gets its own line a beat after the title lands. */
 const VOICE_LINES = {
   intro: 'Ashford Manor. The rain has not stopped for three days. And Victor Ashford is not going to stop it either.',
   evidence: 'The exhibits are on the table. The dead do not lie. But their houses do.',
@@ -1503,14 +1509,33 @@ const VOICE_LINES = {
   accusation: 'The naming. Choose carefully. The wrong face walks free.',
   verdict: 'The room holds its breath. The rain finally speaks.',
 };
+const MISTRIAL_LINE = 'Mistrial. The room could not agree. The murderer walks.';
+const VOICE_FILES = {
+  [VOICE_LINES.intro]: 'intro.wav',
+  [VOICE_LINES.evidence]: 'evidence.wav',
+  [VOICE_LINES.discussion]: 'discussion.wav',
+  [VOICE_LINES.accusation]: 'accusation.wav',
+  [VOICE_LINES.verdict]: 'verdict.wav',
+  [MISTRIAL_LINE]: 'mistrial.wav',
+};
+const PHONON_VOICE = 'Captain Silas Blackwater';
 
 const Narration = {
   enabled: false,
   voice: null,
   voicesLoaded: false,
+  source: null, // currently playing pre-rendered / live Phonon buffer
+  _gen: 0, // bumped on every speak/stop: stale async fetches must not play
+  _liveCache: new Map(), // text -> AudioBuffer (live Phonon)
+  _fileCache: new Map(), // filename -> AudioBuffer (pre-rendered)
+  _phononRetryAt: 0, // after a failed live attempt, wait before trying again
 
   supported() {
     return typeof window !== 'undefined' && 'speechSynthesis' in window;
+  },
+
+  isLocal() {
+    return ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   },
 
   loadVoices() {
@@ -1521,16 +1546,18 @@ const Narration = {
         this.voicesLoaded = true;
         const eng = vs.filter((v) => /^en/i.test(v.lang || ''));
         const pool = eng.length ? eng : vs;
-        // a deeper voice if the platform happens to offer one
+        // Prefer the high-quality network voices first, then deep males.
         this.voice =
-          pool.find((v) => /daniel|alex|fred|google uk english male/i.test(v.name)) ||
+          pool.find((v) => /google us english|google uk english male/i.test(v.name)) ||
+          pool.find((v) => /microsoft (guy|davis|christopher|ryan)/i.test(v.name)) ||
+          pool.find((v) => /daniel|samantha|alex|fred/i.test(v.name)) ||
           pool[0] || null;
       }
     } catch {}
   },
 
   setEnabled(v) {
-    this.enabled = !!v && this.supported();
+    this.enabled = !!v;
     if (this.enabled) {
       this.loadVoices();
       if (!this.voicesLoaded) {
@@ -1542,22 +1569,111 @@ const Narration = {
   },
 
   stop() {
-    if (!this.supported()) return;
-    try { window.speechSynthesis.cancel(); } catch {}
+    this._gen++;
+    if (this.source) {
+      try { this.source.stop(); } catch {}
+      this.source = null;
+    }
+    if (this.supported()) {
+      try { window.speechSynthesis.cancel(); } catch {}
+    }
   },
 
-  speak(text) {
-    if (!this.enabled || !text || !this.supported()) return;
+  _playBuffer(buf, gen) {
+    if (gen !== this._gen || !buf || !Sound.ctx) return false;
+    try {
+      Sound.resume();
+      const src = Sound.ctx.createBufferSource();
+      src.buffer = buf;
+      const g = Sound.ctx.createGain();
+      g.gain.value = 0.9;
+      src.connect(g).connect(Sound.master);
+      this.source = src;
+      src.onended = () => { if (this.source === src) this.source = null; };
+      src.start();
+      return true;
+    } catch { return false; }
+  },
+
+  // Ollama streams WAV with RIFF/data sizes set to 0xFFFFFFFF; patch them
+  // to the real sizes or some decoders refuse the file.
+  _decodeWav(arrayBuffer) {
+    const bytes = new Uint8Array(arrayBuffer.slice(0));
+    const view = new DataView(bytes.buffer);
+    if (bytes[0] === 0x52 && bytes[8] === 0x57) { // 'RIFF' + 'WAVE'
+      view.setUint32(4, bytes.length - 8, true);
+      if (bytes.length >= 44) view.setUint32(40, bytes.length - 44, true);
+    }
+    return Sound.ctx.decodeAudioData(bytes.buffer);
+  },
+
+  async _speakRecorded(text, gen) {
+    const file = VOICE_FILES[text];
+    if (!file || !Sound.ctx) return false;
+    try {
+      let buf = this._fileCache.get(file);
+      if (!buf) {
+        const r = await fetch('voice/' + file + '?v=70');
+        if (!r.ok) throw new Error('http ' + r.status);
+        buf = await this._decodeWav(await r.arrayBuffer());
+        this._fileCache.set(file, buf);
+      }
+      return this._playBuffer(buf, gen);
+    } catch { return false; }
+  },
+
+  async _speakPhonon(text, gen) {
+    if (!Sound.ctx || Date.now() < this._phononRetryAt) return false;
+    try {
+      let buf = this._liveCache.get(text);
+      if (!buf) {
+        const ctrl = new AbortController();
+        const timer = setTimeout(() => ctrl.abort(), 15000);
+        const r = await fetch('http://localhost:11434/v1/audio/speech', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ model: 'phonon', input: text, voice: PHONON_VOICE, response_format: 'wav' }),
+          signal: ctrl.signal,
+        });
+        clearTimeout(timer);
+        if (!r.ok) throw new Error('http ' + r.status);
+        buf = await this._decodeWav(await r.arrayBuffer());
+        this._liveCache.set(text, buf);
+      }
+      return this._playBuffer(buf, gen);
+    } catch {
+      this._phononRetryAt = Date.now() + 30000; // don't hammer a dead Ollama
+      return false;
+    }
+  },
+
+  _speakSystem(text) {
+    if (!this.supported()) return;
     try {
       this.loadVoices();
       window.speechSynthesis.cancel(); // never let lines pile up
       const u = new SpeechSynthesisUtterance(text);
       if (this.voice) u.voice = this.voice;
-      u.rate = 0.95;
-      u.pitch = 0.8; // deeper — the house is not amused
+      u.rate = 0.92;
+      u.pitch = 0.85; // deeper — the house is not amused
       u.volume = 0.9;
       window.speechSynthesis.speak(u);
     } catch {}
+  },
+
+  speak(text) {
+    if (!this.enabled || !text) return;
+    this.stop(); // never let lines pile up
+    const gen = this._gen;
+    const backend = Game.voiceBackend || 'auto';
+    const wantLive = backend === 'phonon' || (backend === 'auto' && this.isLocal());
+    const wantRecorded = backend !== 'system';
+    const chain = async () => {
+      if (wantLive && await this._speakPhonon(text, gen)) return;
+      if (wantRecorded && await this._speakRecorded(text, gen)) return;
+      this._speakSystem(text);
+    };
+    chain().catch(() => {});
   },
 };
 
@@ -2043,6 +2159,7 @@ const Game = {
   name: '',
   avatar: 'detective',
   musicMode: 'track', // 'code' = procedural score, 'track' = recorded instrumental
+  voiceBackend: 'auto', // 'auto' (live Phonon locally, recorded elsewhere), 'phonon', 'recorded', 'system'
   hostLost: false,
 
   // --- case (chapter one) ---
@@ -3578,7 +3695,7 @@ function renderGame() {
       const murderer = s.players.find((p) => p.id === c.murdererId);
       const name = murderer ? murderer.name : 'unknown';
       const outcome = c.result.mistrial
-        ? 'Mistrial. The room could not agree. The murderer walks.'
+        ? MISTRIAL_LINE
         : c.result.caught
           ? 'The murderer was ' + name + '. Case closed.'
           : 'The murderer was ' + name + '. And walks free.';
@@ -5045,7 +5162,24 @@ function savePrefs() {
     localStorage.setItem('gh-avatar', Game.avatar);
     localStorage.setItem('gh-sound', Sound.on ? '1' : '0');
     localStorage.setItem('gh-music', Game.musicMode);
+    localStorage.setItem('gh-voice', Game.voiceBackend);
   } catch {}
+}
+
+const VOICE_BACKENDS = ['auto', 'phonon', 'recorded', 'system'];
+function updateVoiceButtons() {
+  const label = 'VOICE: ' + (Game.voiceBackend || 'auto').toUpperCase();
+  for (const sel of ['#btn-voice', '#btn-voice-game']) {
+    const el = $(sel);
+    if (el) el.textContent = label;
+  }
+}
+function cycleVoice() {
+  const i = VOICE_BACKENDS.indexOf(Game.voiceBackend);
+  Game.voiceBackend = VOICE_BACKENDS[(i + 1) % VOICE_BACKENDS.length];
+  updateVoiceButtons();
+  savePrefs();
+  if (Sound.on) Narration.speak(VOICE_LINES.intro); // hear the new voice at once
 }
 
 function syncSoundButtons(text) {
@@ -5067,6 +5201,8 @@ function loadPrefs() {
     Game.name = localStorage.getItem('gh-name') || '';
     Game.avatar = localStorage.getItem('gh-avatar') || 'detective';
     Game.musicMode = localStorage.getItem('gh-music') === 'code' ? 'code' : 'track';
+    const vb = localStorage.getItem('gh-voice');
+    Game.voiceBackend = VOICE_BACKENDS.includes(vb) ? vb : 'auto';
     const sound = localStorage.getItem('gh-sound') === '1';
     if (sound) {
       // AudioContext needs a user gesture; just hint at the toggles.
@@ -5076,6 +5212,7 @@ function loadPrefs() {
     }
     if (!AVATARS.some((a) => a.id === Game.avatar)) Game.avatar = 'detective';
     updateMusicButtons();
+    updateVoiceButtons();
   } catch {}
 }
 
@@ -5237,6 +5374,8 @@ function initTV() {
     Sound.click(520);
     toggleMusicMode();
   });
+  $('#btn-voice').addEventListener('click', () => { Sound.click(520); cycleVoice(); });
+  $('#btn-voice-game').addEventListener('click', () => { Sound.click(520); cycleVoice(); });
 
   // rotating noir one-liners
   setInterval(cycleTip, 7000);
