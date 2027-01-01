@@ -985,9 +985,11 @@ function drawScene(now) {
     ctx.fillStyle = '#333333';
     ctx.fillRect(0, hedgeY, Math.floor(SW * 0.5) - 14, 1);
     ctx.fillRect(Math.floor(SW * 0.5) + 14, hedgeY, SW - Math.floor(SW * 0.5) - 14, 1);
-    // distant trees on the horizon, behind the mansion
-    for (const [fx, h, flip] of [[0.06, 0.16, 1], [0.14, 0.12, -1], [0.22, 0.18, 1], [0.33, 0.13, -1], [0.70, 0.15, 1], [0.80, 0.19, -1], [0.88, 0.13, 1], [0.95, 0.17, -1]]) {
-      drawBareTree(ctx, Math.floor(SW * fx), Math.floor(SH * h), flip, Math.floor(groundY - SH * 0.30));
+    // distant trees rooted ON the horizon line, behind the mansion.
+    // Nearer ones are taller, farther ones shorter and sparser.
+    const horizonY = groundY - 26;
+    for (const [fx, h, flip] of [[0.05, 0.20, 1], [0.13, 0.12, -1], [0.21, 0.17, 1], [0.30, 0.11, -1], [0.36, 0.14, 1], [0.68, 0.12, -1], [0.76, 0.18, 1], [0.85, 0.11, -1], [0.94, 0.16, 1]]) {
+      drawBareTree(ctx, Math.floor(SW * fx), Math.floor(SH * h), flip, horizonY);
     }
     drawMansion(ctx, t);
     // more trees behind the wall, kept clear of the mansion's face
