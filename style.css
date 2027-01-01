@@ -393,8 +393,12 @@ body.phone-join #scene-join { display: block; }
    icon — dark outline, a tab on top, QR filling the front. */
 .case-folder {
   position: relative;
-  width: 238px;
-  padding: 18px 14px 12px;
+  width: 318px;
+  padding: 16px 18px 14px;
+  display: flex;
+  flex-direction: row;
+  gap: 16px;
+  align-items: center;
   background: linear-gradient(180deg, #ecd3a0, #e3c489 55%, #d9b878);
   border: 3px solid #222228;
   border-radius: 0; /* a plain rectangle, like a real file folder */
@@ -486,8 +490,8 @@ body.phone-join #scene-join { display: block; }
 
 #qr-canvas {
   display: block;
-  width: 196px;
-  height: 196px;
+  width: 148px;
+  height: 148px;
   image-rendering: pixelated;
   background: transparent;
 }
@@ -1667,3 +1671,9 @@ body.phone-join #scene-join { display: block; }
 }
 .builder-opt.selected { color: var(--paper); border-color: var(--paper); background: #1a1a20; }
 .builder-random { width: 100%; }
+
+/* folder label on the right of the QR — fills the rectangle */
+.folder-meta { display: flex; flex-direction: column; gap: 8px; color: #222228; }
+.folder-meta .fm-title { font-size: 13px; letter-spacing: 0.14em; font-weight: bold; }
+.folder-meta .fm-sub { font-size: 8px; letter-spacing: 0.12em; line-height: 1.9; }
+.folder-meta .fm-scan { font-size: 8px; letter-spacing: 0.14em; font-weight: bold; }
