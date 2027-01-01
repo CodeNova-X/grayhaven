@@ -1665,7 +1665,7 @@ const Music = {
    seamless — the track never empties out and never clicks. If the file
    cannot be loaded, it falls back to the code score so the house is never
    silent. The owner can A/B this against the procedural score.            */
-const TRACK_SRC = 'music/noir.mp3?v=82';
+const TRACK_SRC = 'music/noir.mp3?v=83';
 const Track = {
   buffer: null,
   bus: null,
@@ -1979,7 +1979,7 @@ const Narration = {
     try {
       let buf = this._fileCache.get(file);
       if (!buf) {
-        const r = await fetch('voice/' + file + '?v=82');
+        const r = await fetch('voice/' + file + '?v=83');
         if (!r.ok) throw new Error('http ' + r.status);
         buf = await this._decodeWav(await r.arrayBuffer());
         this._fileCache.set(file, buf);
@@ -2659,59 +2659,154 @@ function syncBuilderAvatar() {
   savePrefs();
 }
 function renderBuilder() {
-  for (const sel of ['#avatar-row', '#phone-avatar-row']) {
-    const row = $(sel);
-    if (!row) continue;
-    row.textContent = '';
-    const box = document.createElement('div');
-    box.className = 'builder';
-    const prev = document.createElement('div');
-    prev.className = 'builder-preview';
-    prev.appendChild(makeAvatarCanvas(avatarById(Game.avatar).rows, 4));
-    box.appendChild(prev);
-    const parts = document.createElement('div');
-    parts.className = 'builder-parts';
-    for (const [key, label, opts] of CHAR_PARTS) {
-      const r = document.createElement('div');
-      r.className = 'builder-row';
-      const cap = document.createElement('span');
-      cap.className = 'builder-cap';
-      cap.textContent = label;
-      r.appendChild(cap);
-      for (const opt of Object.keys(opts)) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'builder-opt' + (Game.builder[key] === opt ? ' selected' : '');
-        b.textContent = opt.toUpperCase();
-        b.addEventListener('click', () => {
-          Sound.click(520);
-          Game.builder[key] = opt;
-          syncBuilderAvatar();
-          renderBuilder();
-        });
-        r.appendChild(b);
-      }
-      parts.appendChild(r);
+  // TV quick-join only: chip rows for hat / coat / legs, live preview.
+  const row = $('#avatar-row');
+  if (!row) return;
+  row.textContent = '';
+  const box = document.createElement('div');
+  box.className = 'builder';
+  const prev = document.createElement('div');
+  prev.className = 'builder-preview';
+  prev.appendChild(makeAvatarCanvas(avatarById(Game.avatar).rows, 4));
+  box.appendChild(prev);
+  const parts = document.createElement('div');
+  parts.className = 'builder-parts';
+  for (const [key, label, opts] of CHAR_PARTS) {
+    const r = document.createElement('div');
+    r.className = 'builder-row';
+    const cap = document.createElement('span');
+    cap.className = 'builder-cap';
+    cap.textContent = label;
+    r.appendChild(cap);
+    for (const opt of Object.keys(opts)) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'builder-opt' + (Game.builder[key] === opt ? ' selected' : '');
+      b.textContent = opt.toUpperCase();
+      b.addEventListener('click', () => {
+        Sound.click(520);
+        Game.builder[key] = opt;
+        syncBuilderAvatar();
+        renderBuilder();
+      });
+      r.appendChild(b);
     }
-    box.appendChild(parts);
-    const rnd = document.createElement('button');
-    rnd.type = 'button';
-    rnd.className = 'pixel-btn builder-random';
-    rnd.textContent = 'RANDOMIZE';
-    rnd.addEventListener('click', () => {
-      Sound.click(640);
-      Game.builder = {
-        hat: Object.keys(CHAR_HATS)[Math.floor(Math.random() * 5)],
-        coat: Object.keys(CHAR_COATS)[Math.floor(Math.random() * 5)],
-        legs: Object.keys(CHAR_LEGS)[Math.floor(Math.random() * 3)],
-      };
-      syncBuilderAvatar();
-      renderBuilder();
-    });
-    box.appendChild(rnd);
-    row.appendChild(box);
-    row.classList.add('builder-slot');
+    parts.appendChild(r);
   }
+  box.appendChild(parts);
+  const rnd = document.createElement('button');
+  rnd.type = 'button';
+  rnd.className = 'pixel-btn builder-random';
+  rnd.textContent = 'RANDOMIZE';
+  rnd.addEventListener('click', () => {
+    Sound.click(640);
+    Game.builder = parseBuild(randomBuildId()) || { ...DEFAULT_BUILD };
+    syncBuilderAvatar();
+    renderBuilder();
+  });
+  box.appendChild(rnd);
+  row.appendChild(box);
+  row.classList.add('builder-slot');
+}
+
+/* Phone join, step 2: a random detective up front, changed with big
+   tap arrows flanking each part. The preview rebuilds on every tap. */
+function phoneSfx() {
+  // first tap unlocks audio — phones are effects-only, no music
+  if (!Sound.on) Sound.setOn(true);
+}
+function cyclePhonePart(key, dir) {
+  const opts = CHAR_PARTS.find((c) => c[0] === key)[2];
+  const keys = Object.keys(opts);
+  const i = keys.indexOf(Game.builder[key]);
+  Game.builder[key] = keys[(i + dir + keys.length) % keys.length];
+  syncBuilderAvatar();
+  renderPhoneBuilder();
+}
+function renderPhoneBuilder() {
+  const row = $('#phone-avatar-row');
+  if (!row) return;
+  row.textContent = '';
+  const box = document.createElement('div');
+  box.className = 'builder-phone';
+  const prevWrap = document.createElement('div');
+  prevWrap.className = 'builder-phone-preview';
+  prevWrap.appendChild(makeAvatarCanvas(avatarById(Game.avatar).rows, 6));
+  const cap = document.createElement('div');
+  cap.className = 'builder-phone-cap';
+  cap.textContent = 'YOUR DETECTIVE';
+  prevWrap.appendChild(cap);
+  box.appendChild(prevWrap);
+  for (const [key, label] of CHAR_PARTS) {
+    const r = document.createElement('div');
+    r.className = 'arrow-row';
+    const mkArrow = (dir) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'arrow-btn';
+      b.textContent = dir < 0 ? '\u25C0' : '\u25B6';
+      b.setAttribute('aria-label', label + (dir < 0 ? ' previous' : ' next'));
+      b.addEventListener('click', () => { phoneSfx(); Sound.click(520); cyclePhonePart(key, dir); });
+      return b;
+    };
+    const val = document.createElement('div');
+    val.className = 'arrow-value';
+    const lab = document.createElement('span');
+    lab.className = 'arrow-cap';
+    lab.textContent = label;
+    const cur = document.createElement('span');
+    cur.className = 'arrow-current';
+    cur.textContent = String(Game.builder[key]).toUpperCase();
+    val.appendChild(lab);
+    val.appendChild(cur);
+    r.appendChild(mkArrow(-1));
+    r.appendChild(val);
+    r.appendChild(mkArrow(1));
+    box.appendChild(r);
+  }
+  const rnd = document.createElement('button');
+  rnd.type = 'button';
+  rnd.className = 'pixel-btn builder-random';
+  rnd.textContent = 'RANDOM';
+  rnd.addEventListener('click', () => {
+    phoneSfx(); Sound.click(640);
+    Game.builder = parseBuild(randomBuildId()) || { ...DEFAULT_BUILD };
+    syncBuilderAvatar();
+    renderPhoneBuilder();
+  });
+  box.appendChild(rnd);
+  row.appendChild(box);
+}
+
+/* Phone join steps: 1) name (and code, if it was not scanned),
+   2) the random detective. Enter on the name advances. */
+function setPhoneJoinStep(step) {
+  $('#phone-step-name').classList.toggle('hidden', step !== 'name');
+  $('#phone-step-character').classList.toggle('hidden', step !== 'character');
+  if (step === 'character') {
+    Game.builder = parseBuild(randomBuildId()) || { ...DEFAULT_BUILD };
+    syncBuilderAvatar();
+    renderPhoneBuilder();
+  } else {
+    $('#inp-phone-name').focus();
+  }
+}
+function advancePhoneJoin() {
+  phoneSfx();
+  hideJoinError();
+  if (!Game.urlCode && !cleanCode($('#inp-phone-code').value)) {
+    showJoinError('ENTER THE ROOM CODE FIRST');
+    $('#inp-phone-code').focus();
+    return;
+  }
+  if (!cleanName($('#inp-phone-name').value)) {
+    showJoinError('TYPE YOUR NAME FIRST');
+    $('#inp-phone-name').focus();
+    return;
+  }
+  getName();
+  Sound.click(760);
+  setPhoneJoinStep('character');
 }
 
 /* ---------------- QR code (host lobby) ---------------- */
@@ -7470,7 +7565,7 @@ function initTV() {
 function initPhone() {
   showScreen('phone');
   showPhoneView('join');
-  renderBuilder();
+  setPhoneJoinStep('name');
   $('#inp-phone-name').value = Game.name;
 
   if (Game.urlCode) {
@@ -7485,13 +7580,20 @@ function initPhone() {
   $('#inp-phone-code').addEventListener('input', (e) => {
     e.target.value = cleanCode(e.target.value);
   });
+  // code first, then the name — Enter moves on, it does not join yet
   $('#inp-phone-code').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') joinRoom(e.target.value);
+    if (e.key === 'Enter') $('#inp-phone-name').focus();
   });
   $('#inp-phone-name').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') joinRoom($('#inp-phone-code').value);
+    if (e.key === 'Enter') advancePhoneJoin();
+  });
+  $('#btn-phone-next').addEventListener('click', advancePhoneJoin);
+  $('#btn-phone-back').addEventListener('click', () => {
+    phoneSfx(); Sound.click(360);
+    setPhoneJoinStep('name');
   });
   $('#btn-phone-join').addEventListener('click', () => {
+    phoneSfx();
     Sound.click(760);
     joinRoom($('#inp-phone-code').value);
   });
@@ -7499,8 +7601,6 @@ function initPhone() {
     Sound.click(360);
     leaveRoom();
   });
-
-  $('#btn-sound-phone').addEventListener('click', toggleSound);
 
   // --- chapter one: the case screen (phone) ---
   $('#btn-pg-leave').addEventListener('click', () => {

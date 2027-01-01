@@ -16,14 +16,15 @@ written in code — flip MUSIC on the big screen to A/B them. With sound on,
 **the house speaks**: the browser's own speech engine reads the beats and the
 verdict aloud on the big screen. One screen for the case (TV, monitor,
 projector), one screen per detective (phone). The host opens a case and a QR
-code appears; detectives scan it, pick a full-body suspect sprite, and take a
-seat. When the table is set, the host deals the cards and the case begins.
+code appears; detectives scan it, type a name, then change a random full-body detective
+with the arrows and take a seat. When the table is set, the host deals the cards and the case begins.
 
 ## How it works
 
 - **Two screens.** The TV screen shows the room code, a QR code, the roster
-  and the host controls. Phones open the join screen — scan the QR (or type
-  the 4-letter code), enter a name, choose a portrait, tap in.
+  and the host controls. Phones open the join screen over HTTPS — scan the QR (or type
+  the 4-letter code), type a name, then change a random detective
+  with big arrow buttons, hit RANDOM if you like, and join.
   Force a mode with `?tv=1` or `?phone=1` in the URL.
 - **Hosting:** pure static site (HTML/CSS/JS), designed for **GitHub Pages**.
   Nothing to install, nothing to expire.
@@ -50,18 +51,22 @@ seat. When the table is set, the host deals the cards and the case begins.
 - **Music & rain are code, not files.** The 8-bit noir loop (Am–F–C–E7,
   triangle bass, square arpeggio, echoed melody) and the rain are generated
   live with WebAudio. Toggle with **SOUND** (default off).
-- **QR:** rendered locally by the vendored [qrcode-generator](https://github.com/nbdt/qrcode-generator)
+- **QR:** rendered in the page by the vendored [qrcode-generator](https://github.com/nbdt/qrcode-generator)
   1.4.4 (Kazuhiko Arase, MIT) — no CDN, no network calls.
 - **No build step.** Serve the folder — that's it.
 
-## Run it locally
+## Play it on GitHub Pages
 
-```sh
-cd grayhaven
-python3 -m http.server 8080
-# TV screen:  http://localhost:8080
-# Phone test: http://localhost:8080/?phone=1  (or open on your phone)
-```
+This game is meant to be played from GitHub Pages over HTTPS, so phones
+can join by scanning the QR code:
+
+1. Open **https://codenova-x.github.io/grayhaven/** on the big screen.
+2. Click **OPEN A CASE** — a room code and QR code appear.
+3. On each phone, scan the QR (or open the same HTTPS address and tap
+   **I HAVE A ROOM CODE**). Type a name, change your random detective
+   with the arrows, then **JOIN THE CASE**.
+
+No server, no install, no localhost — the host tab is the room.
 
 ## Keyboard shortcuts (TV screen)
 
@@ -76,8 +81,9 @@ The repo is already set up: **Settings → Pages → Deploy from a branch →
 ## How to play
 
 1. On the big screen, click **OPEN A CASE**. A room code and QR appear.
-2. Detectives scan the QR (or open the site and tap **I HAVE A ROOM CODE**),
-   enter a name, pick a full-body suspect sprite, and join. Up to 6 suspects
+2. Detectives scan the QR (or open the site over HTTPS and tap **I HAVE A ROOM CODE**),
+   enter a name, then change a random full-body detective with the arrows
+   (or hit RANDOM) and join. Up to 6 suspects
    at the table — the host can also click **SEAT A BOT** to fill empty seats
    with AI.
 3. The host clicks **BEGIN INVESTIGATION**. The intro plays, then the host
@@ -142,8 +148,8 @@ Keep the host's tab open — the room lives in that tab.
 | File         | What it is                                      |
 |--------------|-------------------------------------------------|
 | `index.html` | The whole app: TV menu/lobby/briefing + phone   |
-| `style.css`  | Monochrome pixel styling, CRT scanlines, flicker|
+| `style.css`  | Greyscale-and-red pixel styling, CRT scanlines, flicker |
 | `game.js`    | Scene, sprites, WebAudio music, lobby netcode   |
 | `qr.js`      | Vendored QR generator (MIT)                     |
 
-Made with rain, trench coats, and zero color.
+Made with rain, trench coats, and red.

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=82">
+  <link rel="stylesheet" href="style.css?v=83">
 </head>
 <body>
   <canvas id="scene-join"></canvas>
@@ -187,24 +187,32 @@
 
     <!-- ============ PHONE: JOIN ============ -->
     <section id="screen-phone" class="screen hidden">
-      <div id="phone-join" class="panel">
+      <div id="phone-join" class="panel casefile-paper">
+        <div class="paper-stamp">CASE 0451</div>
         <div class="case-no center">CASE NO. 0451 &nbsp;&bull;&nbsp; JOIN</div>
         <h2 class="phone-title">JOIN THE CASE</h2>
 
-        <div id="code-field" class="form-block hidden">
-          <label class="field-label" for="inp-phone-code">ROOM CODE</label>
-          <input id="inp-phone-code" class="pixel-input code-input" maxlength="4" autocomplete="off"
-                 spellcheck="false" placeholder="XXXX">
+        <div id="phone-step-name">
+          <div id="code-field" class="form-block hidden">
+            <label class="field-label" for="inp-phone-code">ROOM CODE</label>
+            <input id="inp-phone-code" class="pixel-input code-input" maxlength="4" autocomplete="off"
+                   spellcheck="false" placeholder="XXXX">
+          </div>
+
+          <label class="field-label" for="inp-phone-name">DETECTIVE NAME</label>
+          <input id="inp-phone-name" class="pixel-input" maxlength="10" autocomplete="off"
+                 spellcheck="false" placeholder="e.g. Marlowe">
+
+          <button id="btn-phone-next" class="pixel-btn primary" type="button">NEXT: YOUR DETECTIVE</button>
         </div>
 
-        <label class="field-label" for="inp-phone-name">DETECTIVE NAME</label>
-        <input id="inp-phone-name" class="pixel-input" maxlength="10" autocomplete="off"
-               spellcheck="false" placeholder="e.g. Marlowe">
+        <div id="phone-step-character" class="hidden">
+          <div class="field-label center">A RANDOM DETECTIVE &mdash; TAP THE ARROWS TO CHANGE ANY PART</div>
+          <div id="phone-avatar-row"></div>
+          <button id="btn-phone-back" class="pixel-btn" type="button">BACK TO NAME</button>
+          <button id="btn-phone-join" class="pixel-btn primary" type="button">JOIN THE CASE</button>
+        </div>
 
-        <div class="field-label">CHOOSE YOUR PORTRAIT</div>
-        <div id="phone-avatar-row" class="avatar-row big"></div>
-
-        <button id="btn-phone-join" class="pixel-btn primary" type="button">JOIN THE CASE</button>
         <div id="phone-error" class="error hidden"></div>
       </div>
 
@@ -234,7 +242,6 @@
       </div>
 
       <footer class="foot">
-        <button id="btn-sound-phone" class="foot-btn" type="button">SOUND: OFF</button>
         <span class="ver">PHONE BUILD v0.8.1</span>
       </footer>
     </section>
@@ -245,7 +252,7 @@
     <div class="noscript">GRAYHAVEN needs JavaScript to run. Enable it, detective.</div>
   </noscript>
 
-  <script src="qr.js?v=82"></script>
-  <script src="game.js?v=82"></script>
+  <script src="qr.js?v=83"></script>
+  <script src="game.js?v=83"></script>
 </body>
 </html>
