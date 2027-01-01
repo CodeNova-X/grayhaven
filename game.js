@@ -810,39 +810,51 @@ function drawLampPost(ctx, t, x) {
   ctx.fillRect(x - 24, gy + 2, 48, 2);
   ctx.fillRect(x - 12, gy + 4, 24, 1);
 }
-function drawBareTree(ctx, x, h, flip) {
-  const gy = groundY, top = gy - h;
-  // solid tapered trunk, flared at the base
+function drawBareTree(ctx, x, h, flip, baseY) {
+  const gy = baseY === undefined ? groundY : baseY;
+  const seed = (n) => { const v = Math.sin(x * 12.9898 + n * 78.233) * 43758.5453; return v - Math.floor(v); };
+  const top = gy - h;
+  // trunk: tapered, leaning with flip, flared roots at the base
   ctx.fillStyle = '#050505';
   for (let y = gy; y > top; y--) {
     const depth = gy - y;
-    const w = depth < 10 ? 5 : depth < 28 ? 4 : depth < 52 ? 3 : 2;
-    const shift = flip * Math.min(1, Math.floor(depth / 50));
+    const w = depth < 8 ? 5 : depth < 24 ? 4 : depth < 48 ? 3 : 2;
+    const shift = flip * Math.min(2, Math.floor(depth / 38));
     ctx.fillRect(x + shift, y, w, 1);
   }
-  ctx.fillRect(x - 1, gy - 1, 7, 1);
-  // rim light on the inner edge, following the taper
-  ctx.fillStyle = '#4a4a4a';
-  for (let y = gy - 2; y > top + 4; y--) {
+  ctx.fillRect(x - 2, gy - 1, 8, 1);
+  ctx.fillRect(x - 3, gy, 10, 1);
+  // rim light along the lit edge
+  ctx.fillStyle = '#555555';
+  for (let y = gy - 2; y > top + 3; y--) {
     const depth = gy - y;
-    const w = depth < 10 ? 5 : depth < 28 ? 4 : depth < 52 ? 3 : 2;
-    const shift = flip * Math.min(1, Math.floor(depth / 50));
+    const w = depth < 8 ? 5 : depth < 24 ? 4 : depth < 48 ? 3 : 2;
+    const shift = flip * Math.min(2, Math.floor(depth / 38));
     ctx.fillRect(x + shift + (flip > 0 ? w - 1 : 0), y, 1, 1);
   }
-  // limbs: a solid stair-step line with a pale upper edge, one twig each
-  const branch = (bx, by, dx, len, depth = 0) => {
+  // recursive limbs: each branch forks twice, thinning as it goes.
+  // Angles are seeded from the tree's x, so a tree's shape is stable.
+  const limb = (bx, by, ang, len, w, depth) => {
+    let px = bx, py = by;
     for (let i = 0; i < len; i++) {
-      const px = bx + dx * i, py = by - Math.floor(i * 0.55);
-      ctx.fillStyle = '#555555'; ctx.fillRect(px, py - 1, 1, 1);
-      ctx.fillStyle = '#050505'; ctx.fillRect(px, py, 1, 1);
-      if (depth < 1 && i === Math.floor(len * 0.6)) branch(px, py, -dx, Math.max(4, Math.floor(len * 0.4)), depth + 1);
+      px += Math.cos(ang); py += Math.sin(ang);
+      ctx.fillStyle = '#050505';
+      ctx.fillRect(Math.round(px), Math.round(py), w, w);
+      ctx.fillStyle = '#555555';
+      ctx.fillRect(Math.round(px), Math.round(py) - 1, 1, 1); // pale upper edge
+      if (depth < 3 && (i === Math.floor(len * 0.55) || i === Math.floor(len * 0.85))) {
+        limb(px, py, ang + (seed(depth * 7 + i) > 0.5 ? 0.55 : -0.55), Math.max(3, Math.floor(len * 0.55)), Math.max(1, w - 1), depth + 1);
+      }
     }
   };
-  branch(x + 2, top + 6, flip, 26);
-  branch(x + 2, top + 16, -flip, 20);
-  branch(x + 2, top + 28, flip, 16);
-  branch(x + 2, top + 40, -flip, 14);
+  const lean = flip * 0.12;
+  limb(x + 2, top + 4, -Math.PI / 2 + lean, Math.floor(h * 0.42), 2, 0);
+  limb(x + 2, top + 10, -Math.PI / 2 + lean - 0.42 * flip, Math.floor(h * 0.34), 2, 0);
+  limb(x + 2, top + 10, -Math.PI / 2 + lean + 0.42 * flip, Math.floor(h * 0.34), 2, 0);
+  limb(x + 2, top + 20, -Math.PI / 2 + lean - 0.6 * flip, Math.floor(h * 0.26), 1, 0);
+  limb(x + 2, top + 20, -Math.PI / 2 + lean + 0.6 * flip, Math.floor(h * 0.26), 1, 0);
 }
+
 function spawnArrival(p) {
   const dir = Scene.arrivals.length % 2 ? -1 : 1;
   Scene.arrivals.push({
@@ -974,12 +986,8 @@ function drawScene(now) {
     ctx.fillRect(0, hedgeY, Math.floor(SW * 0.5) - 14, 1);
     ctx.fillRect(Math.floor(SW * 0.5) + 14, hedgeY, SW - Math.floor(SW * 0.5) - 14, 1);
     // distant trees on the horizon, behind the mansion
-    ctx.fillStyle = '#1c1c22';
-    for (const [fx, h] of [[0.06, 0.16], [0.14, 0.12], [0.22, 0.18], [0.33, 0.13], [0.70, 0.15], [0.80, 0.19], [0.88, 0.13], [0.95, 0.17]]) {
-      const x = Math.floor(SW * fx), hh = Math.floor(SH * h), base = Math.floor(groundY - SH * 0.30);
-      ctx.fillRect(x, base - hh, 2, hh);
-      ctx.fillRect(x - 4, base - hh + 3, 5, 1);
-      ctx.fillRect(x + 1, base - hh + 6, 5, 1);
+    for (const [fx, h, flip] of [[0.06, 0.16, 1], [0.14, 0.12, -1], [0.22, 0.18, 1], [0.33, 0.13, -1], [0.70, 0.15, 1], [0.80, 0.19, -1], [0.88, 0.13, 1], [0.95, 0.17, -1]]) {
+      drawBareTree(ctx, Math.floor(SW * fx), Math.floor(SH * h), flip, Math.floor(groundY - SH * 0.30));
     }
     drawMansion(ctx, t);
     // more trees behind the wall, kept clear of the mansion's face
