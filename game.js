@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.8.0
+   big-screen build v0.8.1
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -1071,7 +1071,7 @@ const Music = {
    seamless — the track never empties out and never clicks. If the file
    cannot be loaded, it falls back to the code score so the house is never
    silent. The owner can A/B this against the procedural score.            */
-const TRACK_SRC = 'music/noir.mp3?v=80';
+const TRACK_SRC = 'music/noir.mp3?v=81';
 const Track = {
   buffer: null,
   bus: null,
@@ -1273,7 +1273,7 @@ function updateMusicButtons() {
    Tied to the sound toggle and spoken only on the big screen. The verdict
    gets its own line a beat after the title lands. */
 const VOICE_LINES = {
-  intro: 'Ashford Manor. The rain has not stopped for three days. And Victor Ashford is not going to stop it either.',
+  intro: 'Ashford Manor. A guest is dead, and the door was locked from inside. Find who did it, with what, and where.',
   evidence: 'The exhibits are on the table. The dead do not lie. But their houses do.',
   discussion: 'Six voices in a locked house. Every word is a performance.',
   accusation: 'The naming. Choose carefully. The wrong face walks free.',
@@ -1384,7 +1384,7 @@ const Narration = {
     try {
       let buf = this._fileCache.get(file);
       if (!buf) {
-        const r = await fetch('voice/' + file + '?v=80');
+        const r = await fetch('voice/' + file + '?v=81');
         if (!r.ok) throw new Error('http ' + r.status);
         buf = await this._decodeWav(await r.arrayBuffer());
         this._fileCache.set(file, buf);
@@ -1946,7 +1946,7 @@ const Game = {
   seen: {}, // phone: cards shown to me in refutations (not in the envelope)
   refutePrompt: null, // phone: a suggestion I may have to refute
   suggestSel: null, // phone: suggestion picker { person, weapon }
-  accuseSel: null, // phone: accusation picker { person, weapon }
+  accuseSel: null, // phone: accusation picker { person, weapon, room }
   localHands: null, // host-only: playerId -> [cardIds]
   localEnvelope: null, // host-only: { person, weapon, room } until the verdict
   localSeen: null, // host-only: playerId -> Set of cards shown to them
@@ -2814,7 +2814,7 @@ const PHASE_LABEL = {
 
 /* the voice of the house — a line of narration under each phase */
 const PHASE_NARRATION = {
-  intro: 'The rain keeps falling. So do the alibis.',
+  intro: 'Six guests. One envelope. Who, with what, and where?',
   evidence: 'The exhibits are on the table. The dead don\u2019t lie \u2014 but their houses do.',
   discussion: 'Six voices in a locked house. Every word is a performance.',
   accusation: 'The naming. Choose carefully \u2014 the wrong face walks free.',
@@ -2834,16 +2834,16 @@ const HOUSE = { id: 'the-house', name: 'THE HOUSE', isBot: false };
 /* ---------------- story mode: the cast introduction ---------------- */
 const INTRO_OPENING =
   'ASHFORD MANOR. 2:47 AM. The rain has not stopped for three days — ' +
-  'and Victor Ashford is not going to stop it either.';
+  'and the house has not stopped talking.';
 const INTRO_BODY =
-  'VICTOR ASHFORD — FOUND IN THE STUDY. THE SAFE HANGS OPEN. ' +
-  'THE LEDGER IS GONE. SIX GUESTS WERE IN THE HOUSE. ALL SIX ARE STILL HERE.';
+  'A GUEST IS DEAD. THE DOOR WAS LOCKED FROM THE INSIDE. ' +
+  'SIX GUESTS WERE IN THE HOUSE. ALL SIX ARE STILL HERE. ONE OF THEM DID IT.';
 const INTRO_QUESTION =
-  'SOMEONE DID THIS. SOMEONE KNEW THE COMBINATION, THE HOUSE, THE MAN. ' +
-  'WHO DID IT — AND HOW?';
+  'THE ENVELOPE HOLDS THE TRUTH: WHO DID IT, WITH WHAT, AND WHERE? ' +
+  'FIND IT BEFORE ANYONE ELSE DOES.';
 const INTRO_CLOSING =
-  'SIX HOUSEGUESTS. ONE OF THEM ENDED VICTOR ASHFORD\u2019S LIFE IN THE STUDY. ' +
-  'THE RAIN SAW EVERYTHING.';
+  'SIX GUESTS. EIGHTEEN CARDS. ONE ENVELOPE. ' +
+  'THE HOUSE IS WAITING. SO IS THE RAIN.';
 
 function introTotal() {
   const s = Game.state;
@@ -2902,7 +2902,7 @@ function renderIntroFrame(el) {
     wrap.appendChild(n);
   } else if (step === 1) {
     // the discovery: the study, and Victor on the floor of it
-    const scene = drawRoomCanvas('study', 'body');
+    const scene = drawRoomCanvas('hall', 'body');
     scene.className = 'intro-scene room-thumb';
     wrap.appendChild(scene);
     const n = document.createElement('div');
@@ -3993,13 +3993,17 @@ function botMove() {
     const st = Game.state;
     if (!st || st.phase !== 'play') return;
     const me = currentPlayer(st);
-    if (me && me.id === cur.id && me.room && st.case.enteredRoom) {
+    if (me && me.id === cur.id) {
+      // A deduced accusation needs no room: name who, with what, and
+      // where, from anywhere on the board, like the board game.
       const deduced = botDeducedAccusation();
-      if (deduced && resolveAccusation(cur.id, deduced.person, deduced.weapon)) return;
+      if (deduced && resolveAccusation(cur.id, deduced.person, deduced.weapon, deduced.room)) return;
       if (deduced) { advanceTurn(); return; } // rejected (should not happen) — never stall
-      const guess = botGuessAccusation();
-      if (guess && resolveAccusation(cur.id, guess.person, guess.weapon)) return;
-      botSuggest();
+      if (me.room && st.case.enteredRoom) {
+        const guess = botGuessAccusation();
+        if (guess && resolveAccusation(cur.id, guess.person, guess.weapon, cur.room)) return;
+        botSuggest();
+      } else advanceTurn();
     } else advanceTurn();
   }, 700);
 }
@@ -4086,8 +4090,8 @@ function botDeducedAccusation() {
   const room = botResolveSlot(BOARD_ROOMS.map((r) => roomCard(r.id)), cur.id);
   if (!person || !weapon || !room) return null;
   if (person === personCard(cur.id)) return null; // never accuse yourself
-  if (!cur.room || room !== roomCard(cur.room)) return null;
-  return { person: person.slice('person:'.length), weapon: weapon.slice('weapon:'.length) };
+  return { person: person.slice('person:'.length), weapon: weapon.slice('weapon:'.length),
+           room: room.slice('room:'.length) };
 }
 
 // When deduction is close but not certain, a bot takes a calculated
@@ -4349,25 +4353,26 @@ function handleAccuseClue(m) {
   const s = Game.state;
   if (!s || !s.case || s.phase !== 'play' || s.case.pending) return;
   const cur = currentPlayer(s);
-  if (!cur || cur.id !== m.id || cur.eliminated || !cur.room) return;
-  resolveAccusation(m.id, m.person, m.weapon);
+  if (!cur || cur.id !== m.id || cur.eliminated) return;
+  resolveAccusation(m.id, m.person, m.weapon, m.room);
 }
 
 // Shared by human accusations (via the phone) and bots that have deduced
-// the envelope. The room named is always the accuser's current room --
-// exactly like the board game, you accuse where you stand.
-function resolveAccusation(byId, personId, weaponId) {
+// the envelope. As in the board game, an accusation names a person, a
+// weapon and a room, and may be made from anywhere on the board.
+function resolveAccusation(byId, personId, weaponId, roomId) {
   const s = Game.state;
   if (!s || !s.case || s.phase !== 'play' || s.case.pending) return false;
   const cur = s.players.find((p) => p.id === byId);
-  if (!cur || cur.eliminated || !cur.room) return false;
+  if (!cur || cur.eliminated) return false;
   const target = s.players.find((p) => p.id === personId);
   const weapon = WEAPONS.find((w) => w.id === weaponId);
-  if (!target || target.id === byId || !weapon) return false;
+  const room = BOARD_ROOMS.find((r) => r.id === roomId);
+  if (!target || target.id === byId || !weapon || !room) return false;
   const env = Game.localEnvelope || {};
-  const right = env.person === target.id && env.weapon === weapon.id && env.room === cur.room;
+  const right = env.person === target.id && env.weapon === weapon.id && env.room === room.id;
   clueLog(s.case, cur.name + ' ACCUSES: ' + target.name + ' \u2014 ' +
-    weapon.name + ' \u2014 ' + (houseRoom(cur.room) || {}).name + '!', 'accuse');
+    weapon.name + ' \u2014 ' + (houseRoom(room.id) || {}).name + '!', 'accuse');
   if (right) {
     broadcastState();
     endClueGame(cur, true);
@@ -4408,9 +4413,9 @@ function sendRefute(card) {
   Sound.click(520);
   Game.refutePrompt = null;
 }
-function sendAccuseClue(person, weapon) {
+function sendAccuseClue(person, weapon, room) {
   if (!Game.state) return;
-  Net.publish({ t: 'accuse-clue', id: Net.myId, person, weapon });
+  Net.publish({ t: 'accuse-clue', id: Net.myId, person, weapon, room });
   Sound.sfx('lock');
   Game.accuseSel = null;
 }
@@ -4791,7 +4796,8 @@ function renderCluePhone(body, s, c) {
         sug.type = 'button'; sug.dataset.act = 'suggest-open';
         ctl.appendChild(sug);
       }
-      if (me.room && !Game.accuseSel) {
+      if (!Game.accuseSel) { // accuse from anywhere, on your turn after rolling
+
         const acc = mkEl('button', 'pixel-btn danger', 'MAKE AN ACCUSATION');
         acc.type = 'button'; acc.dataset.act = 'accuse-open';
         ctl.appendChild(acc);
@@ -4842,7 +4848,7 @@ function renderCluePhone(body, s, c) {
   if (Game.accuseSel) {
     const box = mkEl('div', 'game-box');
     box.appendChild(mkEl('div', 'field-label', 'ACCUSATION \u2014 FINAL. WRONG IS ELIMINATION.'));
-    box.appendChild(mkEl('div', 'hint', 'IN ' + (houseRoom(me.room) || {}).name + '. ' +
+    box.appendChild(mkEl('div', 'hint', 'NAME WHO, WITH WHAT, AND WHERE. ' +
       (Game.accuseSel.person ? 'PERSON: ' + cardName(personCard(Game.accuseSel.person), s.players) : 'PICK A PERSON.')));
     for (const p of s.players) {
       if (p.id === Net.myId) continue;
@@ -4860,9 +4866,19 @@ function renderCluePhone(body, s, c) {
         box.appendChild(btn);
       }
       if (Game.accuseSel.weapon) {
-        const doBtn = mkEl('button', 'pixel-btn danger', 'ACCUSE \u2014 NO TAKING IT BACK');
-        doBtn.type = 'button'; doBtn.dataset.act = 'accuse-do';
-        box.appendChild(doBtn);
+        box.appendChild(mkEl('div', 'hint', Game.accuseSel.room
+          ? 'ROOM: ' + cardName(roomCard(Game.accuseSel.room), s.players)
+          : 'PICK A ROOM.'));
+        for (const r of BOARD_ROOMS) {
+          const btn = mkEl('button', 'foot-btn rumor-name', (houseRoom(r.id) || {}).name || r.id.toUpperCase());
+          btn.type = 'button'; btn.dataset.act = 'accuse-room'; btn.dataset.id = r.id;
+          box.appendChild(btn);
+        }
+        if (Game.accuseSel.room) {
+          const doBtn = mkEl('button', 'pixel-btn danger', 'ACCUSE \u2014 NO TAKING IT BACK');
+          doBtn.type = 'button'; doBtn.dataset.act = 'accuse-do';
+          box.appendChild(doBtn);
+        }
       }
     }
     const cancel = mkEl('button', 'foot-btn wide', 'NEVER MIND');
@@ -6897,10 +6913,11 @@ function initPhone() {
     else if (act === 'suggest-weapon') { if (Game.suggestSel) Game.suggestSel.weapon = el.dataset.id; Sound.click(500); renderPhoneGame(); }
     else if (act === 'suggest-do') { if (Game.suggestSel) sendSuggest(Game.suggestSel.person, Game.suggestSel.weapon); }
     else if (act === 'suggest-cancel') { Game.suggestSel = null; Sound.click(360); renderPhoneGame(); }
-    else if (act === 'accuse-open') { Game.accuseSel = { person: null, weapon: null }; Sound.click(400); renderPhoneGame(); }
+    else if (act === 'accuse-open') { Game.accuseSel = { person: null, weapon: null, room: null }; Sound.click(400); renderPhoneGame(); }
     else if (act === 'accuse-person') { if (Game.accuseSel) Game.accuseSel.person = el.dataset.id; Sound.click(500); renderPhoneGame(); }
     else if (act === 'accuse-weapon') { if (Game.accuseSel) Game.accuseSel.weapon = el.dataset.id; Sound.click(500); renderPhoneGame(); }
-    else if (act === 'accuse-do') { if (Game.accuseSel) sendAccuseClue(Game.accuseSel.person, Game.accuseSel.weapon); }
+    else if (act === 'accuse-room') { if (Game.accuseSel) Game.accuseSel.room = el.dataset.id; Sound.click(500); renderPhoneGame(); }
+    else if (act === 'accuse-do') { if (Game.accuseSel) sendAccuseClue(Game.accuseSel.person, Game.accuseSel.weapon, Game.accuseSel.room); }
     else if (act === 'accuse-cancel') { Game.accuseSel = null; Sound.click(360); renderPhoneGame(); }
   });
   pgBody.addEventListener('keydown', (e) => {
