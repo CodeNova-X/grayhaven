@@ -602,7 +602,7 @@ function drawCrows(ctx, t) {
   // The wire is drawn one pixel per column, so it is a solid line.
   const x0 = Math.floor(SW * 0.03), x1 = Math.floor(SW * 0.30), y0 = Math.floor(SH * 0.24);
   const wireY = (x) => y0 + Math.round(3 * Math.sin((Math.PI * (x - x0)) / Math.max(1, x1 - x0)));
-  ctx.fillStyle = '#0a0a0a';
+  ctx.fillStyle = '#23232b';
   for (let x = x0; x <= x1; x++) ctx.fillRect(x, wireY(x), 1, 1);
   for (let i = 0; i < 3; i++) {
     const fx = [0.25, 0.52, 0.8][i];
@@ -610,11 +610,11 @@ function drawCrows(ctx, t) {
     const wy = wireY(x);
     const bob = Math.sin(t * 3 + i * 2.1) > 0.92 ? 1 : 0; // heads cock, occasionally
     ctx.fillStyle = '#0a0a0a';
-    ctx.fillRect(x, wy - 3 + bob, 4, 2); // body, sitting on the wire
-    ctx.fillRect(x + 3, wy - 4 + bob, 2, 2); // head
-    ctx.fillRect(x + 5, wy - 3 + bob, 1, 1); // beak
-    ctx.fillRect(x - 2, wy - 3 + bob, 2, 1); // tail
-    ctx.fillRect(x + 1, wy - 1 + bob, 1, 1); ctx.fillRect(x + 3, wy - 1 + bob, 1, 1); // legs
+    ctx.fillRect(x - 1, wy - 5 + bob, 6, 3); // body, sitting on the wire
+    ctx.fillRect(x + 4, wy - 7 + bob, 3, 3); // head
+    ctx.fillRect(x + 7, wy - 6 + bob, 2, 1); // beak
+    ctx.fillRect(x - 4, wy - 4 + bob, 3, 2); // tail
+    ctx.fillRect(x + 1, wy - 2 + bob, 1, 2); ctx.fillRect(x + 4, wy - 2 + bob, 1, 2); // legs
   }
 }
 function drawRats(ctx, t) {
@@ -1006,19 +1006,14 @@ function drawScene(now) {
     for (let x = 10; x < SW; x += 20) ctx.fillRect(x, groundY + 1, 1, 10);
     ctx.fillStyle = '#333333';
     for (let x = 5; x < SW; x += 20) ctx.fillRect(x, groundY + 1, 1, 2);
+    // asphalt: flat courses with only horizontal seams — no brick joints.
     const courses = [20, 28, 37, 47, 54];
     let prev = groundY + 12;
     courses.forEach((off, ci) => {
-      const y0 = Math.min(SH, groundY + off), hgt = Math.max(1, y0 - prev);
-      for (let x = 0; x < SW; x += 9) {
-        const shade = ((x / 9 | 0) + ci) % 3;
-        ctx.fillStyle = shade === 0 ? '#171717' : shade === 1 ? '#1d1d1d' : '#131313';
-        ctx.fillRect(x, prev, 9, hgt);
-      }
+      const y0 = Math.min(SH, groundY + off);
+      ctx.fillStyle = ci % 2 ? '#161616' : '#1c1c1c';
+      ctx.fillRect(0, prev, SW, Math.max(1, y0 - prev));
       ctx.fillStyle = '#2e2e2e'; ctx.fillRect(0, prev, SW, 1);
-      ctx.fillStyle = '#080808';
-      const jointOff = ci % 2 ? 4 : 0;
-      for (let x = jointOff + 4; x < SW; x += 9) ctx.fillRect(x, prev + 1, 1, hgt - 1);
       prev = y0;
     });
     // the road runs straight across the bottom, edge to edge:
@@ -1043,8 +1038,6 @@ function drawScene(now) {
       figX += figDir * 2.4 * dt;
       if (figX < SW * 0.25) { figX = SW * 0.25; figDir = 1; }
       if (figX > SW * 0.85) { figX = SW * 0.85; figDir = -1; }
-      drawLampPost(ctx, t, Math.floor(SW * 0.20));
-      drawLampPost(ctx, t, Math.floor(SW * 0.76));
       drawBareTree(ctx, 4, Math.floor(SH * 0.62), 1);
       drawBareTree(ctx, SW - 9, Math.floor(SH * 0.58), -1);
       drawFigure(ctx, t);
@@ -1060,6 +1053,9 @@ function drawScene(now) {
       }
       updateArrivals(dt, t);
       drawArrivalCars(ctx, t);
+      // lamp posts stand in front of the wall, nearest the viewer
+      drawLampPost(ctx, t, Math.floor(SW * 0.20));
+      drawLampPost(ctx, t, Math.floor(SW * 0.76));
     }
     ctx.globalAlpha = 1;
   }
