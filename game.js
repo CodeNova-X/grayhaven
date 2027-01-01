@@ -165,6 +165,7 @@ let drops = [], fogs = [], splashes = [];
 let lampX = 0, figX = 0, groundY = 0;
 let figDir = 1; // the umbrella figure paces the street, lamp to lamp
 let carX = -60, carSpeed = 0, carNext = rand(6, 14); // next passing car
+let horrorDrops = []; // heavier rain, lobby only
 let flashLevel = 0, nextFlash = rand(5, 12);
 let lastT = performance.now();
 
@@ -217,6 +218,7 @@ function buildCity() {
 
   const count = Math.floor((SW * SH) / 850);
   drops = Array.from({ length: count }, () => makeDrop(true));
+  horrorDrops = Array.from({ length: 70 }, () => makeDrop(true));
   splashes = [];
 
   fogs = [
@@ -440,6 +442,121 @@ function drawJoinScene(now) {
   }
 }
 
+/* Lobby-only horror: a crooked manor behind the rooftops, a dead
+   tree on the street, and a tall watcher who only shows in the
+   lightning. Grayscale on purpose — dread, not gore. */
+function drawManor(ctx, t) {
+  const cx = Math.floor(SW * 0.5), gy = groundY, w = 56, h = Math.floor(SH * 0.84); // tall enough to loom over the panels
+  const bx = cx - w / 2;
+  ctx.fillStyle = '#050506';
+  ctx.fillRect(bx, gy - h, w, h); // body
+  ctx.fillRect(bx + 14, gy - h - 14, 12, 14); // central tower
+  ctx.fillRect(bx + 18, gy - h - 20, 4, 6); // spire
+  ctx.fillRect(bx - 4, gy - h + 4, 5, 10); // chimney
+  ctx.fillRect(bx + w - 1, gy - h + 6, 5, 8);
+  // steep roof, row by row
+  for (let i = 0; i < 8; i++) ctx.fillRect(bx + 4 + i, gy - h - 6 + i, w - 8 - i * 2, 1);
+  ctx.fillStyle = '#23232b'; // rim light down the right side
+  ctx.fillRect(bx + w - 1, gy - h, 1, h);
+  // windows: mostly dead, one attic light that flickers on and off
+  ctx.fillStyle = '#101014';
+  for (const [wx, wy] of [[6, 8], [22, 8], [38, 8], [6, 20], [38, 20], [14, 32], [30, 32]]) {
+    ctx.fillRect(bx + wx, gy - h + wy, 3, 4);
+  }
+  if (Math.sin(t * 0.7) > 0.55 || flashLevel > 0.4) {
+    ctx.fillStyle = `rgba(232,232,242,${0.35 + 0.4 * flashLevel})`;
+    ctx.fillRect(bx + 18, gy - h - 10, 4, 4);
+  }
+  ctx.fillRect(bx + 21, gy - 8, 6, 8); // door
+}
+function drawDeadTree(ctx) {
+  const bx = Math.floor(SW * 0.06), gy = groundY;
+  ctx.fillStyle = '#050506';
+  ctx.fillRect(bx, gy - 22, 3, 22); // trunk, leaning
+  ctx.fillRect(bx - 1, gy - 22, 2, 2);
+  for (const [dx, dy, len] of [[-1, -18, 7], [2, -16, 8], [-2, -11, 5], [2, -8, 6]]) {
+    for (let i = 0; i < len; i++) ctx.fillRect(bx + dx + (i < len / 2 ? -1 : 1) * Math.ceil(i / 2), gy + dy + Math.floor(i * 0.4), 1, 1);
+  }
+}
+function drawWatcher(ctx, t) {
+  // visible only in the lightning, or for a breath in the fog
+  if (!(flashLevel > 0.25 || Math.sin(t * 0.31 + 1.7) > 0.82)) return;
+  const x = Math.floor(SW * 0.94), gy = groundY;
+  ctx.fillStyle = '#050506';
+  ctx.fillRect(x - 2, gy - 16, 5, 16); // long coat
+  ctx.fillRect(x - 2, gy - 20, 5, 4); // head
+  ctx.fillStyle = 'rgba(216,216,222,0.8)';
+  ctx.fillRect(x - 1, gy - 19, 1, 1);
+  ctx.fillRect(x + 1, gy - 19, 1, 1);
+}
+function drawEyes(ctx, t) {
+  // a pair of pale eyes drifting in the fog, every ~24 seconds
+  const ph = t % 24;
+  if (ph > 3.2) return;
+  const x = Math.floor(SW * (0.2 + 0.6 * (ph / 3.2))), y = Math.floor(SH * 0.17); // in the sky, above the panels
+  ctx.fillStyle = 'rgba(216,216,222,0.55)';
+  if (ph > 1.3 && ph < 1.55) { // blink
+    ctx.fillRect(x, y, 2, 1); ctx.fillRect(x + 5, y, 2, 1);
+  } else {
+    ctx.fillRect(x, y, 2, 2); ctx.fillRect(x + 5, y, 2, 2);
+  }
+}
+
+/* More lurking things, lobby only. Everything is a silhouette —
+   they are meant to be half-seen, not stared at. */
+function drawCrows(ctx, t) {
+  // a sagging wire across the upper-left sky, three crows on it
+  const x0 = Math.floor(SW * 0.03), x1 = Math.floor(SW * 0.30), y0 = Math.floor(SH * 0.24);
+  ctx.fillStyle = '#0a0a0d';
+  for (let i = 0; i <= 16; i++) {
+    const x = x0 + Math.floor(((x1 - x0) * i) / 16);
+    const y = y0 + Math.round(3 * Math.sin((Math.PI * i) / 16));
+    ctx.fillRect(x, y, 2, 1);
+  }
+  for (let i = 0; i < 3; i++) {
+    const fx = [0.25, 0.52, 0.8][i];
+    const x = x0 + Math.floor((x1 - x0) * fx);
+    const y = y0 + Math.round(3 * Math.sin(Math.PI * fx)) - 3;
+    const bob = Math.sin(t * 3 + i * 2.1) > 0.92 ? 1 : 0; // heads cock, occasionally
+    ctx.fillRect(x, y + bob, 3, 2); // body
+    ctx.fillRect(x + 2, y - 1 + bob, 2, 2); // head
+    ctx.fillRect(x + 4, y + bob, 1, 1); // beak
+    if ((t % 11 + i * 3.7) < 0.3) ctx.fillRect(x - 1, y - 2 + bob, 1, 2); // a wing flick
+  }
+}
+function drawRats(ctx, t) {
+  // three rats scurrying along the wet ground, always in a hurry
+  for (let i = 0; i < 3; i++) {
+    const x = Math.floor(((t * (9 + i * 4) + i * 190) % (SW + 60)) - 30);
+    const y = groundY + 2 + (i % 2);
+    const bob = Math.floor(t * 14 + i * 3) % 2;
+    ctx.fillStyle = '#050506';
+    ctx.fillRect(x, y + bob, 4, 1); // body
+    ctx.fillRect(x + 4, y + bob, 1, 1); // head
+    ctx.fillRect(x - 2, y + bob, 2, 1); // tail
+  }
+}
+function drawWindowFigure(ctx, t) {
+  // a lit window, high on the right — someone stands in it, then is gone
+  if (!(Math.sin(t * 0.5 + 0.8) > 0.55 || flashLevel > 0.35)) return;
+  const x = Math.floor(SW * 0.8), y = Math.floor(SH * 0.3);
+  ctx.fillStyle = `rgba(232,232,242,${0.5 + 0.3 * flashLevel})`;
+  ctx.fillRect(x, y, 5, 7);
+  ctx.fillStyle = '#0a0a0d';
+  ctx.fillRect(x + 1, y + 1, 3, 3); // head and shoulders
+  ctx.fillRect(x + 1, y + 4, 3, 3);
+}
+function drawWraith(ctx, t) {
+  // a tall, ragged shape drifting through the low fog, edge to edge
+  const x = Math.floor(((t * 5) % (SW + 90)) - 45);
+  const y = Math.floor(SH * 0.56);
+  ctx.fillStyle = 'rgba(8,8,10,0.75)';
+  ctx.fillRect(x, y - 14, 4, 14); // coat
+  ctx.fillRect(x + 1, y - 18, 2, 4); // head
+  ctx.fillRect(x - 1, y - 12, 1, 5); // ragged arms
+  ctx.fillRect(x + 4, y - 11, 1, 5);
+}
+
 function drawScene(now) {
   if (document.body.classList.contains('phone-join')) {
     drawJoinScene(now);
@@ -451,8 +568,12 @@ function drawScene(now) {
   const t = now / 1000;
   const ctx = sceneCtx;
 
-  // sky bands
-  const bands = ['#060608', '#08080a', '#0a0a0d', '#0d0d10', '#101014'];
+  const inLobby = !document.querySelector('#screen-lobby')?.classList.contains('hidden');
+  document.body.classList.toggle('lobby-scene', inLobby);
+  // sky bands — near-black when the lobby is up
+  const bands = inLobby
+    ? ['#020203', '#040405', '#060608', '#08080a', '#0a0a0d']
+    : ['#060608', '#08080a', '#0a0a0d', '#0d0d10', '#101014'];
   const bh = Math.ceil(SH / bands.length);
   bands.forEach((c, i) => {
     ctx.fillStyle = c;
@@ -460,13 +581,22 @@ function drawScene(now) {
   });
 
   drawMoon(ctx);
+  if (inLobby) {
+    // the moon gets a slow bite taken out of it — an eclipse, or something eating it
+    const mcx = Math.floor(SW * 0.16), mcy = Math.max(12, Math.floor(SH * 0.18));
+    ctx.fillStyle = '#040405';
+    ctx.beginPath(); ctx.arc(mcx + Math.round(8 * Math.sin(t * 0.11)), mcy, 10, 0, Math.PI * 2); ctx.fill();
+    drawCrows(ctx, t);
+  }
 
   // horizon glow behind the city
   ctx.fillStyle = '#15151a';
   ctx.fillRect(0, groundY - 26, SW, 26);
 
   for (const b of farBuildings) drawBuilding(ctx, b, groundY, t);
+  if (inLobby) drawManor(ctx, t);
   for (const b of nearBuildings) drawBuilding(ctx, b, groundY, t);
+  if (inLobby) drawDeadTree(ctx);
 
   // wet street
   ctx.fillStyle = '#07070a';
@@ -478,6 +608,7 @@ function drawScene(now) {
   if (figX > SW * 0.85) { figX = SW * 0.85; figDir = -1; }
   drawLamp(ctx, t);
   drawFigure(ctx, t);
+  if (inLobby) { drawWatcher(ctx, t); drawEyes(ctx, t); drawRats(ctx, t); drawWindowFigure(ctx, t); drawWraith(ctx, t); }
 
   // occasional car, headlights sweeping the wet street
   if (carSpeed > 0) {
@@ -515,20 +646,37 @@ function drawScene(now) {
     ctx.globalAlpha = 1;
   }
 
-  // drifting fog
+  // heavier rain in the lobby, on top of the usual downpour
+  if (inLobby) {
+    ctx.fillStyle = '#c8c8d2';
+    for (const d of horrorDrops) {
+      d.y += d.v * 1.3 * dt; d.x += d.v * dt * 0.16;
+      if (d.y > groundY + 4 || d.x > SW + 8) Object.assign(d, makeDrop(false));
+      ctx.globalAlpha = 0.4;
+      ctx.fillRect(Math.floor(d.x), Math.floor(d.y), 1, d.len + 1);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // drifting fog — thicker and lower when the lobby is up
   for (const f of fogs) {
     f.off += f.v * dt;
     const wdt = Math.floor(SW * 0.55);
     const x = (f.off % (SW + wdt)) - wdt;
-    ctx.fillStyle = `rgba(150,150,162,${f.a})`;
+    ctx.fillStyle = `rgba(150,150,162,${inLobby ? Math.min(0.14, f.a * 2.2) : f.a})`;
     ctx.fillRect(Math.floor(x), f.y, wdt, f.h);
+  }
+  if (inLobby) {
+    ctx.fillStyle = 'rgba(150,150,162,0.08)';
+    ctx.fillRect(0, Math.floor(SH * 0.62), SW, 16);
+    ctx.fillRect(0, Math.floor(SH * 0.12), SW, 10); // fog crawling across the sky
   }
 
   // lightning
   nextFlash -= dt;
   if (nextFlash <= 0) {
     triggerFlash();
-    nextFlash = rand(9, 22);
+    nextFlash = inLobby ? rand(4, 9) : rand(9, 22);
   }
   if (flashLevel > 0.01) flashLevel *= Math.exp(-dt * 5);
   else flashLevel = 0;
@@ -1071,7 +1219,7 @@ const Music = {
    seamless — the track never empties out and never clicks. If the file
    cannot be loaded, it falls back to the code score so the house is never
    silent. The owner can A/B this against the procedural score.            */
-const TRACK_SRC = 'music/noir.mp3?v=81';
+const TRACK_SRC = 'music/noir.mp3?v=82';
 const Track = {
   buffer: null,
   bus: null,
@@ -1384,7 +1532,7 @@ const Narration = {
     try {
       let buf = this._fileCache.get(file);
       if (!buf) {
-        const r = await fetch('voice/' + file + '?v=81');
+        const r = await fetch('voice/' + file + '?v=82');
         if (!r.ok) throw new Error('http ' + r.status);
         buf = await this._decodeWav(await r.arrayBuffer());
         this._fileCache.set(file, buf);
@@ -2227,6 +2375,20 @@ function renderLobby() {
 }
 
 /* ---------------- seat rendering (phone screen) ---------------- */
+/* The first detective to join controls the big screen from their
+   phone, so the TV never needs touching. First human seat in join
+   order; if they leave, control passes to the next detective. */
+function isFirstJoiner(s) {
+  if (!s || !Array.isArray(s.players)) return false;
+  const first = s.players.find((p) => !p.isBot);
+  return !!first && first.id === Net.myId;
+}
+function sendRemoteControl(action) {
+  if (!Game.state) return;
+  Net.publish({ t: 'rc-' + action, id: Net.myId });
+  Sound.click(620);
+}
+
 function renderSeat() {
   const s = Game.state;
   if (!s) return;
@@ -2247,6 +2409,30 @@ function renderSeat() {
     status = 'SEATED. WAITING FOR THE HOST\u2026';
   }
   $('#seat-status').textContent = status;
+  const ctl = $('#seat-controls');
+  if (ctl) {
+    const key = [s.phase, s.players.length, isFirstJoiner(s) ? 1 : 0].join(':');
+    if (ctl.dataset.key !== key) {
+      ctl.dataset.key = key;
+      ctl.textContent = '';
+      ctl.classList.toggle('hidden', !(isFirstJoiner(s) && s.phase === 'lobby'));
+      if (isFirstJoiner(s) && s.phase === 'lobby') {
+        ctl.appendChild(mkEl('div', 'rc-head', 'YOU JOINED FIRST \u2014 YOU CONTROL THE BIG SCREEN. NO TOUCHING THE TV.'));
+        const botBtn = mkEl('button', 'pixel-btn', 'SEAT A BOT');
+        botBtn.type = 'button'; botBtn.disabled = s.players.length >= SUSPECT_MAX;
+        botBtn.addEventListener('click', () => sendRemoteControl('seat-bot'));
+        ctl.appendChild(botBtn);
+        const startBtn = mkEl('button', 'pixel-btn primary', 'BEGIN INVESTIGATION');
+        startBtn.type = 'button';
+        startBtn.addEventListener('click', () => sendRemoteControl('start'));
+        ctl.appendChild(startBtn);
+        const closeBtn = mkEl('button', 'pixel-btn danger', 'CLOSE CASE');
+        closeBtn.type = 'button';
+        closeBtn.addEventListener('click', () => sendRemoteControl('close'));
+        ctl.appendChild(closeBtn);
+      }
+    }
+  }
 }
 
 /* ---------------- host logic ---------------- */
@@ -2339,6 +2525,15 @@ function onHostMessage(m) {
   } else if (m.t === 'leave') {
     s.players = s.players.filter((p) => p.id !== m.id);
     broadcastState();
+  } else if (m.t.startsWith('rc-')) {
+    // remote host control: only the first detective to join may drive
+    const first = Array.isArray(s.players) && s.players.find((p) => !p.isBot);
+    if (!first || first.id !== m.id) return;
+    if (m.t === 'rc-seat-bot') addBot();
+    else if (m.t === 'rc-start') startGame();
+    else if (m.t === 'rc-begin') beginInvestigation();
+    else if (m.t === 'rc-skip-intro') skipIntro();
+    else if (m.t === 'rc-close') leaveRoom();
   } else if (m.t === 'chat') {
     if (s.phase === 'evidence' || s.phase === 'discussion' || s.phase === 'play') {
       const sender = s.players.find((p) => p.id === m.id);
@@ -2832,23 +3027,23 @@ const PINS_PER_DETECTIVE = 3; // theories each detective can stake on the board
 const HOUSE = { id: 'the-house', name: 'THE HOUSE', isBot: false };
 
 /* ---------------- story mode: the cast introduction ---------------- */
+/* The intro is the board-game briefing, not a story: who, with what,
+   and where. No poetry — just the setup of Clue. */
 const INTRO_OPENING =
-  'ASHFORD MANOR. 2:47 AM. The rain has not stopped for three days — ' +
-  'and the house has not stopped talking.';
+  'ASHFORD MANOR. A GUEST IS DEAD. SIX GUESTS ARE HERE — ' +
+  'AND ONE OF THEM DID IT. FIND OUT WHO, WITH WHAT, AND WHERE.';
 const INTRO_BODY =
   'A GUEST IS DEAD. THE DOOR WAS LOCKED FROM THE INSIDE. ' +
   'SIX GUESTS WERE IN THE HOUSE. ALL SIX ARE STILL HERE. ONE OF THEM DID IT.';
 const INTRO_QUESTION =
-  'THE ENVELOPE HOLDS THE TRUTH: WHO DID IT, WITH WHAT, AND WHERE? ' +
-  'FIND IT BEFORE ANYONE ELSE DOES.';
+  'ONE PERSON. ONE WEAPON. ONE ROOM — SEALED IN THE ENVELOPE. ' +
+  'SUGGEST IN ROOMS TO LEARN WHAT OTHERS HOLD. ACCUSE WHEN YOU KNOW.';
 const INTRO_CLOSING =
   'SIX GUESTS. EIGHTEEN CARDS. ONE ENVELOPE. ' +
-  'THE HOUSE IS WAITING. SO IS THE RAIN.';
+  'THE FIRST CORRECT ACCUSATION WINS THE HOUSE.';
 
-function introTotal() {
-  const s = Game.state;
-  return 3 + (s && s.players ? s.players.length : 0) + 1; // opening, body, question, cast, closing
-}
+function introTotal() { return 3; } // manor, facts, cast
+const INTRO_BEATS = ['THE MANOR', 'THE FACTS', 'THE CAST'];
 
 function startIntro() {
   stopIntro();
@@ -2863,12 +3058,13 @@ function startIntro() {
       stopIntro();
       renderIntro(); // re-render so the host's continue button enables
     }
-  }, 1800);
+  }, 5200); // five seconds a beat — time to actually read it
 }
 
 function stopIntro() {
   clearInterval(Game.introTimer);
   Game.introTimer = null;
+  delete document.body.dataset.intro;
 }
 
 /* re-render whichever screen is live (called as the intro advances) */
@@ -2878,64 +3074,77 @@ function renderIntro() {
   else renderGame();
 }
 
-/* the current introduction beat, for TV + phone */
+function mkIntroEl(tag, cls, text) {
+  const el = document.createElement(tag);
+  if (cls) el.className = cls;
+  if (text != null) el.textContent = text;
+  return el;
+}
+
+/* One beat per screen, everything on it at once. Beat 0: the manor.
+   Beat 1: the facts — crime, house, weapons — laid out in columns.
+   Beat 2: the whole cast in a grid, plus the envelope question. */
 function renderIntroFrame(el) {
   const s = Game.state;
   const step = Game.introStep;
-  // rebuild only when the beat changes — heartbeat re-renders
-  // must not restart the card animation
+  document.body.dataset.intro = String(step);
   const key = (s.case && s.case.id ? s.case.id : 'x') + ':' + step;
   if (el.dataset.introKey === key) return;
   el.dataset.introKey = key;
   el.textContent = '';
   const wrap = document.createElement('div');
   wrap.className = 'intro-frame';
+  wrap.dataset.beat = step;
+  wrap.appendChild(mkIntroEl('div', 'intro-progress',
+    'INTRO ' + (step + 1) + ' / ' + introTotal() + ' \u2014 ' + INTRO_BEATS[step]));
 
   if (step === 0) {
-    const t = document.createElement('div');
-    t.className = 'intro-title';
-    t.textContent = 'CHAPTER ONE \u2014 THE RAIN WITNESSES';
-    const n = document.createElement('div');
-    n.className = 'intro-text';
-    n.textContent = INTRO_OPENING;
-    wrap.appendChild(t);
-    wrap.appendChild(n);
+    wrap.appendChild(mkIntroEl('div', 'intro-title', 'ASHFORD MANOR'));
+    wrap.appendChild(mkIntroEl('div', 'intro-text intro-opening', INTRO_OPENING));
+    wrap.appendChild(mkIntroEl('div', 'intro-text', 'ROLL THE DIE. MOVE. ENTER A ROOM AND SUGGEST. ACCUSE FROM ANYWHERE WHEN YOU KNOW.'));
+    const stats = mkIntroEl('div', 'intro-stats');
+    for (const [big, small] of [['6', 'GUESTS'], ['6', 'WEAPONS'], ['9', 'ROOMS']]) {
+      const st = mkIntroEl('div', 'intro-stat', big);
+      const sm = document.createElement('small'); sm.textContent = small;
+      st.appendChild(sm); stats.appendChild(st);
+    }
+    wrap.appendChild(stats);
+    wrap.appendChild(mkIntroEl('div', 'intro-text',
+      'EIGHTEEN CARDS DEALT \u2014 THREE TO EVERY GUEST. THREE SEALED IN THE ENVELOPE.'));
   } else if (step === 1) {
-    // the discovery: the study, and Victor on the floor of it
+    wrap.appendChild(mkIntroEl('div', 'intro-title', 'THE FACTS'));
     const scene = drawRoomCanvas('hall', 'body');
     scene.className = 'intro-scene room-thumb';
     wrap.appendChild(scene);
-    const n = document.createElement('div');
-    n.className = 'intro-text intro-body';
-    n.textContent = INTRO_BODY;
-    wrap.appendChild(n);
-  } else if (step === 2) {
-    const n = document.createElement('div');
-    n.className = 'intro-text intro-question';
-    n.textContent = INTRO_QUESTION;
-    wrap.appendChild(n);
-  } else if (step <= 2 + s.players.length) {
-    const p = s.players[step - 3];
-    const card = document.createElement('div');
-    card.className = 'intro-card';
-    card.appendChild(makeAvatarCanvas(avatarById(p.avatar).rows, 3));
-    const who = document.createElement('div');
-    who.className = 'intro-who';
-    const nm = document.createElement('div');
-    nm.className = 'intro-name';
-    nm.textContent = p.name;
-    const tag = document.createElement('div');
-    tag.className = 'intro-tagline';
-    tag.textContent = avatarById(p.avatar).tagline || '';
-    who.appendChild(nm);
-    who.appendChild(tag);
-    card.appendChild(who);
-    wrap.appendChild(card);
+    const grid = mkIntroEl('div', 'intro-facts');
+    const col = (title, items) => {
+      const c = mkIntroEl('div', 'intro-fact');
+      c.appendChild(mkIntroEl('h3', null, title));
+      const ul = document.createElement('ul');
+      for (const it of items) ul.appendChild(mkIntroEl('li', null, it));
+      c.appendChild(ul); grid.appendChild(c);
+    };
+    col('THE CRIME', ['A GUEST IS DEAD.', 'THE DOOR WAS LOCKED FROM THE INSIDE.',
+      'SIX GUESTS WERE IN THE HOUSE.', 'ALL SIX ARE STILL HERE.', 'ONE OF THEM DID IT.']);
+    col('THE HOUSE', HOUSE_ROOMS.map((r) => r.name));
+    col('THE WEAPONS', WEAPONS.map((w) => w.name));
+    wrap.appendChild(grid);
+    wrap.appendChild(mkIntroEl('div', 'intro-text intro-question', INTRO_QUESTION));
   } else {
-    const n = document.createElement('div');
-    n.className = 'intro-text';
-    n.textContent = INTRO_CLOSING;
-    wrap.appendChild(n);
+    wrap.appendChild(mkIntroEl('div', 'intro-title', 'THE CAST'));
+    const grid = mkIntroEl('div', 'intro-cast');
+    for (const p of s.players || []) {
+      const card = mkIntroEl('div', 'intro-card');
+      card.appendChild(makeAvatarCanvas(avatarById(p.avatar).rows, 2));
+      const who = mkIntroEl('div', 'intro-who');
+      who.appendChild(mkIntroEl('div', 'intro-name', p.name));
+      who.appendChild(mkIntroEl('div', 'intro-tagline', avatarById(p.avatar).tagline || ''));
+      card.appendChild(who);
+      grid.appendChild(card);
+    }
+    wrap.appendChild(grid);
+    wrap.appendChild(mkIntroEl('div', 'intro-text intro-question', INTRO_QUESTION));
+    wrap.appendChild(mkIntroEl('div', 'intro-text', INTRO_CLOSING));
   }
   el.appendChild(wrap);
 }
@@ -4756,7 +4965,7 @@ function renderCluePhone(body, s, c) {
 
   const cv = document.createElement('canvas');
   cv.id = 'pg-board';
-  cv.width = 330; cv.height = 330;
+  cv.width = 396; cv.height = 396; // full-res board; CSS scales it to the phone
   cv.className = 'pg-board';
   body.appendChild(cv);
   drawBoard(cv, s, c, { interactive: true });
@@ -4993,6 +5202,8 @@ function renderGame() {
   introBox.classList.toggle('hidden', s.phase !== 'intro');
   boardBox.classList.toggle('hidden', s.phase !== 'discussion');
   if (playBox) playBox.classList.toggle('hidden', s.phase !== 'play');
+  const gp = document.querySelector('.game-panel');
+  if (gp) gp.classList.toggle('play-mode', s.phase === 'play');
   const houseBox = $('#house-box');
   if (houseBox) houseBox.classList.toggle('hidden', s.phase !== 'evidence' && s.phase !== 'discussion');
 
@@ -5088,7 +5299,7 @@ function renderPhoneGame() {
     Game.boardSel === null ? 'n' : Game.boardSel === '' ? 'p' : Game.boardSel,
     (c.pins || []).length,
     c.rumorPlanted ? 1 : 0, Game.myRole ? Game.myRole.role : '-',
-    Game.introStep, s.players.length, Game.viewRoom || '-',
+    Game.introStep, Game.introTimer !== null ? 't' : 'done', s.players.length, Game.viewRoom || '-',
     c.turn, c.dice, c.stepsLeft, (c.log || []).length, (c.suggestions || []).length,
     JSON.stringify(c.pending || null), Game.myHand.join(','),
     JSON.stringify(Game.seen || {}), JSON.stringify(Game.suggestSel || null),
@@ -5135,6 +5346,18 @@ function renderPhoneGame() {
   if (s.phase === 'intro') {
     renderIntroFrame(body);
     $('#pg-status').textContent = 'THE CAST IS TAKING THE STAGE\u2026';
+    if (isFirstJoiner(s)) {
+      const rc = mkEl('div', 'rc-box');
+      rc.appendChild(mkEl('div', 'rc-head', 'YOU CONTROL THE BIG SCREEN.'));
+      const skip = mkEl('button', 'pixel-btn', 'SKIP THE INTRO');
+      skip.type = 'button'; skip.dataset.act = 'rc-skip-intro';
+      rc.appendChild(skip);
+      const begin = mkEl('button', 'pixel-btn primary', 'BEGIN THE INVESTIGATION');
+      begin.type = 'button'; begin.dataset.act = 'rc-begin';
+      begin.disabled = Game.introTimer !== null || Game.introStep < introTotal() - 1;
+      rc.appendChild(begin);
+      body.appendChild(rc);
+    }
     return;
   }
 
@@ -6184,7 +6407,7 @@ function finishBriefing() {
 }
 
 /* ============================================================
-   CHAPTER ONE — THE RAIN WITNESSES
+   ASHFORD MANOR — THE BOARD GAME
 
    A social-deduction murder mystery. Six houseguests are shaken
    down for the night at Ashford Manor; one of them is the
@@ -6886,7 +7109,9 @@ function initPhone() {
     }
 
     const act = el.dataset.act;
-    if (act === 'rumor-open') { Game.rumorSel = ''; Sound.click(400); renderPhoneGame(); }
+    if (act === 'rc-skip-intro') { sendRemoteControl('skip-intro'); }
+    else if (act === 'rc-begin') { sendRemoteControl('begin'); }
+    else if (act === 'rumor-open') { Game.rumorSel = ''; Sound.click(400); renderPhoneGame(); }
     else if (act === 'rumor-pick') { Game.rumorSel = el.dataset.id; Sound.click(500); renderPhoneGame(); }
     else if (act === 'rumor-plant') { sendRumor(el.dataset.id); }
     else if (act === 'rumor-cancel') { Game.rumorSel = null; Sound.click(360); renderPhoneGame(); }

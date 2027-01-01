@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=81">
+  <link rel="stylesheet" href="style.css?v=82">
 </head>
 <body>
   <canvas id="scene-join"></canvas>
@@ -71,34 +71,33 @@
         <h1 class="title small">GRAYHAVEN</h1>
       </header>
 
-      <div class="panel case-folder">
-        <div class="folder-tab">CASE FILE &mdash; 0451</div>
-        <div class="case-stamp">CONFIDENTIAL</div>
-        <div class="lobby-top">
-          <div class="lobby-left">
-            <div class="field-label">ROOM CODE</div>
-            <div id="room-code" class="room-code">----</div>
-            <div class="code-actions">
-              <button id="btn-copy-code" class="foot-btn" type="button">COPY CODE</button>
-              <button id="btn-copy-link" class="foot-btn" type="button">COPY JOIN LINK</button>
-            </div>
-            <div class="hint">Detectives: scan the code with your phone camera.</div>
+      <div class="lobby-split">
+        <div class="panel case-folder">
+          <div class="folder-tab">CASE FILE &mdash; 0451</div>
+          <div class="case-stamp">CONFIDENTIAL</div>
+          <div class="field-label">ROOM CODE</div>
+          <div id="room-code" class="room-code">----</div>
+          <div class="code-actions">
+            <button id="btn-copy-code" class="foot-btn" type="button">COPY CODE</button>
+            <button id="btn-copy-link" class="foot-btn" type="button">COPY JOIN LINK</button>
           </div>
+          <div class="hint">Detectives: scan the code with your phone camera.</div>
           <div id="qr-box" class="qr-box">
             <canvas id="qr-canvas" width="246" height="246"></canvas>
             <div id="qr-label" class="qr-label">SCAN TO JOIN</div>
           </div>
         </div>
 
-        <div class="field-label">DETECTIVES <span id="player-count" class="count">0 / 6</span></div>
-        <div id="players" class="players"></div>
-
-        <div id="lobby-status" class="lobby-status">WAITING&hellip;</div>
-
-        <div class="controls">
-          <button id="btn-start" class="pixel-btn primary hidden" type="button">BEGIN INVESTIGATION</button>
-          <button id="btn-add-bot" class="pixel-btn hidden" type="button">SEAT A BOT</button>
-          <button id="btn-leave" class="pixel-btn danger" type="button">CLOSE CASE</button>
+        <div class="panel lobby-crew">
+          <div class="field-label">DETECTIVES <span id="player-count" class="count">0 / 6</span></div>
+          <div class="hint">THE CREW ASSEMBLES &mdash; SEAT YOUR DETECTIVES, THEN OPEN THE CASE.</div>
+          <div id="players" class="players"></div>
+          <div id="lobby-status" class="lobby-status">WAITING&hellip;</div>
+          <div class="controls">
+            <button id="btn-start" class="pixel-btn primary hidden" type="button">BEGIN INVESTIGATION</button>
+            <button id="btn-add-bot" class="pixel-btn hidden" type="button">SEAT A BOT</button>
+            <button id="btn-leave" class="pixel-btn danger" type="button">CLOSE CASE</button>
+          </div>
         </div>
       </div>
 
@@ -114,7 +113,7 @@
         <div class="casefile-head">CASE FILE 0451 &mdash; HOMICIDE &mdash; ASHFORD MANOR</div>
         <div id="briefing-text" class="briefing-text"></div>
         <div id="casefile-foot" class="casefile-foot hidden">
-          <div class="chapter">CHAPTER ONE &mdash; THE RAIN WITNESSES</div>
+          <div class="chapter">ASHFORD MANOR &mdash; THE BOARD GAME</div>
           <div class="note">The full investigation begins in the next build, detective.<br>Evidence, suspects and accusations are coming.</div>
           <button id="btn-back" class="pixel-btn" type="button">BACK TO LOBBY</button>
         </div>
@@ -124,7 +123,7 @@
     <!-- ============ TV: THE CASE ============ -->
     <section id="screen-game" class="screen hidden">
       <header class="masthead">
-        <div class="case-no">CASE NO. 0451 &nbsp;&bull;&nbsp; CHAPTER ONE &mdash; THE RAIN WITNESSES</div>
+        <div class="case-no">CASE NO. 0451 &nbsp;&bull;&nbsp; ASHFORD MANOR</div>
         <h1 class="title small">GRAYHAVEN</h1>
         <div id="game-phase" class="subtitle">THE EVIDENCE</div>
         <div id="story-narration" class="story-narration"></div>
@@ -139,7 +138,7 @@
           <div id="evidence-list" class="evidence-list"></div>
         </div>
 
-        <div id="play-box" class="game-box hidden">
+        <div id="play-box" class="play-stage hidden">
           <div class="field-label" id="play-banner">ASHFORD MANOR</div>
           <canvas id="board-canvas" width="396" height="396"></canvas>
           <div id="play-log" class="play-log"></div>
@@ -225,6 +224,7 @@
           </div>
         </div>
         <div id="seat-status" class="lobby-status">WAITING&hellip;</div>
+        <div id="seat-controls" class="seat-controls hidden"></div>
         <button id="btn-phone-leave" class="pixel-btn danger" type="button">LEAVE THE CASE</button>
         <div class="hint center">Eyes up, detective &mdash; the case is on the big screen.</div>
       </div>
@@ -251,7 +251,7 @@
     <div class="noscript">GRAYHAVEN needs JavaScript to run. Enable it, detective.</div>
   </noscript>
 
-  <script src="qr.js?v=81"></script>
-  <script src="game.js?v=81"></script>
+  <script src="qr.js?v=82"></script>
+  <script src="game.js?v=82"></script>
 </body>
 </html>
