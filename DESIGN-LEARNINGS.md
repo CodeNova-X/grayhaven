@@ -353,3 +353,14 @@ Compact each entry; this log is the memory that survives context compaction.
 - Residual risk / deferred: dropped-join retry never live-simulated (QoS 0 drop); real-phone widths unmeasured; POLISH items above
 - Next aspect: 2. Core suggestion / refutation loop
 
+#### 2027-01-02 — CYCLE 2: Core suggestion / refutation loop
+- Judge: fresh (2 rounds) Verdict: PASS
+- Scores: Deduction integrity=7, Clarity=7, Turn flow=7 (evidence: live 1 human + 5 bots, rooms JNKA; turn-2 board, first-holder refute, invalid-refute timer survival, no-refutation both branches, public pending stripped, 20/20 sims)
+- MUST-FIX closed: M1 advanceTurn clears incoming player's room (humans could never move again after first room); M2 resolveRefutation validates before clearTimeout (one bad refute killed 30s auto-refute forever); M3 no-refutation claim unsound when suggester holds a card (branch + picker/host filter held person/weapon)
+- SHOULD-FIX closed: S1 publicCase strips refuterId/order; S2 bots use only own hand + own seen cards; S3 duplicate suggester name in log
+- POLISH noted: guest TV pending banner blank (refuterId stripped); 'FLOOR TURNS TO' log before refuter acts; held-card line says YOU on shared TV
+- Try-to-break: invalid refute -> timer survives; held room suggestion -> sound message; held person/weapon -> filtered; second turn -> board; two holders -> first in order
+- What actually mattered: A state field that is never cleared (player.room) silently dead-ends the whole loop; validate before cancelling safety timers; any "no one could refute" teaching must account for the suggester's own hand; bots must never aggregate other seats' deductions — isolation costs strength (11/20 sims hit 60-suggestion cap), so fix it with a PUBLIC pass tracker in the Bots cycle, never by restoring cross-seat aggregation.
+- Residual risk / deferred: 30s auto-fire itself not waited out live; bot weakness deferred to Cycle 6 (public pass tracker)
+- Next aspect: 3. Movement + board readability
+

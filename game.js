@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.9.5
+   big-screen build v0.9.6
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -2813,6 +2813,11 @@ function publicCase(c) {
   if (!c) return null;
   return {
     ...c,
+    // Who is being asked to refute is secret until they act.
+    pending: c.pending ? {
+      entryId: c.pending.entryId, by: c.pending.by,
+      person: c.pending.person, weapon: c.pending.weapon, room: c.pending.room,
+    } : null,
     clues: (c.clues || []).map((clue, i) =>
       i < c.cluesRevealed
         ? { text: clue.text, room: clue.room || null, prop: clue.prop || null }
@@ -4487,6 +4492,7 @@ function advanceTurn() {
   let i = s.case.turn;
   do { i = (i + 1) % s.players.length; } while (s.players[i].eliminated);
   s.case.turn = i;
+  s.players[i].room = null; // leave the room: next turn starts on the board
   s.case.rolled = false;
   s.case.dice = 0;
   s.case.stepsLeft = 0;
@@ -4628,11 +4634,11 @@ function botSuggest() {
 // Cards a bot can rule out of the envelope: its own hand, cards shown
 // to it, and cards deduced to be held by someone else.
 function botRuledOut(id) {
+  // Only what THIS bot knows: its own hand and cards shown to it.
+  // Using other seats' deduced holds would let bots learn from
+  // refutations made to other players.
   const out = new Set(Game.localHands[id] || []);
   for (const c of Game.localSeen[id] || []) out.add(c);
-  for (const holds of Object.values(Game.localKnownHolds || {})) {
-    for (const c of holds) out.add(c);
-  }
   return out;
 }
 
@@ -4643,13 +4649,9 @@ function botPossibleHolders(card, botId) {
   const s = Game.state;
   const hand = new Set(Game.localHands[botId] || []);
   if (hand.has(card)) return []; // the bot holds it: not the envelope
-  return s.players.filter((p) => {
-    if (Game.localNoHold && Game.localNoHold[p.id] && Game.localNoHold[p.id].has(card)) return false;
-    for (const [q, holds] of Object.entries(Game.localKnownHolds || {})) {
-      if (q !== p.id && holds && holds.has(card)) return false;
-    }
-    return true;
-  });
+  // Pass facts (localNoHold) are host-only until now; a bot may only
+  // rule out its own hand. Everyone else stays a possible holder.
+  return s.players.filter((p) => p.id !== botId);
 }
 
 // Resolve one envelope slot (person / weapon / room). A card is held
@@ -4661,10 +4663,9 @@ function botResolveSlot(cards, botId) {
   const fromEnvelope = cards.find((c) => knownEnv.has(c));
   if (fromEnvelope) return fromEnvelope;
   const hand = new Set(Game.localHands[botId] || []);
-  const knownHeld = new Set();
-  for (const holds of Object.values(Game.localKnownHolds || {})) {
-    for (const c of holds) knownHeld.add(c);
-  }
+  // Known held by someone (not the envelope): the bot's own hand and
+  // cards shown to it. Other seats' deductions are not this bot's.
+  const knownHeld = new Set([...hand, ...(Game.localSeen[botId] || [])]);
   const unheld = [];
   for (const c of cards) {
     if (hand.has(c) || knownHeld.has(c)) continue; // provably held
@@ -4704,10 +4705,7 @@ function botGuessAccusation() {
   if (!cur || !cur.isBot || cur.eliminated || !cur.room) return null;
   if (!s.case || (s.case.suggestions || []).length < 60) return null;
   const hand = new Set(Game.localHands[cur.id] || []);
-  const knownHeld = new Set();
-  for (const holds of Object.values(Game.localKnownHolds || {})) {
-    for (const c of holds) knownHeld.add(c);
-  }
+  const knownHeld = new Set([...hand, ...(Game.localSeen[cur.id] || [])]);
   const unheld = (cards) => cards.filter((c) => !hand.has(c) && !knownHeld.has(c));
   const people = unheld(s.players.filter((p) => p.id !== cur.id).map((p) => personCard(p.id)))
     .concat(s.players.filter((p) => p.id !== cur.id && !hand.has(personCard(p.id))).map((p) => personCard(p.id)))
@@ -4784,6 +4782,8 @@ function handleSuggest(m) {
   const target = s.players.find((p) => p.id === m.person);
   const weapon = WEAPONS.find((w) => w.id === m.weapon);
   if (!target || target.id === m.id || !weapon) return;
+  const myHand = Game.localHands[m.id] || [];
+  if (myHand.includes(personCard(target.id)) || myHand.includes(weaponCard(weapon.id))) return;
   doSuggestion(m.id, target.id, weapon.id, cur.room);
 }
 
@@ -4815,7 +4815,7 @@ function doSuggestion(byId, person, weapon, room) {
   c.suggestions = c.suggestions || [];
   c.suggestions.push(entry);
   c.pending = { entryId: entry.id, by: byId, person, weapon, room, order, index: 0, refuterId: null };
-  clueLog(c, by.name + ' SUGGESTS: ' + by.name + ' \u2014 ' +
+  clueLog(c, by.name + ' SUGGESTS: ' +
     cardName(personCard(person), s.players) + ' \u2014 ' + cardName(weaponCard(weapon), s.players) +
     ' \u2014 ' + (houseRoom(room) || {}).name + '.', 'suggest');
   broadcastState();
@@ -4867,14 +4867,18 @@ function askNextRefuter() {
     }
     return;
   }
-  // nobody could refute: the three cards are in the envelope
+  // nobody could refute: only sound as "all three in the envelope" if
+  // the suggester holds none of the three themselves (e.g. a suggester
+  // standing in a room whose card they hold proves nothing about it).
   const entry = (c.suggestions || []).find((e) => e.id === c.pending.entryId);
   if (entry) { entry.refutedBy = 'none'; entry.status = 'resolved'; }
-  clueLog(c, 'NO ONE COULD REFUTE. THOSE THREE CARDS ARE IN THE ENVELOPE.', 'suggest');
-  // Only sound if the suggester holds none of the three themselves:
-  // a suggester standing in a room whose card they hold would also
-  // get "no refutation" for a card that is not in the envelope.
   const suggesterHand = Game.localHands[c.pending.by] || [];
+  const suggesterHoldsOne = suggesterHand.includes(personCard(c.pending.person)) ||
+    suggesterHand.includes(weaponCard(c.pending.weapon)) ||
+    suggesterHand.includes(roomCard(c.pending.room));
+  clueLog(c, suggesterHoldsOne
+    ? 'NO ONE COULD REFUTE — BUT YOU HOLD ONE OF THOSE CARDS, SO THIS PROVES NOTHING ABOUT IT.'
+    : 'NO ONE COULD REFUTE. THOSE THREE CARDS ARE IN THE ENVELOPE.', 'suggest');
   if (Game.localKnownEnvelope && !suggesterHand.includes(personCard(c.pending.person)) &&
       !suggesterHand.includes(weaponCard(c.pending.weapon)) &&
       !suggesterHand.includes(roomCard(c.pending.room))) {
@@ -4890,11 +4894,11 @@ function askNextRefuter() {
 function resolveRefutation(refuterId, card) {
   const s = Game.state;
   if (!s || !s.case || !s.case.pending || s.case.pending.refuterId !== refuterId) return;
-  clearTimeout(Game.refuteTimer);
   const c = s.case;
   const hand = Game.localHands[refuterId] || [];
   const matches = [personCard(c.pending.person), weaponCard(c.pending.weapon), roomCard(c.pending.room)];
-  if (!hand.includes(card) || !matches.includes(card)) return;
+  if (!hand.includes(card) || !matches.includes(card)) return; // timer stays armed
+  clearTimeout(Game.refuteTimer);
   const entry = (c.suggestions || []).find((e) => e.id === c.pending.entryId);
   if (entry) { entry.refutedBy = refuterId; entry.status = 'resolved'; }
   if (!Game.localSeen) Game.localSeen = {};
@@ -5693,13 +5697,17 @@ function renderCluePhone(body, s, c) {
         : 'WHO DID IT? PICK A PERSON.');
     for (const p2 of s.players) {
       if (p2.id === Net.myId) continue;
+      if ((Game.myHand || []).includes(personCard(p2.id))) continue; // you hold them
       btn(box, 'foot-btn rumor-name', p2.name, 'suggest-person', { id: p2.id });
     }
     if (Game.suggestSel.person) {
       box.appendChild(mkEl('div', 'hint', Game.suggestSel.weapon
         ? 'WEAPON: ' + cardName(weaponCard(Game.suggestSel.weapon), s.players)
         : 'PICK A WEAPON.'));
-      for (const w of WEAPONS) btn(box, 'foot-btn rumor-name', w.name, 'suggest-weapon', { id: w.id });
+      for (const w of WEAPONS) {
+        if ((Game.myHand || []).includes(weaponCard(w.id))) continue; // you hold it
+        btn(box, 'foot-btn rumor-name', w.name, 'suggest-weapon', { id: w.id });
+      }
       if (Game.suggestSel.weapon) btn(box, 'pixel-btn primary', 'MAKE THE SUGGESTION', 'suggest-do');
     }
     btn(box, 'foot-btn wide', 'NEVER MIND', 'suggest-cancel');
@@ -6726,7 +6734,7 @@ function onGuestMessage(m) {
     // If the turn or the pending question moved on (e.g. the 30s
     // timeout auto-refuted for me), drop the stale picker.
     if (m.phase === 'play' && m.case) {
-      if (!m.case.pending || m.case.pending.refuterId !== Net.myId) Game.refutePrompt = null;
+      if (!m.case.pending || (Game.refutePrompt && m.case.pending.entryId !== Game.refutePrompt.entryId)) Game.refutePrompt = null;
       const turnPlayer = m.players && m.players[m.case.turn];
       if (!turnPlayer || turnPlayer.id !== Net.myId) { Game.suggestSel = null; Game.accuseSel = null; }
     }
