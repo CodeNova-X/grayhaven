@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.9.4
+   big-screen build v0.9.5
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -1957,7 +1957,16 @@ function makeMqttParser(onEvent) {
 
 const Net = {
   ws: null,
-  myId: uid(),
+  // Persisted per tab: a refresh re-joins under the existing seat (host
+  // updates by id) instead of creating a duplicate or losing first-joiner
+  // control. A new tab gets a new id, as it should.
+  myId: (() => {
+    try {
+      let v = sessionStorage.getItem('gh-myid');
+      if (!v) { v = uid(); sessionStorage.setItem('gh-myid', v); }
+      return v;
+    } catch { return uid(); }
+  })(),
   topic: null, // primary topic we publish to (the room)
   topics: new Set(), // every topic we're subscribed to (room + private deals)
   handler: null, // (msg) => void for incoming messages
@@ -2330,6 +2339,12 @@ const Game = {
   heartbeat: null,
   watchdog: null,
   joinTimeout: null,
+  joinCount: null, // join countdown interval
+  joinHint: null, // 5s 'check the code' hint while knocking
+  joining: false, // a join was published and not yet confirmed seated
+  lastJoinRetry: 0, // throttle for re-publishing a dropped join
+  gatePending: false, // host: phase is intro but gate zoom has not landed
+  joinOrder: [], // host-only: first-seen join order (tombstoned on leave)
   name: '',
   avatar: 'build:fedora:trench:trousers',
   builder: { hat: 'fedora', coat: 'trench', legs: 'trousers' },
@@ -2809,6 +2824,12 @@ function publicCase(c) {
 function broadcastState() {
   const s = Game.state;
   if (!s) return;
+  if (Game.gatePending && Game.isHost && s.phase === 'intro') {
+    // Gate zoom still running: phones must stay on the lobby until the
+    // 5.3s timeout broadcasts, or intro runs on two different clocks.
+    renderLobby();
+    return;
+  }
   Net.publish({
     t: 'state',
     ts: Date.now(),
@@ -2859,7 +2880,14 @@ function onHostMessage(m) {
     }
     const existing = s.players.find((p) => p.id === m.id);
     if (existing) {
-      existing.name = cleanName(m.name) || existing.name;
+      let nm = cleanName(m.name) || existing.name;
+      const taken = new Set(s.players.filter((pl) => pl.id !== m.id).map((pl) => pl.name.toLowerCase()));
+      if (taken.has(nm.toLowerCase())) {
+        let i = 2;
+        while (taken.has((nm + ' ' + i).toLowerCase())) i++;
+        nm += ' ' + i;
+      }
+      existing.name = nm;
       existing.avatar = m.avatar || existing.avatar;
     } else {
       if (s.players.length >= SUSPECT_MAX) {
@@ -2877,7 +2905,15 @@ function onHostMessage(m) {
       // player: the first free colour in the pool, so everyone differs.
       const usedColors = new Set(s.players.map((pl) => pl.color));
       const color = CHAR_COLORS.findIndex((_, i) => !usedColors.has(i));
-      s.players.push({ id: m.id, name, avatar: parseBuild(m.avatar) ? m.avatar : buildId(DEFAULT_BUILD), isBot: false, color: color >= 0 ? color : 0 });
+      const player = { id: m.id, name, avatar: parseBuild(m.avatar) ? m.avatar : buildId(DEFAULT_BUILD), isBot: false, color: color >= 0 ? color : 0 };
+      // Keep first-seen join order across leaves: a refresh that flushed
+      // its `leave` must not demote the first joiner (control = first
+      // non-bot in players order). joinOrder is tombstoned on leave.
+      if (!Array.isArray(Game.joinOrder)) Game.joinOrder = [];
+      if (!Game.joinOrder.includes(m.id)) Game.joinOrder.push(m.id);
+      const rank = Game.joinOrder.indexOf(m.id);
+      const at = s.players.filter((pl) => Game.joinOrder.indexOf(pl.id) < rank).length;
+      s.players.splice(at, 0, player);
     }
     broadcastState();
   } else if (m.t === 'leave') {
@@ -6534,6 +6570,7 @@ function hostRoom(code) {
     players: [],
   };
 
+  Game.joinOrder = [];
   Net.subscribe(ROOM_PREFIX + code, onHostMessage);
   broadcastState();
 
@@ -6576,6 +6613,8 @@ async function joinRoom(codeRaw) {
   Game.state = null;
   setConn('wait', 'KNOCKING\u2026');
 
+  Game.joining = true;
+  Game.lastJoinRetry = Date.now();
   Net.subscribe(ROOM_PREFIX + code, onGuestMessage);
   // private channel for the secret role deal — never published to the room
   Net.subscribe(ROOM_PREFIX + code + '-deal-' + Net.myId, onGuestMessage);
@@ -6585,9 +6624,26 @@ async function joinRoom(codeRaw) {
   // publish() never rejects: it queues while the socket is still coming up
   await Net.publish({ t: 'join', id: Net.myId, name: getName(), avatar: Game.avatar });
 
+  // Countdown so a wrong code is not a silent 15s hang.
+  let left = 15;
+  clearInterval(Game.joinCount);
+  Game.joinCount = setInterval(() => {
+    left -= 1;
+    if (left <= 0) { clearInterval(Game.joinCount); return; }
+    for (const sel of ['#btn-phone-join', '#btn-join']) {
+      const el = $(sel); if (el && el.disabled) el.textContent = 'KNOCKING\u2026 ' + left;
+    }
+  }, 1000);
+  clearTimeout(Game.joinHint);
+  Game.joinHint = setTimeout(() => {
+    if (Game.joining) showJoinError('STILL KNOCKING\u2026 CHECK THE CODE IS EXACTLY AS SHOWN ON THE BIG SCREEN.');
+  }, 5000);
   clearTimeout(Game.joinTimeout);
   Game.joinTimeout = setTimeout(() => {
-    if (Game.state) return;
+    // A retained lobby state is not confirmation: only our own seat is.
+    if (Game.state && Array.isArray(Game.state.players) &&
+        Game.state.players.some((pl) => pl.id === Net.myId)) return;
+    Game.joining = false;
     const relayDown = !Net.ready;
     setBusy(false);
     leaveRoom();
@@ -6629,6 +6685,16 @@ function onGuestMessage(m) {
     setBusy(false);
     Game.lastStateTs = Date.now();
     Game.state = m;
+    if (Game.joining && m.phase === 'lobby') {
+      if (Array.isArray(m.players) && m.players.some((pl) => pl.id === Net.myId)) {
+        Game.joining = false;
+      } else if (Date.now() - Game.lastJoinRetry > 3000) {
+        // The join publish was dropped (QoS 0): ask again. The host
+        // updates by id, so a retry can never create a duplicate seat.
+        Game.lastJoinRetry = Date.now();
+        Net.publish({ t: 'join', id: Net.myId, name: getName(), avatar: Game.avatar });
+      }
+    }
     Game.hostLost = false;
     setConn('live', 'LIVE');
     const inGame = ['intro', 'evidence', 'discussion', 'accusation', 'verdict', 'play'].includes(m.phase);
@@ -6705,12 +6771,14 @@ function onGuestMessage(m) {
     else if (m.kind === 'refute-request') { Game.refutePrompt = m; }
     if (Game.mode === 'phone') renderPhoneGame();
   } else if (m.t === 'deny' && m.to === Net.myId) {
+    Game.joining = false;
     setBusy(false);
     clearTimeout(Game.joinTimeout);
     leaveRoom();
     showJoinError(m.reason || 'THE HOST TURNED YOU AWAY.');
     setConn('off', 'OFFLINE');
   } else if (m.t === 'closed') {
+    Game.joining = false;
     setBusy(false);
     clearTimeout(Game.joinTimeout);
     leaveRoom();
@@ -6776,6 +6844,7 @@ function startGame() {
     room: null, eliminated: false,
   }));
   Game.state.phase = 'intro';
+  Game.gatePending = true;
   Game.state.case = {
     id: uid(),
     chat: [],
@@ -6808,7 +6877,8 @@ function startGame() {
   Scene.zoomZ = 0;
   Scene.fade = 1;
   setTimeout(() => {
-    if (!Game.state || Game.state.phase !== 'intro') return;
+    if (!Game.state || Game.state.phase !== 'intro') { Game.gatePending = false; return; }
+    Game.gatePending = false;
     showScreen('game');
     broadcastState();
     startIntro();
@@ -6924,6 +6994,10 @@ function leaveRoom() {
   clearInterval(Game.watchdog);
   clearInterval(Game.clock);
   clearTimeout(Game.joinTimeout);
+  clearTimeout(Game.joinHint);
+  clearInterval(Game.joinCount);
+  Game.joining = false;
+  Game.gatePending = false;
   Game.heartbeat = Game.watchdog = Game.joinTimeout = Game.clock = null;
   resetCaseState();
   Net.close();
@@ -6936,6 +7010,7 @@ function leaveRoom() {
   if (Game.mode === 'phone') {
     showScreen('phone');
     showPhoneView('join');
+    setPhoneJoinStep('name'); // errors live on the name step; never strand on character
   } else {
     showScreen('menu');
   }
@@ -7430,6 +7505,7 @@ function getName() {
 
 /* ---------------- misc UI ---------------- */
 function setBusy(on) {
+  if (!on) { clearInterval(Game.joinCount); clearTimeout(Game.joinHint); }
   const pairs = [
     ['#btn-create', 'OPEN A CASE', 'OPENING\u2026'],
     ['#btn-join', 'KNOCK ON THE DOOR', 'KNOCKING\u2026'],

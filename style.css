@@ -1,6 +1,6 @@
 /* ============================================================
    GRAYHAVEN — pixel noir murder mystery
-   big-screen build v0.9.4 — monochrome, rain, CRT
+   big-screen build v0.9.5 — monochrome, rain, CRT
    ============================================================ */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -377,7 +377,7 @@ body.phone-join #scene-join { display: block; }
 }
 
 .error {
-  font-size: 8px;
+  font-size: 12px;
   line-height: 2;
   background: var(--paper);
   color: var(--ink);
@@ -428,8 +428,8 @@ body.phone-join #scene-join { display: block; }
   font-weight: bold;
   white-space: nowrap;
 }
-.lobby-main .room-code { /* plain text under the folder — no box, small */
-  font-size: clamp(15px, 2vw, 19px);
+.lobby-main .room-code { /* plain text under the folder — no box */
+  font-size: clamp(26px, 3.6vw, 40px);
   letter-spacing: 0.24em;
   color: #f2d6cf;
   text-shadow: 0 0 10px rgba(217, 143, 143, 0.3), 0 2px 0 #000;
@@ -488,7 +488,7 @@ body.phone-join #scene-join { display: block; }
 }
 
 .qr-label {
-  font-size: 8px;
+  font-size: 11px;
   color: var(--mid);
   letter-spacing: 0.12em;
 }
@@ -552,7 +552,7 @@ body.phone-join #scene-join { display: block; }
 .ptag.ready { color: var(--ink); background: var(--paper); border-color: var(--paper); }
 
 .lobby-status {
-  font-size: 8px;
+  font-size: 11px;
   color: var(--light);
   line-height: 2;
   border-top: 1px solid var(--line);
