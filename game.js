@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.9.8
+   big-screen build v0.9.9
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -5710,53 +5710,64 @@ function renderCluePhone(body, s, c) {
   }
 
   // 2. Picking a suggestion: person, then weapon, then confirm.
+  // Only the active group renders, so the confirm is never below fold.
   if (Game.suggestSel) {
-    const box = stepCard('SUGGEST — ' + (houseRoom(me.room) || {}).name,
-      Game.suggestSel.person ? 'PERSON: ' + cardName(personCard(Game.suggestSel.person), s.players) + '. PICK A WEAPON.'
-        : 'WHO DID IT? PICK A PERSON.');
-    for (const p2 of s.players) {
-      if (p2.id === Net.myId) continue;
-      if ((Game.myHand || []).includes(personCard(p2.id))) continue; // you hold them
-      btn(box, 'foot-btn rumor-name', p2.name, 'suggest-person', { id: p2.id });
-    }
-    if (Game.suggestSel.person) {
-      box.appendChild(mkEl('div', 'hint', Game.suggestSel.weapon
-        ? 'WEAPON: ' + cardName(weaponCard(Game.suggestSel.weapon), s.players)
-        : 'PICK A WEAPON.'));
-      for (const w of WEAPONS) {
-        if ((Game.myHand || []).includes(weaponCard(w.id))) continue; // you hold it
-        btn(box, 'foot-btn rumor-name', w.name, 'suggest-weapon', { id: w.id });
+    const sel = Game.suggestSel;
+    const known = new Set([...(Game.myHand || []), ...Object.keys(Game.seen || {})]);
+    let hint;
+    if (!sel.person) hint = 'WHO DID IT? PICK A PERSON.';
+    else if (!sel.weapon) hint = 'PERSON: ' + cardName(personCard(sel.person), s.players) + '. PICK A WEAPON.';
+    else hint = 'PERSON: ' + cardName(personCard(sel.person), s.players) + ' — WEAPON: ' + cardName(weaponCard(sel.weapon), s.players) + '. CONFIRM?';
+    const box = stepCard('SUGGEST — ' + (houseRoom(me.room) || {}).name, hint);
+    if (!sel.person) {
+      for (const p2 of s.players) {
+        if (p2.id === Net.myId || known.has(personCard(p2.id))) continue; // you hold / know them
+        btn(box, 'pick-btn', p2.name, 'suggest-person', { id: p2.id });
       }
-      if (Game.suggestSel.weapon) btn(box, 'pixel-btn primary', 'MAKE THE SUGGESTION', 'suggest-do');
+    } else if (!sel.weapon) {
+      for (const w of WEAPONS) {
+        if (known.has(weaponCard(w.id))) continue; // you hold / know it
+        btn(box, 'pick-btn', w.name, 'suggest-weapon', { id: w.id });
+      }
+    } else {
+      btn(box, 'pixel-btn primary', 'MAKE THE SUGGESTION', 'suggest-do');
     }
-    btn(box, 'foot-btn wide', 'NEVER MIND', 'suggest-cancel');
+    btn(box, 'pick-btn', 'NEVER MIND', 'suggest-cancel');
     body.appendChild(box);
     return;
   }
 
   // 3. Picking an accusation: person, then weapon, then room, then confirm.
+  // Only the active group renders, so the irreversible confirm is never
+  // below the fold. Cards you hold or have seen are filtered out.
   if (Game.accuseSel) {
-    const box = stepCard('ACCUSATION — FINAL. WRONG IS ELIMINATION.',
-      Game.accuseSel.person ? 'PERSON: ' + cardName(personCard(Game.accuseSel.person), s.players) + '. PICK A WEAPON.'
-        : 'NAME WHO, WITH WHAT, AND WHERE. PICK A PERSON.');
-    for (const p2 of s.players) {
-      if (p2.id === Net.myId) continue;
-      btn(box, 'foot-btn rumor-name', p2.name, 'accuse-person', { id: p2.id });
-    }
-    if (Game.accuseSel.person) {
-      box.appendChild(mkEl('div', 'hint', Game.accuseSel.weapon
-        ? 'WEAPON: ' + cardName(weaponCard(Game.accuseSel.weapon), s.players)
-        : 'PICK A WEAPON.'));
-      for (const w of WEAPONS) btn(box, 'foot-btn rumor-name', w.name, 'accuse-weapon', { id: w.id });
-      if (Game.accuseSel.weapon) {
-        box.appendChild(mkEl('div', 'hint', Game.accuseSel.room
-          ? 'ROOM: ' + cardName(roomCard(Game.accuseSel.room), s.players)
-          : 'PICK A ROOM.'));
-        for (const r of BOARD_ROOMS) btn(box, 'foot-btn rumor-name', (houseRoom(r.id) || {}).name || r.id.toUpperCase(), 'accuse-room', { id: r.id });
-        if (Game.accuseSel.room) btn(box, 'pixel-btn danger', 'ACCUSE — NO TAKING IT BACK', 'accuse-do');
+    const sel = Game.accuseSel;
+    const known = new Set([...(Game.myHand || []), ...Object.keys(Game.seen || {})]);
+    let hint;
+    if (!sel.person) hint = 'NAME WHO, WITH WHAT, AND WHERE. PICK A PERSON.';
+    else if (!sel.weapon) hint = 'PERSON: ' + cardName(personCard(sel.person), s.players) + '. PICK A WEAPON.';
+    else if (!sel.room) hint = 'PERSON: ' + cardName(personCard(sel.person), s.players) + ' — WEAPON: ' + cardName(weaponCard(sel.weapon), s.players) + '. PICK A ROOM.';
+    else hint = cardName(personCard(sel.person), s.players) + ' — ' + cardName(weaponCard(sel.weapon), s.players) + ' — ' + (houseRoom(sel.room) || {}).name + '. ACCUSE?';
+    const box = stepCard('ACCUSATION — FINAL. WRONG IS ELIMINATION.', hint);
+    if (!sel.person) {
+      for (const p2 of s.players) {
+        if (p2.id === Net.myId || known.has(personCard(p2.id))) continue;
+        btn(box, 'pick-btn', p2.name, 'accuse-person', { id: p2.id });
       }
+    } else if (!sel.weapon) {
+      for (const w of WEAPONS) {
+        if (known.has(weaponCard(w.id))) continue;
+        btn(box, 'pick-btn', w.name, 'accuse-weapon', { id: w.id });
+      }
+    } else if (!sel.room) {
+      for (const r of BOARD_ROOMS) {
+        if (known.has(roomCard(r.id))) continue;
+        btn(box, 'pick-btn', (houseRoom(r.id) || {}).name || r.id.toUpperCase(), 'accuse-room', { id: r.id });
+      }
+    } else {
+      btn(box, 'pixel-btn danger', 'ACCUSE — NO TAKING IT BACK', 'accuse-do');
     }
-    btn(box, 'foot-btn wide', 'NEVER MIND', 'accuse-cancel');
+    btn(box, 'pick-btn', 'NEVER MIND', 'accuse-cancel');
     body.appendChild(box);
     return;
   }
@@ -7756,6 +7767,11 @@ function initPhone() {
         if (cur && cur.id === Net.myId && s.case.rolled && s.case.stepsLeft > 0 &&
             boardReachable(cur.pos, s.case.stepsLeft).has(x + ',' + y)) {
           sendMove(x, y);
+        } else {
+          e.target.classList.remove('shake');
+          void e.target.offsetWidth; // restart the shake animation
+          e.target.classList.add('shake');
+          Sound.click(180);
         }
       }
       return;

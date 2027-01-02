@@ -386,3 +386,14 @@ Compact each entry; this log is the memory that survives context compaction.
 - Residual risk / deferred: phone picker accusation UI not exercised live; bot name duplicates
 - Next aspect: 5. Phone controller
 
+#### 2027-01-02 — CYCLE 5: Phone controller
+- Judge: fresh (3 rounds) Verdict: PASS
+- Scores: Legibility=6, Clarity=7, Accessibility=7 (evidence: live 390x844 + 844x390; pickers all stages 44px, confirm in fold; landscape move/verdict buttons same-row bottom<=390; hand privacy verified)
+- MUST-FIX closed: M1 pickers render only the active group (accuse confirm was below fold); M2 picker targets 26px -> .pick-btn 44px
+- SHOULD-FIX closed: S1 primaries slide down with slack; S2 illegal board tap shakes; S3 selection implicit in single-group stages; S4 accuse picker filters held/seen cards; S6 landscape two-column move step + row verdict controls
+- DEFERRED: S5 board cells ~28px portrait (accepted: highlights exact, host gate rejects, shake feedback) — note implementer mis-stated 31px, judge measured 27.8px; landscape hand/LEAVE still below fold (POLISH)
+- Try-to-break: illegal tap -> shake, state unchanged; double-tap roll/suggest/accuse -> single host action; hand absent in pickers
+- What actually mattered: Render only the decision being made. Stacking all picker history is what broke no-scroll. Landscape needs a real two-column layout, not just a smaller board; flex-direction must be set explicitly when overriding a column base. Always re-measure, never assume a CSS fix fits.
+- Residual risk / deferred: landscape board 179px makes highlights hard to read; hand below fold in landscape
+- Next aspect: 6. Bots
+

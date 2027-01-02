@@ -3,7 +3,7 @@
 A monochrome, pixel-art murder mystery in the spirit of the old black-and-white
 detective shows. Rain never stops. Nobody tells the truth.
 
-**Current build: v0.9.8 — CLUE.** The game is now the board game **Clue**,
+**Current build: v0.9.9 — CLUE.** The game is now the board game **Clue**,
 in a noir manor. Six guests, six weapons, nine rooms. One person, one weapon
 and one room are sealed in the envelope; the other eighteen cards are dealt
 three each, privately, to your phone. Roll the die, walk your full-body
@@ -105,7 +105,7 @@ The repo is already set up: **Settings → Pages → Deploy from a branch →
 
 Keep the host's tab open — the room lives in that tab.
 
-## Known limits (v0.9.8)
+## Known limits (v0.9.9)
 
 - The recorded score (`music/noir.mp3`) is an optional audio file; if it can't
   load, the game falls back to the procedural score, so the house is never silent.

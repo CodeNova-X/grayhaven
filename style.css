@@ -1,6 +1,6 @@
 /* ============================================================
    GRAYHAVEN — pixel noir murder mystery
-   big-screen build v0.9.8 — monochrome, rain, CRT
+   big-screen build v0.9.9 — monochrome, rain, CRT
    ============================================================ */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1787,15 +1787,45 @@ body.phone-paper #ui { justify-content: flex-start; padding-top: 18px; }
 .play-log-line { overflow-wrap: anywhere; }
 
 /* ---------- phone play: steps, no scrolling ---------- */
-#phone-game.playing { padding: 12px; gap: 8px; }
+#phone-game.playing { padding: 12px; gap: 8px; min-height: calc(100vh - 56px); display: flex; flex-direction: column; }
 #phone-game.playing #pg-status { display: none; }
-#phone-game.playing .pg-body { display: flex; flex-direction: column; gap: 8px; }
+#phone-game.playing .pg-body { display: flex; flex-direction: column; gap: 8px; flex: 1; }
+/* Slide the whole step block down when there is slack: primaries
+   move toward the thumb without reordering hand/suggestions. */
+#phone-game.playing .pg-body > .phone-step { margin-top: auto; }
 #phone-game.playing .phone-step .pixel-btn { width: 100%; }
 #phone-game.playing .pg-board {
-  width: min(100%, 34vh); height: auto; aspect-ratio: 1 / 1;
+  width: min(100%, 40vh); height: auto; aspect-ratio: 1 / 1;
   margin: 0 auto; flex: 0 0 auto;
 }
-#phone-game.playing .clue-card { font-size: 8px; padding: 3px 6px; }
+#phone-game.playing .clue-card { font-size: 10px; padding: 3px 6px; }
 #phone-game.playing .game-box { gap: 6px; padding: 10px; }
+#phone-game.playing .hint { font-size: 11px; color: var(--light); }
+#phone-game.playing .pg-board.shake { animation: pgShake 0.25s ease; }
+@keyframes pgShake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+/* Picker options: finger-sized, full width, high contrast. */
+.pick-btn {
+  display: block; width: 100%; min-height: 44px;
+  font-family: inherit; font-size: 12px; letter-spacing: 0.08em;
+  background: none; border: 2px solid var(--line); color: var(--paper);
+  padding: 12px 10px; cursor: pointer; text-align: left;
+}
+.pick-btn:active { border-color: #d63a3f; color: #fff; }
+@media (orientation: landscape) and (max-height: 500px) {
+  #phone-game.playing { padding: 6px; gap: 6px; min-height: auto; }
+  /* Move step in two columns: header/hint full width, board left,
+     actions beside it — step height is header + board, not stacked. */
+  #phone-game.playing .phone-step { flex-direction: row; flex-wrap: wrap; align-items: flex-start; }
+  #phone-game.playing .phone-step .field-label,
+  #phone-game.playing .phone-step .hint { flex: 1 1 100%; }
+  #phone-game.playing .pg-board { width: auto; height: 46vh; margin: 0; }
+  #phone-game.playing .phone-step .pixel-btn { flex: 1 1 140px; width: auto; }
+  #pg-body .seat-controls { display: flex; flex-direction: row; gap: 8px; padding: 8px; }
+  #pg-body .seat-controls .pixel-btn { flex: 1; }
+}
 
 canvas { image-rendering: pixelated; }
