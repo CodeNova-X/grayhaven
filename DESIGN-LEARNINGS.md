@@ -364,3 +364,14 @@ Compact each entry; this log is the memory that survives context compaction.
 - Residual risk / deferred: 30s auto-fire itself not waited out live; bot weakness deferred to Cycle 6 (public pass tracker)
 - Next aspect: 3. Movement + board readability
 
+#### 2027-01-02 — CYCLE 3: Movement + board readability
+- Judge: fresh (2 rounds) Verdict: PASS
+- Scores: Legibility=6, Clarity=7, Turn flow=7 (evidence: live TV 1280x732 + phone, highlights pixel-verified, banner 1256x25, dice settled at 16.8s, bot MOVES in host log, clue_test 9/9)
+- MUST-FIX closed: none found (reachable math exhaustively verified, 0 mismatches all tiles x dice 1-6)
+- SHOULD-FIX closed: TV reachable highlights; #play-banner unhidden as full-width row with die value; dice stays settled; token stagger 14px/-6px; corridor moves logged (human + bots); room labels scale with cell
+- POLISH noted: phone label clipping at 9px floor (fixed after pass with measureText shrink, floor 6px); guest-TV pending banner
+- Try-to-break: illegal tap -> host rejects, state unchanged; roll 1/4 highlights exact; room entry terminal
+- What actually mattered: The shared display must carry the same legal-move information as the phone, or the TV is decoration. Persistent die/banner matter more than transient FX. Always check the smallest display for label regressions when scaling text by board size.
+- Residual risk / deferred: third token on a tile would be worse; guest-TV pending banner
+- Next aspect: 4. Accusation + verdict / ending
+

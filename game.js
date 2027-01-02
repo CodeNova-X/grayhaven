@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.9.6
+   big-screen build v0.9.7
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -4585,6 +4585,7 @@ function botMove() {
     } else {
       cur.room = null;
       s.case.stepsLeft -= dest.dist;
+      clueLog(s.case, cur.name + ' MOVES \u2014 ' + s.case.stepsLeft + ' STEPS LEFT.', 'move');
     }
     broadcastState();
   }
@@ -4759,6 +4760,7 @@ function handleMove(m) {
   } else {
     cur.room = null;
     s.case.stepsLeft -= rec.dist;
+    clueLog(s.case, cur.name + ' MOVES \u2014 ' + s.case.stepsLeft + ' STEPS LEFT.', 'move');
   }
   Sound.sfx('step');
   broadcastState();
@@ -5383,14 +5385,22 @@ function drawRoomInterior(ctx, r, cell) {
   }
 
   // name plaque: dark plate with a red border, bottom centre
-  const plateW = Math.min(rw - 8, label.length * 7 + 10);
-  const plateY = oy + rh - 11;
-  ctx.fillStyle = '#0c0c0f'; ctx.fillRect(cx - plateW / 2, plateY, plateW, 9);
+  let fs = Math.max(9, Math.round(cell * 0.16));
+  // On small (phone) boards the floor would clip long labels: shrink
+  // only until the measured text fits the room, never below 6px.
+  ctx.font = fs + 'px "Press Start 2P", monospace';
+  while (fs > 6 && ctx.measureText(label).width + 10 > rw - 8) {
+    fs -= 1;
+    ctx.font = fs + 'px "Press Start 2P", monospace';
+  }
+  const plateW = Math.min(rw - 8, label.length * fs + 10);
+  const plateY = oy + rh - (fs + 4);
+  ctx.fillStyle = '#0c0c0f'; ctx.fillRect(cx - plateW / 2, plateY, plateW, fs + 4);
   ctx.strokeStyle = '#b82830'; ctx.lineWidth = 1;
-  ctx.strokeRect(cx - plateW / 2 + 0.5, plateY + 0.5, plateW - 1, 8);
-  ctx.fillStyle = '#e6e6ea'; ctx.font = '7px "Press Start 2P", monospace';
+  ctx.strokeRect(cx - plateW / 2 + 0.5, plateY + 0.5, plateW - 1, fs + 3);
+  ctx.fillStyle = '#e6e6ea'; ctx.font = fs + 'px "Press Start 2P", monospace';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText(label, cx, plateY + 5);
+  ctx.fillText(label, cx, plateY + fs / 2 + 1);
   ctx.textBaseline = 'alphabetic';
 }
 
@@ -5446,8 +5456,11 @@ function drawBoard(cv, s, c, opts) {
     drawRoomInterior(ctx, r, cell, cell);
   }
   // reachable highlights for the player about to move
-  const myTurn = opts.interactive && s.players[s.case.turn] &&
-    s.players[s.case.turn].id === Net.myId && !s.case.pending &&
+  // TV (non-interactive) shows the mover's legal squares; a phone
+  // shows them only on its own turn.
+  const myTurn = s.players[s.case.turn] &&
+    (!opts.interactive || s.players[s.case.turn].id === Net.myId) &&
+    !s.case.pending &&
     s.case.rolled && s.case.stepsLeft > 0 && !s.players[s.case.turn].eliminated;
   if (myTurn) {
     const me = s.players[s.case.turn];
@@ -5496,13 +5509,14 @@ function drawBoard(cv, s, c, opts) {
     }
     const sameTile = (byTile[tileKey(Math.round(disp.x), Math.round(disp.y))] || 0);
     byTile[tileKey(Math.round(disp.x), Math.round(disp.y))] = sameTile + 1;
-    const ox = sameTile ? (sameTile - 1) * 8 - 4 : 0;
+    const ox = sameTile ? (sameTile - 1) * 14 - 7 : 0;
+    const oy = sameTile ? -(sameTile - 1) * 6 : 0;
     const av = avatarById(p.avatar, p.color);
     const rows = moving && av.walk ? av.walk[Math.min(3, Math.floor(strideFrac * 4))] : av.rows;
     const scale = cell >= 40 ? 1.5 : 1; // small on the board: 21x30 (TV) / 14x20 (phone)
     const w = rows[0].length * scale, h = rows.length * scale;
     const px = Math.round((disp.x + 0.5) * cell - w / 2 + ox);
-    const py = Math.max(0, Math.round((disp.y + 1) * cell - h + 2 + bob)); // top row: never clip the head
+    const py = Math.max(0, Math.round((disp.y + 1) * cell - h + 2 + bob + oy)); // top row: never clip the head
     ctx.save();
     if (p.eliminated) ctx.globalAlpha = 0.35;
     drawSprite(ctx, rows, px, py, scale);
@@ -5525,13 +5539,13 @@ function drawBoard(cv, s, c, opts) {
     if (s.players[s.case.turn] && s.players[s.case.turn].id === p.id && c.rolled && c.dice) {
       if (!boardDiceFx[p.id]) boardDiceFx[p.id] = performance.now();
       const age = performance.now() - boardDiceFx[p.id];
-      if (age < 1100) {
+      { // tumble, then stay settled until turn ends
         const face = age < 650 ? 1 + Math.floor(age / 90) % 6 : c.dice;
         const dy = age < 650 ? Math.round(Math.sin(age / 90) * 2) : 0;
         const size = Math.max(12, Math.round(cell * 0.4));
         const dx = (disp.x + 0.5) * cell - size / 2, dyy = Math.max(2, py - size - 8 + dy);
         ctx.save();
-        if (age > 950) ctx.globalAlpha = 1 - (age - 950) / 150;
+        // no fade-out: the die stays settled until the turn ends
         ctx.fillStyle = '#f2f2f5'; ctx.fillRect(dx, dyy, size, size);
         ctx.strokeStyle = '#0a0a0d'; ctx.lineWidth = 2; ctx.strokeRect(dx + 1, dyy + 1, size - 2, size - 2);
         ctx.fillStyle = '#d63a3f';
@@ -5539,8 +5553,8 @@ function drawBoard(cv, s, c, opts) {
         const PIPS = { 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4: [[0, 0], [0, 2], [2, 0], [2, 2]], 5: [[0, 0], [0, 2], [1, 1], [2, 0], [2, 2]], 6: [[0, 0], [0, 1], [0, 2], [2, 0], [2, 1], [2, 2]] };
         for (const [gx, gy] of PIPS[face] || []) pip(gx, gy);
         ctx.restore();
-        anyAnim = true;
-      } else delete boardDiceFx[p.id];
+        if (age < 1100) anyAnim = true;
+      }
     } else if (boardDiceFx[p.id]) delete boardDiceFx[p.id];
     // room-entry ring: a diamond opens around the newcomer and fades
     if (boardFx[p.id]) {
@@ -5573,14 +5587,14 @@ function renderPlayTV(s, c) {
   if (banner) {
     if (!cur) banner.textContent = 'ASHFORD MANOR';
     else if (c.pending) {
-      banner.textContent = 'A SUGGESTION IS ON THE FLOOR \u2014 ' +
-        (s.players.find((p) => p.id === c.pending.refuterId) || {}).name +
-        ' IS BEING ASKED TO REFUTE';
+      const asker = c.pending.refuterId && s.players.find((p) => p.id === c.pending.refuterId);
+      banner.textContent = asker
+        ? 'A SUGGESTION IS ON THE FLOOR \u2014 ' + asker.name + ' IS BEING ASKED TO REFUTE'
+        : 'A SUGGESTION IS ON THE FLOOR \u2014 WAITING FOR A REFUTATION';
     } else if (cur.eliminated) banner.textContent = cur.name + ' IS ELIMINATED';
     else if (!c.rolled) banner.textContent = cur.name + '\u2019S TURN \u2014 ROLL THE DIE';
-    else if (cur.room) banner.textContent = cur.name + ' IS IN ' + (houseRoom(cur.room) || {}).name +
-      ' \u2014 ' + c.stepsLeft + ' STEPS LEFT';
-    else banner.textContent = cur.name + ' \u2014 ' + c.stepsLeft + ' STEPS LEFT';
+    else if (cur.room) banner.textContent = cur.name + ' IS IN ' + (houseRoom(cur.room) || {}).name;
+    else banner.textContent = cur.name + ' \u2014 ROLLED A ' + c.dice + ' \u2014 ' + c.stepsLeft + ' STEPS LEFT';
   }
   const log = $('#play-log');
   if (log) {
