@@ -1,6 +1,6 @@
 /* ============================================================
    GRAYHAVEN — pixel noir murder mystery
-   big-screen build v0.9.1 — monochrome, rain, CRT
+   big-screen build v0.9.2 — monochrome, rain, CRT
    ============================================================ */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1735,8 +1735,9 @@ body.phone-paper #ui { justify-content: flex-start; padding-top: 18px; }
 .arrow-current { font-size: 12px; letter-spacing: 0.1em; color: #26221a; }
 
 /* ---------- big screen play: everything fits, no scrolling ---------- */
-/* The board IS the screen: no banner, no side log, no margins —
-   the canvas stretches edge to edge and cells go rectangular. */
+/* Play is designed around the board's true size: a square board as
+   tall as the viewport, with a detective rail and the log filling
+   the spare width — no stretching, a small gap outside is fine. */
 #screen-game.play-open { max-width: none; gap: 0; }
 #screen-game.play-open .masthead { gap: 0; }
 #screen-game.play-open .title.small { font-size: clamp(20px, 2.6vw, 28px); }
@@ -1744,14 +1745,44 @@ body.phone-paper #ui { justify-content: flex-start; padding-top: 18px; }
 #screen-game.play-open .foot, #screen-game.play-open .game-controls { display: none; }
 #ui:has(#screen-game.play-open:not(.hidden)) { justify-content: flex-start; padding: 4px 0; }
 #screen-game.play-open .game-panel.play-mode { gap: 0; }
-#screen-game.play-open .play-stage { flex-direction: column; gap: 0; }
-#screen-game.play-open .play-stage > .field-label, #screen-game.play-open .play-side { display: none; }
+#screen-game.play-open .play-stage { flex-direction: row; align-items: center; gap: 12px; padding: 4px 12px; }
+#screen-game.play-open .play-stage > .field-label { display: none; }
 #screen-game.play-open #board-canvas {
-  width: 100%;
+  width: calc(100vh - 44px);
   height: calc(100vh - 44px);
   margin: 0;
-  border: none;
-  flex: 0 1 auto;
+  flex: 0 0 auto;
 }
+#screen-game.play-open .play-rail {
+  flex: 0 1 240px; min-width: 180px;
+  display: flex; flex-direction: column; gap: 6px;
+  max-height: calc(100vh - 44px); overflow-y: auto;
+}
+#screen-game.play-open .play-rail:empty { display: none; }
+.rail-row { display: flex; align-items: center; gap: 8px; border: 2px solid var(--line); padding: 6px 8px; background: var(--panel); }
+.rail-row canvas { image-rendering: pixelated; }
+.rail-row.active { border-color: #d63a3f; }
+.rail-row.out { opacity: 0.45; }
+.rail-name { font-size: 9px; letter-spacing: 0.08em; }
+.rail-status { font-size: 7px; letter-spacing: 0.14em; color: var(--mid); }
+#screen-game.play-open .play-side {
+  flex: 1 1 280px; max-width: 420px;
+  display: flex; flex-direction: column; gap: 8px;
+  max-height: calc(100vh - 44px); overflow-y: auto;
+}
+#screen-game.play-open .play-side > .field-label, #screen-game.play-open #play-chat { display: none; }
+#screen-game.play-open .play-log { max-height: calc(100vh - 44px); overflow-y: auto; }
 
 .play-log-line { overflow-wrap: anywhere; }
+
+/* ---------- phone play: steps, no scrolling ---------- */
+#phone-game.playing { padding: 12px; gap: 8px; }
+#phone-game.playing #pg-status { display: none; }
+#phone-game.playing .pg-body { display: flex; flex-direction: column; gap: 8px; }
+#phone-game.playing .phone-step .pixel-btn { width: 100%; }
+#phone-game.playing .pg-board {
+  width: min(100%, 34vh); height: auto; aspect-ratio: 1 / 1;
+  margin: 0 auto; flex: 0 0 auto;
+}
+#phone-game.playing .clue-card { font-size: 8px; padding: 3px 6px; }
+#phone-game.playing .game-box { gap: 6px; padding: 10px; }

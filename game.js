@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.9.1
+   big-screen build v0.9.2
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -96,21 +96,37 @@ function makeAvatarCanvas(rows, scale) {
    tokens actually walk. A/B/T are placeholders recoloured per
    build (see CHAR_COLORS): every detective gets their own colour
    and skin tone instead of sharing the house palette. */
+/* Full-body detectives: 14x20 — hat, face, neck, coat (with arms
+   and hands), legs. Four walk frames (step, pass, step, pass) so
+   the stride reads instead of snapping between two poses. A/B/T
+   are placeholders recoloured per assigned colour (CHAR_COLORS). */
 const SPRITE_LEGS = {
   boots: {
-    idle: ['....kk..kk....', '....kk..kk....', '....kk..kk....', '...kkk..kkk...', '..kkkk..kkkk..'],
-    walkA: ['....kk..kk....', '...kk....kk...', '...kk....kk...', '..kkk....kkk..', '.kkkk....kkkk.'],
-    walkB: ['....kk..kk....', '....kk....kk..', '....kk....kk..', '..kkk....kkk..', 'kkkk....kkkk..'],
+    idle: ['....kk..kk....', '....kk..kk....', '...kkk..kkk...', '...kkk..kkk...', '..kkkk..kkkk..'],
+    walk: [
+      ['....kk..kk....', '...kk....kk...', '...kk....kk...', '..kkk....kkk..', '.kkkk....kkkk.'],
+      ['.....kkkk.....', '.....kkkk.....', '....kkkkkk....', '....kkkkkk....', '...kkkkkkkk...'],
+      ['....kk..kk....', '....kk....kk..', '....kk....kk..', '..kkk....kkk..', 'kkkk....kkkk..'],
+      ['.....kkkk.....', '.....kkkk.....', '....kkkkkk....', '....kkkkkk....', '...kkkkkkkk...'],
+    ],
   },
   male: {
     idle: ['....dd..dd....', '....dd..dd....', '...ddd..ddd...', '...ddd..ddd...', '...BBB..BBB...'],
-    walkA: ['....dd..dd....', '...dd....dd...', '...dd....dd...', '..ddd....ddd..', '.BBB....BBB...'],
-    walkB: ['....dd..dd....', '....dd....dd..', '....dd....dd..', '..ddd....ddd..', 'BBB....BBB....'],
+    walk: [
+      ['....dd..dd....', '...dd....dd...', '...dd....dd...', '..ddd....ddd..', '.BBB....BBB...'],
+      ['.....dddd.....', '.....dddd.....', '....dddddd....', '....dddddd....', '...kBBBBBBk...'],
+      ['....dd..dd....', '....dd....dd..', '....dd....dd..', '..ddd....ddd..', 'BBB....BBB....'],
+      ['.....dddd.....', '.....dddd.....', '....dddddd....', '....dddddd....', '...kBBBBBBk...'],
+    ],
   },
   dress: {
     idle: ['...AAAAAAAA...', '..AAAAAAAAAA..', '.AAAAAAAAAAAA.', '.AAAAAAAAAAAA.', '...kk......kk.'],
-    walkA: ['...AAAAAAAA...', '..AAAAAAAAAA..', '.AAAAAAAAAAAA.', '.AAAAAAAAAAAA.', '..kk........kk'],
-    walkB: ['...AAAAAAAA...', '..AAAAAAAAAA..', '.AAAAAAAAAAAA.', '.AAAAAAAAAAAA.', 'kk..........kk'],
+    walk: [
+      ['...AAAAAAAA...', '..AAAAAAAAAA..', '.AAAAAAAAAAAA.', '.AAAAAAAAAAAA.', '..kk........kk'],
+      ['...AAAAAAAA...', '..AAAAAAAAAA..', '.AAAAAAAAAAAA.', '.AAAAAAAAAAAA.', '....kkkkkk....'],
+      ['...AAAAAAAA...', '..AAAAAAAAAA..', '.AAAAAAAAAAAA.', '.AAAAAAAAAAAA.', 'kk..........kk'],
+      ['...AAAAAAAA...', '..AAAAAAAAAA..', '.AAAAAAAAAAAA.', '.AAAAAAAAAAAA.', '....kkkkkk....'],
+    ],
   },
 };
 function spriteFrames(body, kind, recolor) {
@@ -118,7 +134,7 @@ function spriteFrames(body, kind, recolor) {
   const legs = SPRITE_LEGS[kind] || SPRITE_LEGS.male;
   return {
     rows: normalizeRows(R(body).concat(R(legs.idle))),
-    walk: [normalizeRows(R(body).concat(R(legs.walkA))), normalizeRows(R(body).concat(R(legs.walkB)))],
+    walk: legs.walk.map((f) => normalizeRows(R(body).concat(R(f)))),
   };
 }
 
@@ -128,22 +144,22 @@ function spriteFrames(body, kind, recolor) {
    in the join message and renders anywhere avatarById is used.
    A/B/T placeholders are recoloured from CHAR_COLORS by hash of
    the build id, so no two builds share the same colour scheme. */
-const CHAR_FACE = ['...kkkkkkkk...', '...kTTTTTTk...', '...kTkTTkTk...', '...kTTkkTTk...', '....kkkkkk....'];
+const CHAR_FACE = ['...kkkkkkkk...', '...kTTTTTTk...', '...kTkTTkTk...', '...kTTTmTTk...', '...kTTkkTTk...'];
 const CHAR_HATS = {
-  fedora: ['....kkkkkk....', '...kAAAAAAk...', '...kAAAAAAAAk.', '.kkkkkkkkkkkk.'],
-  bob:    ['...kAAAAAAk...', '..kAAAAAAAAk..', '..kAAAAAAAAk..', '..kAAAAAAAAk..'],
-  cap:    ['....kAAAAk....', '...kAAAAAAk...', '..kAAAAAAAAk..', '..kkkkkkkkkk..'],
-  veil:   ['...kkkkkkkk...', '..kBBBBBBBBk..', '..kkkkkkkkkk..', '...kkkkkkkk...'],
-  beret:  ['....kAAAAk....', '...kAAAAAAk...', '..kAAAAAAk....', '..kAAAAAAAAk..'],
+  fedora: ['....kkkkkk....', '...kAAAAAAk...', '...kABBBABk...', '.kkkkkkkkkkkk.'],
+  bob:    ['...kAAAAAAk...', '..kABAAAAAAk..', '..kAAAAAAAAk..', '..kAAAAAAAAk..'],
+  cap:    ['....kAAAAk....', '...kAAAAAAk...', '..kABBBAAk....', '..kkkkkkkkkk..'],
+  veil:   ['...kkkkkkkk...', '..kBkkkkkkBk..', '..kBBBBBBBBk..', '...kkkkkkkk...'],
+  beret:  ['....kAAAAk....', '...kABAAABk...', '..kAAAAAAk....', '..kAAAAAAAAk..'],
   bare:   ['...kkkkkkkk...', '...kBBBBBBk...', '...kBTTTTBk...', '..............'],
 };
 const CHAR_COATS = {
-  trench:  ['..kAAAAAAAAk..', '.kAAwwwwAAk...', '.kAAwkkwAAk...', '.kAAAAAAAAk...', '..kkkkkkkkkk..'],
-  dress:   ['..kAAAAAAAk...', '.kAAABBBAAk...', '.kAAAAAAAAk...', '..kAAAAAAAAk..', '..kkkkkkkkkk..'],
-  suit:    ['..kdddddddk...', '.kddddddddk...', '.kddBBBBddk...', '.kddddddddk...', '..kkkkkkkkkk..'],
-  black:   ['..kkkkkkkkk...', '.kkkkkkkkkk...', '.kkkBBBBkkk...', '.kkkkkkkkkk...', '..kkkkkkkkkk..'],
-  white:   ['..kwwwwwwwwk..', '.kwwwBBBBwwwk.', '.kwwwBBBBwwwk.', '.kwwwwwwwwk...', '..kkkkkkkkkk..'],
-  crimson: ['..kAAAAAAAAk..', '.kAAwwBBwwAAk.', '.kAAwwBBwwAAk.', '.kAAAAAAAAk...', '..kkkkkkkkkk..'],
+  trench:  ['..kAAAAAAAAk..', '.kAAwwwwwwAAk.', '.kAAwkkwAAk...', '.TkAAAAAAAAkT.', '..kkkkkkkkkk..'],
+  dress:   ['..kAAAAAAAk...', '.kAAABBBAAk...', '.kAAAAAAAAk...', '.TkAAAAAAAAkT.', '..kkkkkkkkkk..'],
+  suit:    ['..kdddddddk...', '.kddBBBBddk...', '.kddBBBBddk...', '.TkddddddddkT.', '..kkkkkkkkkk..'],
+  black:   ['..kkkkkkkkk...', '.kkkBBBBkkk...', '.kkkBBBBkkk...', '.TkkkkkkkkkkT.', '..kkkkkkkkkk..'],
+  white:   ['..kwwwwwwwwk..', '.kwwwBBBBwwwk.', '.kwwwBBBBwwwk.', '.TkwwwwwwwwkT.', '..kkkkkkkkkk..'],
+  crimson: ['..kAAAAAAAAk..', '.kAAwwBBwwAAk.', '.kAAwwBBwwAAk.', '.TkAAAAAAAAkT.', '..kkkkkkkkkk..'],
 };
 const CHAR_LEGS = { trousers: 'male', boots: 'boots', skirt: 'dress' };
 const CHAR_PARTS = [
@@ -164,13 +180,18 @@ const CHAR_COLORS = [
   ['R', 'e', 't'], ['c', 'b', 'q'], ['o', 'y', 'z'], ['v', 'j', 't'],
   ['f', 'h', 'q'], ['n', 'a', 'z'], ['l', 'i', 'x'], ['u', 'y', 'q'], ['m', 's', 't'],
 ];
-function buildAvatar(b) {
+function buildAvatar(b, colorIdx) {
   const kind = CHAR_LEGS[b.legs] || 'male';
-  const id = buildId(b);
-  let hash = 0; for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
-  const col = CHAR_COLORS[hash % CHAR_COLORS.length];
+  let col;
+  if (typeof colorIdx === 'number' && isFinite(colorIdx)) {
+    col = CHAR_COLORS[Math.abs(colorIdx) % CHAR_COLORS.length];
+  } else { // preview fallback before the host assigns a colour
+    const id = buildId(b);
+    let hash = 0; for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+    col = CHAR_COLORS[hash % CHAR_COLORS.length];
+  }
   const recolor = (rows) => rows.map((r) => r.replaceAll('A', col[0]).replaceAll('B', col[1]).replaceAll('T', col[2]));
-  return { id, tagline: '', ...spriteFrames(CHAR_HATS[b.hat].concat(CHAR_FACE, ['....kkkkkk....'], CHAR_COATS[b.coat]), kind, recolor) };
+  return { id: buildId(b), tagline: '', ...spriteFrames(CHAR_HATS[b.hat].concat(CHAR_FACE, ['....kkkkkk....'], CHAR_COATS[b.coat]), kind, recolor) };
 }
 function randomBuildId() {
   const pickFrom = (o) => Object.keys(o)[Math.floor(Math.random() * Object.keys(o).length)];
@@ -189,10 +210,10 @@ const LEGACY_BUILDS = {
   butler:    { hat: 'fedora', coat: 'black', legs: 'trousers' },
   doctor:    { hat: 'bare', coat: 'trench', legs: 'trousers' },
 };
-const avatarById = (id) => {
+const avatarById = (id, colorIdx) => {
   const b = parseBuild(id);
-  if (b) return buildAvatar(b);
-  return buildAvatar(LEGACY_BUILDS[id] || DEFAULT_BUILD);
+  if (b) return buildAvatar(b, colorIdx);
+  return buildAvatar(LEGACY_BUILDS[id] || DEFAULT_BUILD, colorIdx);
 };
 
 /* ---------------- the city scene ---------------- */
@@ -594,14 +615,14 @@ function drawMansion(ctx, t) {
 function drawLobbyWalkers(ctx, t) {
   if (typeof Game === 'undefined' || !Game.state || !Array.isArray(Game.state.players)) return;
   Game.state.players.forEach((p, i) => {
-    const a = avatarById(p.avatar);
+    const a = avatarById(p.avatar, p.color);
     const dir = i % 2 ? 1 : -1;
     const speed = 10 + (i % 3) * 3;
     const span = SW + 40;
     const pos = ((t * speed + i * 173) % span);
     const x = Math.floor(dir > 0 ? pos - 20 : SW + 20 - pos);
     const y = groundY - 20 - (i % 3) * 2;
-    const frame = Math.sin(t * 6 + i * 1.7) > 0 ? a.walk[0] : a.walk[1];
+    const frame = a.walk[Math.floor(t * 8 + i * 1.3) % 4];
     drawSprite(ctx, frame, x, y, 1);
     ctx.fillStyle = 'rgba(216,216,222,0.6)'; // a name tag in the rain
     ctx.fillRect(x + 2, y - 4, 8, 1);
@@ -829,7 +850,7 @@ function drawBareTree(ctx, x, h, flip, baseY) {
 function spawnArrival(p) {
   const dir = Scene.arrivals.length % 2 ? -1 : 1;
   Scene.arrivals.push({
-    id: p.id, avatar: p.avatar, dir,
+    id: p.id, avatar: p.avatar, color: p.color, dir,
     x: dir > 0 ? -34 : SW + 4, target: Math.floor(SW * 0.5) + dir * 16,
     state: 'in', t: 0,
   });
@@ -842,7 +863,7 @@ function updateArrivals(dt, t) {
     } else if (a.state === 'alight') {
       a.t += dt;
       if (a.t > 0.9) {
-        Scene.walkers.push({ avatar: a.avatar, x: a.target + a.dir * 8, dir: -a.dir, speed: rand(6, 11), target: rand(SW * 0.2, SW * 0.8), pause: 0 });
+        Scene.walkers.push({ avatar: a.avatar, color: a.color, x: a.target + a.dir * 8, dir: -a.dir, speed: rand(6, 11), target: rand(SW * 0.2, SW * 0.8), pause: 0 });
         a.state = 'out';
       }
     } else if (a.state === 'out') {
@@ -882,8 +903,8 @@ function drawArrivalCars(ctx, t) {
   const walkFeetY = groundY + 10;
   for (const a of Scene.arrivals) {
     if (a.state === 'alight') {
-      const frame = Math.sin(t * 6) > 0 ? avatarById(a.avatar).walk[0] : avatarById(a.avatar).walk[1];
-      drawSprite(ctx, frame, Math.floor(a.x + a.dir * 44), carBaseY - 60, 3); // behind the car
+      const frame = avatarById(a.avatar, a.color).walk[Math.floor(t * 8) % 4];
+      drawSprite(ctx, frame, Math.floor(a.x + a.dir * 44), carBaseY - 40, 2); // behind the car
     }
     ctx.save();
     ctx.translate(Math.floor(a.x), carBaseY);
@@ -904,9 +925,10 @@ function drawArrivalCars(ctx, t) {
   // joined detectives wander the sidewalk, 3x, feet planted on it;
   // ones walking through the gate rise (and shrink toward) the house
   for (const w of Scene.walkers) {
-    const frame = Math.sin(t * 6 + w.x * 0.3) > 0 ? avatarById(w.avatar).walk[0] : avatarById(w.avatar).walk[1];
-    const scale = w.through ? 2 : 3;
-    const feet = walkFeetY - (w.walkY || 0);
+    const idx = Math.floor(t * 8 + w.x * 0.3) % 4;
+    const frame = avatarById(w.avatar, w.color).walk[idx];
+    const scale = w.through ? 1 : 2; // 14x20 at 2x = 28x40 game px: human-sized vs the gate
+    const feet = walkFeetY - (w.walkY || 0) - (idx % 2 ? 0 : 1); // step bob
     drawSprite(ctx, frame, Math.floor(w.x), feet - 20 * scale, scale);
   }
 }
@@ -2484,7 +2506,7 @@ function renderBuilder() {
   box.className = 'builder';
   const prev = document.createElement('div');
   prev.className = 'builder-preview';
-  prev.appendChild(makeAvatarCanvas(avatarById(Game.avatar).rows, 5));
+  prev.appendChild(makeAvatarCanvas(avatarById(Game.avatar, Game.color).rows, 5));
   box.appendChild(prev);
   const parts = document.createElement('div');
   parts.className = 'builder-parts';
@@ -2548,7 +2570,7 @@ function renderPhoneBuilder() {
   box.className = 'builder-phone';
   const prevWrap = document.createElement('div');
   prevWrap.className = 'builder-phone-preview';
-  prevWrap.appendChild(makeAvatarCanvas(avatarById(Game.avatar).rows, 8));
+  prevWrap.appendChild(makeAvatarCanvas(avatarById(Game.avatar, Game.color).rows, 8));
   const cap = document.createElement('div');
   cap.className = 'builder-phone-cap';
   cap.textContent = 'YOUR DETECTIVE';
@@ -2698,7 +2720,7 @@ function renderLobby() {
   s.players.forEach((p, i) => {
     const [row, dot] = seat(i);
     row.classList.add('filled');
-    dot.appendChild(makeAvatarCanvas(avatarById(p.avatar).rows, 2));
+    dot.appendChild(makeAvatarCanvas(avatarById(p.avatar, p.color).rows, 2));
     const nm = document.createElement('div');
     nm.className = 'slot-name';
     nm.textContent = p.name;
@@ -2762,7 +2784,7 @@ function renderSeat() {
   const me = s.players.find((p) => p.id === Net.myId);
   const av = $('#seat-avatar');
   av.textContent = '';
-  av.appendChild(makeAvatarCanvas(avatarById(me ? me.avatar : Game.avatar).rows, 4));
+  av.appendChild(makeAvatarCanvas(avatarById(me ? me.avatar : Game.avatar, me ? me.color : Game.color).rows, 4));
   $('#seat-name').textContent = me ? me.name : '\u2014';
 
   let status;
@@ -2884,7 +2906,11 @@ function onHostMessage(m) {
         while (taken.has((name + ' ' + i).toLowerCase())) i++;
         name += ' ' + i;
       }
-      s.players.push({ id: m.id, name, avatar: parseBuild(m.avatar) ? m.avatar : buildId(DEFAULT_BUILD), isBot: false });
+      // Colour is assigned here, on first join — never chosen by the
+      // player: the first free colour in the pool, so everyone differs.
+      const usedColors = new Set(s.players.map((pl) => pl.color));
+      const color = CHAR_COLORS.findIndex((_, i) => !usedColors.has(i));
+      s.players.push({ id: m.id, name, avatar: parseBuild(m.avatar) ? m.avatar : buildId(DEFAULT_BUILD), isBot: false, color: color >= 0 ? color : 0 });
     }
     broadcastState();
   } else if (m.t === 'leave') {
@@ -3490,10 +3516,10 @@ function renderIntroFrame(el) {
     const grid = mkIntroEl('div', 'intro-cast');
     for (const p of s.players || []) {
       const card = mkIntroEl('div', 'intro-card');
-      card.appendChild(makeAvatarCanvas(avatarById(p.avatar).rows, 2));
+      card.appendChild(makeAvatarCanvas(avatarById(p.avatar, p.color).rows, 2));
       const who = mkIntroEl('div', 'intro-who');
       who.appendChild(mkIntroEl('div', 'intro-name', p.name));
-      who.appendChild(mkIntroEl('div', 'intro-tagline', avatarById(p.avatar).tagline || ''));
+      who.appendChild(mkIntroEl('div', 'intro-tagline', avatarById(p.avatar, p.color).tagline || ''));
       card.appendChild(who);
       grid.appendChild(card);
     }
@@ -3966,7 +3992,7 @@ function renderStage(el, s, c) {
     const face = document.createElement('div');
     face.className = 'stage-face';
     if (latest && latest.from === p.id) face.classList.add('speaking');
-    face.appendChild(makeAvatarCanvas(avatarById(p.avatar).rows, 2));
+    face.appendChild(makeAvatarCanvas(avatarById(p.avatar, p.color).rows, 2));
     const nm = document.createElement('div');
     nm.className = 'stage-name';
     nm.textContent = p.name;
@@ -3983,7 +4009,7 @@ function renderStage(el, s, c) {
     if (sp) {
       const av = document.createElement('div');
       av.className = 'speech-avatar';
-      av.appendChild(makeAvatarCanvas(avatarById(sp.avatar).rows, 3));
+      av.appendChild(makeAvatarCanvas(avatarById(sp.avatar, sp.color).rows, 3));
       speech.appendChild(av);
     }
     const body = document.createElement('div');
@@ -4058,7 +4084,7 @@ function renderChatLog(el, chat, players) {
     if (sp) {
       const av = document.createElement('div');
       av.className = 'chat-avatar';
-      av.appendChild(makeAvatarCanvas(avatarById(sp.avatar).rows, 1));
+      av.appendChild(makeAvatarCanvas(avatarById(sp.avatar, sp.color).rows, 1));
       row.appendChild(av);
     }
     const body = document.createElement('div');
@@ -4087,7 +4113,7 @@ function renderSuspectGrid(el, s, opts) {
     if (opts.selected === p.id) card.classList.add('selected');
     card.dataset.id = p.id;
 
-    card.appendChild(makeAvatarCanvas(avatarById(p.avatar).rows, 2));
+    card.appendChild(makeAvatarCanvas(avatarById(p.avatar, p.color).rows, 2));
 
     const nm = document.createElement('div');
     nm.className = 'suspect-name';
@@ -4165,7 +4191,7 @@ function renderVerdictPanel(el, s, c) {
   reveal.className = 'verdict-reveal';
   const av = document.createElement('div');
   av.className = 'verdict-avatar';
-  if (murderer) av.appendChild(makeAvatarCanvas(avatarById(murderer.avatar).rows, 2));
+  if (murderer) av.appendChild(makeAvatarCanvas(avatarById(murderer.avatar, murderer.color).rows, 2));
   reveal.appendChild(av);
   const who = document.createElement('div');
   who.className = 'verdict-who';
@@ -4261,7 +4287,7 @@ function renderBoardTV(el, s, c) {
     row.className = 'board-row';
     const av = document.createElement('div');
     av.className = 'board-avatar';
-    av.appendChild(makeAvatarCanvas(avatarById(p.avatar).rows, 1));
+    av.appendChild(makeAvatarCanvas(avatarById(p.avatar, p.color).rows, 1));
     row.appendChild(av);
     const nm = document.createElement('div');
     nm.className = 'board-name';
@@ -5003,10 +5029,9 @@ const ROOM_STYLE = {
   sunroom:        { floor: '#1f201a', alt: '#2a2b22', wall: '#171810', rug: '#55554a', rugIn: '#2e2e26' },
 };
 
-function drawRoomInterior(ctx, r, cellX, cellY) {
+function drawRoomInterior(ctx, r, cell) {
   const st = ROOM_STYLE[r.id] || ROOM_STYLE.study;
-  const ox = r.x * cellX, oy = r.y * cellY, rw = r.w * cellX, rh = r.h * cellY;
-  const cell = cellY; // furniture sizes stay height-based
+  const ox = r.x * cell, oy = r.y * cell, rw = r.w * cell, rh = r.h * cell;
   const cx = ox + rw / 2, cy = oy + rh / 2;
   const wallH = Math.max(8, Math.round(cell * 0.38));
   const W = 4; // stone wall thickness on the sides and bottom
@@ -5014,19 +5039,24 @@ function drawRoomInterior(ctx, r, cellX, cellY) {
   ctx.fillStyle = st.floor; ctx.fillRect(ox, oy, rw, rh);
   ctx.fillStyle = st.alt;
   for (let ty = 0; ty < r.h; ty++) for (let tx = 0; tx < r.w; tx++) {
-    if ((tx + ty) % 2) ctx.fillRect(ox + tx * cellX, oy + ty * cellY, cellX, cellY);
+    if ((tx + ty) % 2) ctx.fillRect(ox + tx * cell, oy + ty * cell, cell, cell);
   }
-  // rug under the furniture
+  // rug: double border, fringe at the ends
   const rugX = ox + W + rw * 0.08, rugY = oy + wallH + 5, rugW = rw - 2 * W - rw * 0.16, rugH = rh - wallH - 15;
   if (rugH > 8) {
     ctx.fillStyle = st.rug; ctx.fillRect(rugX, rugY, rugW, rugH);
     ctx.fillStyle = st.rugIn; ctx.fillRect(rugX + 2, rugY + 2, rugW - 4, rugH - 4);
-    ctx.fillStyle = st.rug; ctx.strokeRect(rugX + 1.5, rugY + 1.5, rugW - 3, rugH - 3);
+    ctx.fillStyle = st.rug; ctx.strokeRect(rugX + 5.5, rugY + 5.5, rugW - 11, rugH - 11);
+    ctx.fillStyle = st.rug;
+    for (let fx = rugX + 4; fx < rugX + rugW - 2; fx += 8) { ctx.fillRect(fx, rugY - 1, 2, 2); ctx.fillRect(fx, rugY + rugH - 1, 2, 2); }
   }
-  // walls: top band with brick ticks, stone sides and bottom
+  // walls: top band with brick ticks + wallpaper stripes, stone sides/bottom
   ctx.fillStyle = st.wall; ctx.fillRect(ox, oy, rw, wallH);
+  ctx.fillStyle = 'rgba(255,255,255,0.04)';
+  for (let sx = ox + 12; sx < ox + rw; sx += 24) ctx.fillRect(sx, oy + 2, 6, wallH - 3);
   ctx.fillStyle = '#0a0a0d';
   for (let bx = ox + 8; bx < ox + rw; bx += 8) ctx.fillRect(bx, oy, 1, wallH);
+  ctx.fillStyle = '#77777f'; ctx.fillRect(ox, oy, rw, 1); // crown moulding
   ctx.fillStyle = '#55555f'; ctx.fillRect(ox, oy + wallH, rw, 1);
   ctx.fillStyle = '#26262e';
   ctx.fillRect(ox, oy, W, rh); ctx.fillRect(ox + rw - W, oy, W, rh);
@@ -5039,20 +5069,20 @@ function drawRoomInterior(ctx, r, cellX, cellY) {
     'dining-room': 'DINING', sunroom: 'SUNROOM' };
   const label = SHORT[r.id] || r.id.toUpperCase();
   // doorway on the wall edge the entry tile touches
-  const doorWx = cellX * 0.8, doorHy = cellY * 0.8;
+  const doorWx = cell * 0.8, doorHy = cell * 0.8;
   ctx.fillStyle = '#050506'; ctx.strokeStyle = '#8a8a8a';
   if (r.entry.y === r.y) { // top edge
-    ctx.fillRect(r.entry.x * cellX + (cellX - doorWx) / 2, oy, doorWx, wallH + 3);
-    ctx.strokeRect(r.entry.x * cellX + (cellX - doorWx) / 2 + 0.5, oy + 0.5, doorWx - 1, wallH + 2);
+    ctx.fillRect(r.entry.x * cell + (cell - doorWx) / 2, oy, doorWx, wallH + 3);
+    ctx.strokeRect(r.entry.x * cell + (cell - doorWx) / 2 + 0.5, oy + 0.5, doorWx - 1, wallH + 2);
   } else if (r.entry.y === r.y + r.h - 1) { // bottom edge
-    ctx.fillRect(r.entry.x * cellX + (cellX - doorWx) / 2, oy + rh - wallH - 3, doorWx, wallH + 3);
-    ctx.strokeRect(r.entry.x * cellX + (cellX - doorWx) / 2 + 0.5, oy + rh - wallH - 2.5, doorWx - 1, wallH + 2);
+    ctx.fillRect(r.entry.x * cell + (cell - doorWx) / 2, oy + rh - wallH - 3, doorWx, wallH + 3);
+    ctx.strokeRect(r.entry.x * cell + (cell - doorWx) / 2 + 0.5, oy + rh - wallH - 2.5, doorWx - 1, wallH + 2);
   } else if (r.entry.x === r.x) { // left edge
-    ctx.fillRect(ox, r.entry.y * cellY + (cellY - doorHy) / 2, wallH + 3, doorHy);
-    ctx.strokeRect(ox + 0.5, r.entry.y * cellY + (cellY - doorHy) / 2 + 0.5, wallH + 2, doorHy - 1);
+    ctx.fillRect(ox, r.entry.y * cell + (cell - doorHy) / 2, wallH + 3, doorHy);
+    ctx.strokeRect(ox + 0.5, r.entry.y * cell + (cell - doorHy) / 2 + 0.5, wallH + 2, doorHy - 1);
   } else { // right edge
-    ctx.fillRect(ox + rw - wallH - 3, r.entry.y * cellY + (cellY - doorHy) / 2, wallH + 3, doorHy);
-    ctx.strokeRect(ox + rw - wallH - 2.5, r.entry.y * cellY + (cellY - doorHy) / 2 + 0.5, wallH + 2, doorHy - 1);
+    ctx.fillRect(ox + rw - wallH - 3, r.entry.y * cell + (cell - doorHy) / 2, wallH + 3, doorHy);
+    ctx.strokeRect(ox + rw - wallH - 2.5, r.entry.y * cell + (cell - doorHy) / 2 + 0.5, wallH + 2, doorHy - 1);
   }
   // --- furniture helpers ---
   const rect = (x, y, w, h, fill, stroke) => {
@@ -5060,7 +5090,6 @@ function drawRoomInterior(ctx, r, cellX, cellY) {
     if (stroke) { ctx.strokeStyle = stroke; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); }
   };
   const books = (x, y, w, h) => {
-    // a wall of shelves: spines on every shelf row, not just the base
     rect(x, y, w, h, '#121216', '#55555f');
     const cols = ['#7a1518', '#55555f', '#b82830', '#3a3a42'];
     for (let sy = y + 3; sy + 8 < y + h; sy += 12) {
@@ -5080,13 +5109,32 @@ function drawRoomInterior(ctx, r, cellX, cellY) {
       ctx.lineTo(x + s * 0.45 - (3 - i) * s * 0.3, y - s * 0.8); ctx.closePath(); ctx.fill();
     }
   };
-  const chair = (x, y, s) => { rect(x - s / 2, y - s / 2, s, s, '#1a1a20', '#55555f'); ctx.fillStyle = '#7a1518'; ctx.fillRect(x - 1, y - 1, 2, 2); };
-  const armchair = (x, y, s) => {
-    rect(x - s / 2, y - s / 2 - 2, s, s + 2, '#1a1a20', '#77777f');
-    ctx.fillStyle = '#7a1518'; ctx.fillRect(x - s / 4, y - 2, s / 2, s / 2);
-    ctx.fillStyle = '#55555f'; ctx.fillRect(x - s / 2, y - s / 2 - 2, 2, s + 2); ctx.fillRect(x + s / 2 - 2, y - s / 2 - 2, 2, s + 2);
+  const chair = (x, y, s) => { // y = seat centre
+    rect(x - s / 2, y - s * 0.62, s, s * 0.4, '#1a1a20', '#77777f');
+    ctx.fillStyle = '#7a1518'; ctx.fillRect(x - s * 0.28, y - s * 0.58, s * 0.56, s * 0.26);
+    rect(x - s / 2, y - s * 0.24, s, s * 0.3, '#1a1a20', '#55555f');
+    ctx.fillStyle = '#0a0a0d'; ctx.fillRect(x - s / 2 + 1, y + s * 0.06, 2, s * 0.34); ctx.fillRect(x + s / 2 - 3, y + s * 0.06, 2, s * 0.34);
+  };
+  const armchair = (x, y, s) => { // y = seat centre
+    rect(x - s / 2, y - s * 0.72, s, s * 0.5, '#1a1a20', '#77777f');
+    ctx.fillStyle = '#7a1518'; ctx.fillRect(x - s * 0.3, y - s * 0.68, s * 0.6, s * 0.36);
+    rect(x - s / 2, y - s * 0.3, s, s * 0.34, '#1a1a20', '#55555f');
+    ctx.fillStyle = '#3a3a42'; ctx.fillRect(x - s / 2, y - s * 0.46, s * 0.18, s * 0.46); ctx.fillRect(x + s / 2 - s * 0.18, y - s * 0.46, s * 0.18, s * 0.46);
+    ctx.fillStyle = '#0a0a0d'; ctx.fillRect(x - s / 2 + 1, y + s * 0.04, 2, s * 0.34); ctx.fillRect(x + s / 2 - 3, y + s * 0.04, 2, s * 0.34);
+  };
+  const bench = (x, y, w) => {
+    rect(x - w / 2, y, w, 6, '#1a1a20', '#77777f');
+    ctx.fillStyle = '#7a1518'; ctx.fillRect(x - w / 2 + 2, y + 1, w - 4, 3);
+    ctx.fillStyle = '#0a0a0d'; ctx.fillRect(x - w / 2 + 2, y + 6, 2, 5); ctx.fillRect(x + w / 2 - 4, y + 6, 2, 5);
+  };
+  const settee = (x, y, w) => {
+    rect(x - w / 2, y - 10, w, 8, '#1a1a20', '#77777f');
+    ctx.fillStyle = '#7a1518'; ctx.fillRect(x - w / 2 + 3, y - 8, w / 2 - 5, 5); ctx.fillRect(x + 2, y - 8, w / 2 - 5, 5);
+    rect(x - w / 2, y - 2, w, 6, '#1a1a20', '#55555f');
+    ctx.fillStyle = '#3a3a42'; ctx.fillRect(x - w / 2, y - 8, 4, 10); ctx.fillRect(x + w / 2 - 4, y - 8, 4, 10);
   };
   const sconce = (x, y) => {
+    ctx.fillStyle = 'rgba(242,200,75,0.10)'; ctx.fillRect(x - 5, y - 4, 11, 12);
     ctx.fillStyle = '#77777f'; ctx.fillRect(x, y, 1, 5);
     ctx.fillStyle = '#f2c84b'; ctx.fillRect(x - 1, y - 2, 3, 2);
     ctx.fillStyle = '#e05a4a'; ctx.fillRect(x, y - 3, 1, 1);
@@ -5103,75 +5151,138 @@ function drawRoomInterior(ctx, r, cellX, cellY) {
     ctx.fillRect(x - 7, yTop + 7, 15, 1);
     for (const dx of [-6, -2, 2, 6]) { ctx.fillStyle = '#8a8a8a'; ctx.fillRect(x + dx, yTop + 4, 1, 4); ctx.fillStyle = '#f2c84b'; ctx.fillRect(x + dx - 1, yTop + 2, 3, 2); }
   };
-  const fireplace = (x, y, w, h) => {
-    rect(x, y, w, h, '#2c2c34', '#77777f');
-    ctx.fillStyle = '#050506'; ctx.fillRect(x + 3, y + 3, w - 6, h - 4);
-    ctx.fillStyle = '#7a1518'; ctx.fillRect(x + w / 2 - 3, y + h - 5, 6, 3);
-    ctx.fillStyle = '#e05a4a'; ctx.fillRect(x + w / 2 - 2, y + h - 8, 4, 3);
-    ctx.fillStyle = '#f2c84b'; ctx.fillRect(x + w / 2 - 1, y + h - 10, 2, 2);
-    ctx.fillStyle = '#55555f'; ctx.fillRect(x - 1, y - 1, w + 2, 2); // mantel
+  const fireplace = (x, y, w, h) => { // y = top of the mantel shelf
+    rect(x - 2, y, w + 4, 3, '#55555f');
+    rect(x, y + 3, w, h - 3, '#2c2c34', '#77777f');
+    ctx.fillStyle = '#0a0a0d'; ctx.fillRect(x + 3, y + 5, w - 6, h - 7);
+    ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x + 4, y + h - 6, w - 8, 2);
+    ctx.fillStyle = '#7a1518'; ctx.fillRect(x + w / 2 - 4, y + h - 7, 8, 4);
+    ctx.fillStyle = '#e05a4a'; ctx.fillRect(x + w / 2 - 3, y + h - 11, 6, 4);
+    ctx.fillStyle = '#f2c84b'; ctx.fillRect(x + w / 2 - 1, y + h - 14, 3, 3);
+    ctx.fillStyle = '#8a8a8a'; ctx.fillRect(x + 2, y + h - 4, 1, 2); ctx.fillRect(x + w - 3, y + h - 4, 1, 2);
   };
-  const statue = (x, y, s) => {
-    ctx.fillStyle = '#3a3a42'; ctx.fillRect(x - s / 2, y - s * 0.28, s, s * 0.28);
-    ctx.fillStyle = '#8a8a8a'; ctx.fillRect(x - s * 0.28, y - s * 0.95, s * 0.56, s * 0.68);
+  const statue = (x, y, s) => { // y = base bottom
+    rect(x - s * 0.34, y - s * 0.16, s * 0.68, s * 0.16, '#3a3a42', '#77777f');
+    rect(x - s * 0.44, y - s * 0.07, s * 0.88, s * 0.07, '#26262e');
+    rect(x - s * 0.24, y - s * 0.86, s * 0.48, s * 0.7, '#8a8a8a', '#55555f');
+    rect(x - s * 0.31, y - s * 0.86, s * 0.62, s * 0.12, '#9a9aa2');
+    ctx.fillStyle = '#55555f'; ctx.fillRect(x - s * 0.42, y - s * 0.78, 2, s * 0.42); ctx.fillRect(x + s * 0.42 - 2, y - s * 0.78, 2, s * 0.42);
     ctx.fillStyle = '#d6d6da'; ctx.fillRect(x - 2, y - s - 4, 4, 4);
-    ctx.fillStyle = '#55555f'; ctx.fillRect(x - s * 0.42, y - s * 0.8, 2, s * 0.4); ctx.fillRect(x + s * 0.42 - 2, y - s * 0.8, 2, s * 0.4);
   };
   const portrait = (x, y, w, h) => {
     rect(x, y, w, h, '#121216', '#8a8a8a');
-    ctx.fillStyle = '#d6d6da'; ctx.fillRect(x + w / 2 - 1, y + 3, 3, 3);
-    ctx.fillStyle = '#3a3a42'; ctx.fillRect(x + 2, y + h - 5, w - 4, 4);
+    rect(x + 2, y + 2, w - 4, h - 4, '#1d1d22');
+    ctx.fillStyle = '#3a3a42'; ctx.fillRect(x + w / 2 - 2, y + 3, 4, 2);
+    ctx.fillStyle = '#d6d6da'; ctx.fillRect(x + w / 2 - 2, y + 5, 4, 4);
+    ctx.fillStyle = (x % 2) ? '#7a1518' : '#3a3a42'; ctx.fillRect(x + 3, y + h - 7, w - 6, 5);
+  };
+  const tableLamp = (x, y) => {
+    ctx.fillStyle = 'rgba(242,200,75,0.12)'; ctx.fillRect(x - 7, y - 16, 14, 14);
+    ctx.fillStyle = '#55555f'; ctx.fillRect(x - 3, y - 2, 6, 2); ctx.fillRect(x, y - 9, 1, 7);
+    ctx.fillStyle = '#f2c84b'; ctx.fillRect(x - 4, y - 14, 8, 4);
+  };
+  const globe = (x, y) => {
+    ctx.fillStyle = '#55555f'; ctx.fillRect(x - 1, y - 6, 2, 6); ctx.fillRect(x - 4, y - 1, 8, 1);
+    ctx.beginPath(); ctx.arc(x, y - 11, 6, 0, Math.PI * 2); ctx.fillStyle = '#7a1518'; ctx.fill(); ctx.strokeStyle = '#8a8a8a'; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, y - 17); ctx.lineTo(x, y - 5); ctx.stroke();
+  };
+  const barrel = (x, y, s) => {
+    rect(x - s / 2, y - s, s, s, '#2c241a', '#55555f');
+    ctx.fillStyle = '#77777f'; ctx.fillRect(x - s / 2, y - s * 0.68, s, 1); ctx.fillRect(x - s / 2, y - s * 0.32, s, 1);
+  };
+  const sack = (x, y, s) => {
+    rect(x - s / 2, y - s, s, s, '#3a3a42', '#77777f');
+    ctx.fillStyle = '#55555f'; ctx.fillRect(x - 2, y - s, 4, 2);
+  };
+  const vine = (x, y, h) => {
+    ctx.fillStyle = '#55555f'; ctx.fillRect(x, y, 1, h);
+    ctx.fillStyle = '#3f7a3a';
+    for (let i = 0; i * 9 < h; i++) { ctx.fillRect(x - 3, y + 3 + i * 9, 3, 4); ctx.fillRect(x + 1, y + 7 + i * 9, 3, 4); }
   };
   const fountain = (x, y) => {
-    ctx.fillStyle = '#3a3a42'; ctx.fillRect(x - 8, y, 16, 5);
-    ctx.fillStyle = '#8a8a8a'; ctx.fillRect(x - 6, y + 1, 12, 2);
-    ctx.fillStyle = '#55555f'; ctx.fillRect(x - 1, y - 8, 2, 8); ctx.fillRect(x - 3, y - 10, 6, 2);
-    ctx.fillStyle = '#d6d6da'; ctx.fillRect(x - 1, y - 12, 2, 2);
+    rect(x - 11, y, 22, 6, '#3a3a42', '#77777f');
+    ctx.fillStyle = '#8a8a8a'; ctx.fillRect(x - 9, y + 1, 18, 2);
+    rect(x - 7, y - 8, 14, 4, '#3a3a42', '#77777f');
+    ctx.fillStyle = '#8a8a8a'; ctx.fillRect(x - 5, y - 7, 10, 1);
+    ctx.fillStyle = '#55555f'; ctx.fillRect(x - 1, y - 15, 2, 7); ctx.fillRect(x - 3, y - 17, 6, 2);
+    ctx.fillStyle = '#d6d6da'; ctx.fillRect(x - 1, y - 20, 2, 3);
+  };
+  const teaTable = (x, y) => {
+    ctx.beginPath(); ctx.arc(x, y, cell * 0.3, 0, Math.PI * 2); ctx.fillStyle = '#1a1a20'; ctx.fill(); ctx.strokeStyle = '#77777f'; ctx.stroke();
+    rect(x - 3, y - 2, 6, 4, '#8a8a8a', '#55555f'); ctx.fillStyle = '#f2c84b'; ctx.fillRect(x + 4, y - 2, 2, 2);
+  };
+  const wineRack = (x, y, w, h) => {
+    rect(x, y, w, h, '#121216', '#55555f');
+    for (let ry = y + 3; ry + 6 < y + h; ry += 8) {
+      for (let bx = x + 2; bx < x + w - 3; bx += 4) {
+        ctx.fillStyle = (bx % 8) ? '#7a1518' : '#55555f'; ctx.fillRect(bx, ry, 3, 5);
+      }
+      ctx.fillStyle = '#55555f'; ctx.fillRect(x + 1, ry + 6, w - 2, 1);
+    }
   };
   const fy = oy + wallH; // floor top
   switch (r.id) {
     case 'study':
-      books(ox + W + 1, fy + 2, rw * 0.26, rh - wallH - 14);
-      books(ox + rw - W - rw * 0.26 - 1, fy + 2, rw * 0.26, rh - wallH - 14);
-      fireplace(cx - rw * 0.17, oy + wallH - 2, rw * 0.34, 12);
-      rect(cx - rw * 0.18, fy + rh * 0.44, rw * 0.36, 8, '#1a1a20', '#77777f');
-      ctx.fillStyle = '#d6d6da'; ctx.fillRect(cx - rw * 0.06, fy + rh * 0.44 - 4, 5, 4);
-      armchair(cx - rw * 0.3, fy + rh * 0.7, cell * 0.55); armchair(cx + rw * 0.3, fy + rh * 0.7, cell * 0.55);
+      books(ox + W + 1, fy + 2, rw * 0.24, rh - wallH - 14);
+      books(ox + rw - W - rw * 0.24 - 1, fy + 2, rw * 0.24, rh - wallH - 14);
+      fireplace(cx - rw * 0.16, oy + wallH - 4, rw * 0.32, 18);
+      portrait(cx - rw * 0.16, oy + 3, 12, 16); portrait(cx + rw * 0.16 - 12, oy + 3, 12, 16);
+      rect(cx - rw * 0.2, fy + rh * 0.42, rw * 0.4, 10, '#1a1a20', '#77777f');
+      ctx.fillStyle = '#d6d6da'; ctx.fillRect(cx - rw * 0.07, fy + rh * 0.42 - 4, 7, 4);
+      ctx.fillStyle = '#0a0a0d'; ctx.fillRect(cx + rw * 0.08, fy + rh * 0.42 - 3, 3, 3);
+      tableLamp(cx - rw * 0.16, fy + rh * 0.42);
+      globe(cx + rw * 0.3, fy + rh * 0.55);
+      armchair(cx - rw * 0.3, fy + rh * 0.74, cell * 0.55); armchair(cx + rw * 0.3, fy + rh * 0.74, cell * 0.55);
       sconce(ox + W + 2, fy + 3); sconce(ox + rw - W - 3, fy + 3);
       break;
     case 'library':
-      books(ox + W + 1, fy + 2, rw - 2 * W - 2, rh * 0.38);
-      books(ox + W + 1, fy + rh * 0.48, rw * 0.42, rh * 0.38);
-      rect(cx - rw * 0.16, fy + rh * 0.6, rw * 0.32, 6, '#1a1a20', '#55555f');
-      armchair(cx + rw * 0.28, fy + rh * 0.68, cell * 0.6);
-      portrait(ox + rw - W - 12, fy + rh * 0.5, 10, 14);
-      sconce(ox + W + 2, fy + 3); sconce(ox + rw - W - 3, fy + 3);
+      books(ox + W + 1, fy + 2, rw - 2 * W - 2, 34);
+      books(ox + W + 1, fy + 48, rw * 0.3, rh - wallH - 52);
+      rect(cx - rw * 0.22, cy + 4, rw * 0.44, 8, '#1a1a20', '#77777f');
+      ctx.fillStyle = '#d6d6da'; ctx.fillRect(cx - 6, cy, 12, 4);
+      tableLamp(cx - rw * 0.18, cy + 4);
+      armchair(ox + W + cell * 0.42, cy + 8, cell * 0.5); armchair(ox + rw - W - cell * 0.42, cy + 8, cell * 0.5);
+      portrait(ox + rw - W - 14, oy + 4, 10, 14);
+      sconce(ox + W + 2, fy + 2); sconce(ox + rw - W - 3, fy + 2);
       break;
     case 'pantry':
       for (const side of [0, 1]) {
-        const sx = side ? ox + rw - W - cellX * 0.7 : ox + W + 1;
-        rect(sx, fy + 2, cellX * 0.7, rh - wallH - 10, '#141418', '#55555f');
+        const sx = side ? ox + rw - W - cell * 0.7 : ox + W + 1;
+        rect(sx, fy + 2, cell * 0.7, rh - wallH - 10, '#141418', '#55555f');
         for (let jy = fy + 6; jy < oy + rh - 10; jy += 10) {
           ctx.fillStyle = '#77777f'; ctx.fillRect(sx + 3, jy, 5, 6);
           ctx.fillStyle = '#b82830'; ctx.fillRect(sx + 3, jy + 3, 5, 1);
         }
       }
-      rect(cx - rw * 0.2, oy + rh - 12, rw * 0.4, 8, '#1a1a20', '#55555f');
+      rect(cx - rw * 0.22, fy + rh * 0.34, rw * 0.44, 8, '#1a1a20', '#77777f');
+      for (const dx of [-0.12, 0, 0.12]) { ctx.fillStyle = '#77777f'; ctx.fillRect(cx + dx * rw - 2, fy + rh * 0.34 - 6, 5, 6); ctx.fillStyle = '#b82830'; ctx.fillRect(cx + dx * rw - 2, fy + rh * 0.34 - 3, 5, 1); }
+      sack(cx - rw * 0.3, fy + rh * 0.58, 13); sack(cx + rw * 0.3, fy + rh * 0.58, 13);
+      barrel(ox + W + cell * 0.32, oy + rh - 14, 16); barrel(ox + rw - W - cell * 0.32, oy + rh - 14, 16);
+      vine(cx, oy + wallH, 20);
       sconce(cx, fy + 2);
       break;
     case 'card-room':
       chandelier(cx, oy);
-      portrait(ox + W + 1, fy + rh * 0.35, 9, 12); portrait(ox + rw - W - 10, fy + rh * 0.35, 9, 12);
+      portrait(ox + W + 1, fy + rh * 0.28, 9, 12); portrait(ox + rw - W - 10, fy + rh * 0.28, 9, 12);
       rect(cx - rw * 0.32, cy - rh * 0.12, rw * 0.64, rh * 0.26, '#1a1a20', '#77777f');
       ctx.fillStyle = '#7a1518'; ctx.fillRect(cx - rw * 0.28, cy - rh * 0.09, rw * 0.56, rh * 0.2);
       chair(cx - rw * 0.32, cy - rh * 0.3, cell * 0.5); chair(cx + rw * 0.32, cy - rh * 0.3, cell * 0.5);
       chair(cx - rw * 0.32, cy + rh * 0.22, cell * 0.5); chair(cx + rw * 0.32, cy + rh * 0.22, cell * 0.5);
       ctx.fillStyle = '#f2f2f5'; ctx.fillRect(cx - 2, cy - 2, 4, 4);
+      for (const dx of [-0.16, 0.16]) for (let k = 0; k < 3; k++) {
+        ctx.fillStyle = ['#b82830', '#f2f2f5', '#77777f'][k]; ctx.fillRect(cx + dx * rw - 2, cy + k * 2 - 2, 4, 2);
+      }
+      rect(ox + W + 2, fy + rh * 0.62, 16, 5, '#1a1a20', '#55555f');
+      tableLamp(ox + W + 10, fy + rh * 0.62);
       break;
     case 'billiard-room':
-      ctx.fillStyle = '#55555f'; ctx.fillRect(ox + W + 1, fy + rh * 0.28, 3, rh * 0.4);
-      ctx.fillStyle = '#d6d6da';
-      for (let i = 0; i < 4; i++) ctx.fillRect(ox + W + 1, fy + rh * 0.3 + i * 9, 8, 1);
+      for (const side of [0, 1]) {
+        const rx = side ? ox + rw - W - 5 : ox + W + 1;
+        ctx.fillStyle = '#55555f'; ctx.fillRect(rx, fy + rh * 0.28, 3, rh * 0.4);
+        ctx.fillStyle = '#d6d6da';
+        for (let i = 0; i < 4; i++) ctx.fillRect(side ? rx - 7 : rx + 1, fy + rh * 0.3 + i * 9, 8, 1);
+      }
+      portrait(ox + W + 8, oy + 4, 12, 16); portrait(ox + rw - W - 20, oy + 4, 12, 16);
       sconce(ox + rw - W - 3, fy + 3); sconce(ox + W + 2, fy + 3);
       rect(cx - rw * 0.36, cy - rh * 0.2, rw * 0.72, rh * 0.4, '#141418', '#77777f');
       ctx.fillStyle = '#7a1518'; ctx.fillRect(cx - rw * 0.32, cy - rh * 0.16, rw * 0.64, rh * 0.32);
@@ -5179,10 +5290,13 @@ function drawRoomInterior(ctx, r, cellX, cellY) {
         ctx.fillStyle = '#0a0a0d'; ctx.fillRect(cx + dx * rw * 0.32 - 2, cy + dy * rh * 0.16 - 2, 4, 4);
       }
       ctx.fillStyle = '#f2f2f5'; ctx.fillRect(cx - 2, cy - 2, 4, 4);
+      ctx.fillStyle = '#b82830'; ctx.fillRect(cx + rw * 0.12, cy - 2, 4, 4);
+      ctx.fillStyle = '#d6d6da'; ctx.fillRect(cx - rw * 0.1, cy - 2, 4, 4);
       ctx.fillStyle = '#d6d6da'; ctx.fillRect(cx + rw * 0.1, cy - rh * 0.05, 8, 2);
+      armchair(ox + rw - W - cell * 0.3, fy + rh * 0.74, cell * 0.5);
       break;
     case 'conservatory': {
-      const baseY = oy + rh * 0.42, rad = Math.min(rw, rh) * 0.42; // dome fits the short axis
+      const baseY = oy + rh * 0.42, rad = Math.min(rw, rh) * 0.42;
       ctx.beginPath(); ctx.arc(cx, baseY, rad, Math.PI, 0);
       ctx.fillStyle = 'rgba(200,210,220,0.12)'; ctx.fill();
       ctx.strokeStyle = '#8a8a8a'; ctx.lineWidth = 1;
@@ -5192,30 +5306,45 @@ function drawRoomInterior(ctx, r, cellX, cellY) {
       }
       ctx.beginPath(); ctx.moveTo(cx - rad, oy + wallH + 4); ctx.lineTo(cx + rad, oy + wallH + 4); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(cx - rad, baseY); ctx.lineTo(cx + rad, baseY); ctx.stroke();
-      plant(ox + W + cellX * 0.45, oy + rh - 8, cell * 0.7); plant(ox + rw - W - cellX * 0.45, oy + rh - 8, cell * 0.7);
-      plant(ox + W + cellX * 0.45, fy + rh * 0.55, cell * 0.55); plant(ox + rw - W - cellX * 0.45, fy + rh * 0.55, cell * 0.55);
-      fountain(cx, cy + rh * 0.14);
+      vine(cx - rad * 0.6, baseY, 20); vine(cx + rad * 0.6, baseY, 20);
+      rect(ox + W + 1, fy + rh * 0.3, 10, rh * 0.42, '#1a1a20', '#55555f');
+      rect(ox + rw - W - 11, fy + rh * 0.3, 10, rh * 0.42, '#1a1a20', '#55555f');
+      plant(ox + W + 6, fy + rh * 0.32, cell * 0.55); plant(ox + rw - W - 6, fy + rh * 0.32, cell * 0.55);
+      plant(ox + W + 6, fy + rh * 0.62, cell * 0.55); plant(ox + rw - W - 6, fy + rh * 0.62, cell * 0.55);
+      plant(ox + W + cell * 0.4, oy + rh - 8, cell * 0.7); plant(ox + rw - W - cell * 0.4, oy + rh - 8, cell * 0.7);
+      fountain(cx, cy + rh * 0.12);
+      bench(cx, oy + rh - 26, rw * 0.4);
+      teaTable(ox + W + cell * 0.4, cy);
       break; }
     case 'hall':
       ctx.fillStyle = '#7a1518'; ctx.fillRect(cx - rw * 0.16, fy + 2, rw * 0.32, rh - wallH - 12);
       ctx.fillStyle = '#b82830'; ctx.fillRect(cx - rw * 0.16 + 2, fy + 4, rw * 0.32 - 4, rh - wallH - 16);
       ctx.fillStyle = '#7a1518';
       for (let sy = fy + 12; sy < oy + rh - 12; sy += 9) ctx.fillRect(cx - rw * 0.16 + 2, sy, rw * 0.32 - 4, 1);
-      statue(ox + rw * 0.22, oy + rh * 0.62, cell * 0.8); statue(ox + rw * 0.78, oy + rh * 0.62, cell * 0.8);
+      statue(ox + rw * 0.22, oy + rh * 0.62, cell * 0.85); statue(ox + rw * 0.78, oy + rh * 0.62, cell * 0.85);
+      chandelier(cx, oy);
+      portrait(ox + W + 10, oy + 4, 12, 16); portrait(ox + rw - W - 22, oy + 4, 12, 16);
       rect(ox + W + 1, fy + 2, 10, rh - wallH - 14, '#141418', '#55555f');
       ctx.fillStyle = '#d6d6da'; ctx.fillRect(ox + W + 4, fy + 6, 4, 6);
+      ctx.fillStyle = '#55555f'; ctx.fillRect(ox + W + 5, fy + 14, 1, rh - wallH - 26);
       candelabra(ox + rw * 0.22, fy + 4); candelabra(ox + rw * 0.78, fy + 4);
+      bench(cx, oy + rh - 26, rw * 0.3);
       break;
     case 'dining-room':
       rect(cx - rw * 0.3, fy + 2, rw * 0.6, 6, '#1a1a20', '#55555f');
+      for (const dx of [-0.2, 0, 0.2]) { ctx.fillStyle = '#8a8a8a'; ctx.fillRect(cx + dx * rw, fy - 2, 1, 2); ctx.fillStyle = '#f2c84b'; ctx.fillRect(cx + dx * rw - 1, fy - 4, 3, 2); }
+      chandelier(cx, oy);
       rect(cx - rw * 0.36, cy - rh * 0.14, rw * 0.72, rh * 0.28, '#1a1a20', '#77777f');
       ctx.fillStyle = '#f2f2f5';
       for (let i = -1; i <= 1; i++) { ctx.fillRect(cx + i * rw * 0.22 - 3, cy - rh * 0.05, 6, 3); ctx.fillRect(cx + i * rw * 0.22 - 3, cy + rh * 0.06, 6, 3); }
+      ctx.fillStyle = '#8a8a8a';
+      for (let i = -1; i <= 1; i++) { ctx.fillRect(cx + i * rw * 0.22, cy - rh * 0.1, 1, 3); ctx.fillRect(cx + i * rw * 0.22, cy + rh * 0.1, 1, 3); }
       candelabra(cx, cy - 3);
       for (const dx of [-0.36, 0, 0.36]) {
         chair(cx + dx * rw, cy - rh * 0.3, cell * 0.5);
         chair(cx + dx * rw, cy + rh * 0.3, cell * 0.5);
       }
+      wineRack(ox + rw - W - 12, fy + rh * 0.3, 10, rh * 0.4);
       sconce(ox + W + 2, fy + 3); sconce(ox + rw - W - 3, fy + 3);
       break;
     case 'sunroom':
@@ -5223,11 +5352,13 @@ function drawRoomInterior(ctx, r, cellX, cellY) {
       ctx.strokeRect(ox + W + 2, oy + 1, rw - 2 * W - 4, wallH - 1);
       ctx.beginPath(); ctx.moveTo(cx, oy + 1); ctx.lineTo(cx, oy + wallH); ctx.moveTo(ox + W + 2, oy + wallH / 2); ctx.lineTo(ox + rw - W - 2, oy + wallH / 2); ctx.stroke();
       ctx.fillStyle = 'rgba(235,235,242,0.25)'; ctx.fillRect(ox + W + 4, oy + 2, rw - 2 * W - 8, wallH - 3);
-      plant(ox + W + cellX * 0.45, oy + rh - 8, cell * 0.7); plant(ox + rw - W - cellX * 0.45, oy + rh - 8, cell * 0.7);
-      ctx.beginPath(); ctx.arc(cx, cy, cell * 0.32, 0, Math.PI * 2);
-      ctx.fillStyle = '#1a1a20'; ctx.fill(); ctx.strokeStyle = '#77777f'; ctx.stroke();
-      plant(cx, cy - 4, cell * 0.4);
-      armchair(ox + W + cellX * 0.5, cy, cell * 0.5); armchair(ox + rw - W - cellX * 0.5, cy, cell * 0.5);
+      rect(ox + W + 3, fy + 1, rw * 0.3, 5, '#1a1a20', '#55555f');
+      rect(ox + rw - W - 3 - rw * 0.3, fy + 1, rw * 0.3, 5, '#1a1a20', '#55555f');
+      plant(ox + W + 9, fy + 3, cell * 0.4); plant(ox + rw - W - 9, fy + 3, cell * 0.4);
+      teaTable(cx, cy);
+      armchair(ox + W + cell * 0.5, cy, cell * 0.5); armchair(ox + rw - W - cell * 0.5, cy, cell * 0.5);
+      plant(ox + W + cell * 0.4, oy + rh - 8, cell * 0.7); plant(ox + rw - W - cell * 0.4, oy + rh - 8, cell * 0.7);
+      settee(cx, oy + rh - 28, rw * 0.5);
       break;
   }
 
@@ -5248,6 +5379,7 @@ function drawRoomInterior(ctx, r, cellX, cellY) {
    the action glides between turns instead of cutting. Tokens walk
    along their path with stride-synced frames and a step bob. */
 const boardFx = {}; // playerId -> time a room-entry ring started
+const boardDiceFx = {}; // playerId -> time the dice started tumbling
 function drawBoard(cv, s, c, opts) {
   if (!cv || !s || !s.case) return;
   // Fill whatever box CSS gives the canvas: internal resolution tracks
@@ -5259,7 +5391,7 @@ function drawBoard(cv, s, c, opts) {
   boardLastDraw = { cv, s, c, opts: opts || {} };
   const ctx = cv.getContext('2d');
   const W = cv.width, H = cv.height;
-  const cellX = W / 11, cellY = H / 11;
+  const cell = W / 11;
   // The whole manor, always: the board is the screen. No camera
   // zoom into rooms — every room stays visible at all times.
   const curP = s.players[s.case.turn];
@@ -5284,14 +5416,14 @@ function drawBoard(cv, s, c, opts) {
     for (let x = 0; x < 11; x++) {
       if (boardRoomAt(x, y)) continue;
       ctx.fillStyle = (x + y) % 2 ? '#1c1c22' : '#22222a';
-      ctx.fillRect(x * cellX, y * cellY, cellX, cellY);
+      ctx.fillRect(x * cell, y * cell, cell, cell);
       ctx.strokeStyle = '#141418';
-      ctx.strokeRect(x * cellX + 0.5, y * cellY + 0.5, cellX - 1, cellY - 1);
+      ctx.strokeRect(x * cell + 0.5, y * cell + 0.5, cell - 1, cell - 1);
     }
   }
   // rooms: proper interiors — floors, walls, doors, furniture
   for (const r of BOARD_ROOMS) {
-    drawRoomInterior(ctx, r, cellX, cellY);
+    drawRoomInterior(ctx, r, cell, cell);
   }
   // reachable highlights for the player about to move
   const myTurn = opts.interactive && s.players[s.case.turn] &&
@@ -5304,7 +5436,7 @@ function drawBoard(cv, s, c, opts) {
     for (const k of reach.keys()) {
       const [x, y] = k.split(',').map(Number);
       ctx.fillStyle = 'rgba(214,58,63,' + pulse.toFixed(2) + ')';
-      ctx.fillRect(x * cellX + 3, y * cellY + 3, cellX - 6, cellY - 6);
+      ctx.fillRect(x * cell + 3, y * cell + 3, cell - 6, cell - 6);
     }
   }
   // tokens, animated along their path when a move lands
@@ -5345,12 +5477,12 @@ function drawBoard(cv, s, c, opts) {
     const sameTile = (byTile[tileKey(Math.round(disp.x), Math.round(disp.y))] || 0);
     byTile[tileKey(Math.round(disp.x), Math.round(disp.y))] = sameTile + 1;
     const ox = sameTile ? (sameTile - 1) * 8 - 4 : 0;
-    const av = avatarById(p.avatar);
-    const rows = moving && av.walk ? av.walk[strideFrac < 0.5 ? 0 : 1] : av.rows;
-    const scale = Math.max(1, Math.round(cellY / 20)); // sprite fills the tile height
+    const av = avatarById(p.avatar, p.color);
+    const rows = moving && av.walk ? av.walk[Math.min(3, Math.floor(strideFrac * 4))] : av.rows;
+    const scale = 2; // 28x40 sprite in a 62px cell: feet on the tile, head intact
     const w = rows[0].length * scale, h = rows.length * scale;
-    const px = (disp.x + 0.5) * cellX - w / 2 + ox;
-    const py = Math.max(0, (disp.y + 1) * cellY - h + 2 + bob); // top row: never clip the head
+    const px = (disp.x + 0.5) * cell - w / 2 + ox;
+    const py = Math.max(0, (disp.y + 1) * cell - h + 2 + bob); // top row: never clip the head
     ctx.save();
     if (p.eliminated) ctx.globalAlpha = 0.35;
     drawSprite(ctx, rows, px, py, scale);
@@ -5358,17 +5490,38 @@ function drawBoard(cv, s, c, opts) {
     if (s.players[s.case.turn] && s.players[s.case.turn].id === p.id && !p.eliminated) {
       ctx.strokeStyle = '#f2f2f5';
       ctx.lineWidth = 2;
-      ctx.strokeRect((disp.x + 0.5) * cellX - w / 2 - 2, (disp.y + 1) * cellY - h - 4, w + 4, h + 4);
+      ctx.strokeRect((disp.x + 0.5) * cell - w / 2 - 2, (disp.y + 1) * cell - h - 4, w + 4, h + 4);
     }
     if (p.eliminated) {
       ctx.strokeStyle = '#f2f2f5';
       ctx.lineWidth = 2;
-      const cx = (disp.x + 0.5) * cellX, cy = (disp.y + 1) * cellY - h / 2;
+      const cx = (disp.x + 0.5) * cell, cy = (disp.y + 1) * cell - h / 2;
       ctx.beginPath();
       ctx.moveTo(cx - 8, cy - 8); ctx.lineTo(cx + 8, cy + 8);
       ctx.moveTo(cx + 8, cy - 8); ctx.lineTo(cx - 8, cy + 8);
       ctx.stroke();
     }
+    // dice: tumbles above the rolling player's head, settles on the roll
+    if (s.players[s.case.turn] && s.players[s.case.turn].id === p.id && c.rolled && c.dice) {
+      if (!boardDiceFx[p.id]) boardDiceFx[p.id] = performance.now();
+      const age = performance.now() - boardDiceFx[p.id];
+      if (age < 1100) {
+        const face = age < 650 ? 1 + Math.floor(age / 90) % 6 : c.dice;
+        const dy = age < 650 ? Math.round(Math.sin(age / 90) * 2) : 0;
+        const size = Math.max(12, Math.round(cell * 0.4));
+        const dx = (disp.x + 0.5) * cell - size / 2, dyy = Math.max(2, py - size - 8 + dy);
+        ctx.save();
+        if (age > 950) ctx.globalAlpha = 1 - (age - 950) / 150;
+        ctx.fillStyle = '#f2f2f5'; ctx.fillRect(dx, dyy, size, size);
+        ctx.strokeStyle = '#0a0a0d'; ctx.lineWidth = 2; ctx.strokeRect(dx + 1, dyy + 1, size - 2, size - 2);
+        ctx.fillStyle = '#d63a3f';
+        const pip = (gx, gy) => ctx.fillRect(dx + size * (0.25 + 0.25 * gx), dyy + size * (0.25 + 0.25 * gy), Math.max(2, size * 0.14), Math.max(2, size * 0.14));
+        const PIPS = { 1: [[1, 1]], 2: [[0, 0], [2, 2]], 3: [[0, 0], [1, 1], [2, 2]], 4: [[0, 0], [0, 2], [2, 0], [2, 2]], 5: [[0, 0], [0, 2], [1, 1], [2, 0], [2, 2]], 6: [[0, 0], [0, 1], [0, 2], [2, 0], [2, 1], [2, 2]] };
+        for (const [gx, gy] of PIPS[face] || []) pip(gx, gy);
+        ctx.restore();
+        anyAnim = true;
+      } else delete boardDiceFx[p.id];
+    } else if (boardDiceFx[p.id]) delete boardDiceFx[p.id];
     // room-entry ring: a diamond opens around the newcomer and fades
     if (boardFx[p.id]) {
       const age = performance.now() - boardFx[p.id];
@@ -5376,7 +5529,7 @@ function drawBoard(cv, s, c, opts) {
         const r = 8 + (age / 650) * 18;
         ctx.strokeStyle = 'rgba(242,242,245,' + (1 - age / 650).toFixed(2) + ')';
         ctx.lineWidth = 2;
-        const cx = (p.pos.x + 0.5) * cellX, cy = (p.pos.y + 0.5) * cellY;
+        const cx = (p.pos.x + 0.5) * cell, cy = (p.pos.y + 0.5) * cell;
         ctx.beginPath();
         ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r, cy);
         ctx.closePath(); ctx.stroke();
@@ -5424,6 +5577,25 @@ function renderPlayTV(s, c) {
       log.scrollTop = log.scrollHeight;
     }
   }
+  // detective rail: who is whose turn, who is where, who is out
+  const rail = $('#play-rail');
+  if (rail) {
+    const key = s.players.map((pl) => pl.id + ':' + (pl.room || '') + ':' + (pl.eliminated ? 1 : 0)).join('|') + '#' + s.case.turn;
+    if (rail.dataset.key !== key) {
+      rail.dataset.key = key;
+      rail.innerHTML = '';
+      rail.appendChild(mkEl('div', 'field-label', 'DETECTIVES'));
+      for (const pl of s.players) {
+        const row = mkEl('div', 'rail-row' + (pl.id === (s.players[s.case.turn] || {}).id ? ' active' : '') + (pl.eliminated ? ' out' : ''));
+        row.appendChild(makeAvatarCanvas(avatarById(pl.avatar, pl.color).rows, 2));
+        const meta = mkEl('div', 'rail-meta');
+        meta.appendChild(mkEl('div', 'rail-name', pl.name));
+        meta.appendChild(mkEl('div', 'rail-status', pl.eliminated ? 'ELIMINATED' : pl.room ? 'IN ' + (houseRoom(pl.room) || {}).name : 'ON THE FLOOR'));
+        row.appendChild(meta);
+        rail.appendChild(row);
+      }
+    }
+  }
   drawBoard($('#board-canvas'), s, c, { interactive: false });
 }
 
@@ -5434,204 +5606,164 @@ function mkEl(tag, cls, text) {
   return el;
 }
 
+/* Phone play is a sequence of steps, never a scroll: roll, move,
+   decide — one decision at a time, everything else hidden. The full
+   board only appears on the move step, and only as a compact square. */
 function renderCluePhone(body, s, c) {
   const me = s.players.find((p) => p.id === Net.myId);
   const cur = currentPlayer(s);
   const myTurn = !!cur && cur.id === Net.myId && !cur.eliminated && !c.pending;
-  const status = $('#pg-status');
-  if (status) status.textContent = !cur ? 'WAITING\u2026'
-    : myTurn ? 'IT IS YOUR TURN, DETECTIVE.'
-    : c.pending ? 'A SUGGESTION IS BEING REFUTED\u2026'
-    : cur.eliminated ? 'YOU ARE ELIMINATED. WATCH AND LEARN.'
-    : 'WATCH ' + cur.name + ' \u2014 ' + (c.rolled ? c.stepsLeft + ' STEPS LEFT' : 'ROLLING');
 
-  const banner = mkEl('div', 'field-label', !cur ? 'ASHFORD MANOR'
-    : c.pending ? 'A SUGGESTION IS ON THE FLOOR'
-    : myTurn && !c.rolled ? 'YOUR TURN \u2014 ROLL THE DIE'
-    : myTurn ? (me && me.room ? 'YOU ARE IN ' + (houseRoom(me.room) || {}).name : c.stepsLeft + ' STEPS LEFT')
-    : cur.name + '\u2019S TURN');
-  body.appendChild(banner);
+  const stepCard = (title, hint) => {
+    const box = mkEl('div', 'game-box phone-step');
+    box.appendChild(mkEl('div', 'field-label', title));
+    if (hint) box.appendChild(mkEl('div', 'hint', hint));
+    return box;
+  };
+  const btn = (parent, cls, text, act, extra) => {
+    const b = mkEl('button', cls, text); b.type = 'button'; b.dataset.act = act;
+    if (extra) Object.assign(b.dataset, extra); parent.appendChild(b); return b;
+  };
+  const hand = () => {
+    const box = mkEl('div', 'game-box');
+    box.appendChild(mkEl('div', 'field-label', 'YOUR HAND — ONLY YOU SEE THIS'));
+    if (!Game.myHand.length) box.appendChild(mkEl('div', 'hint', 'DEALING…'));
+    else for (const card of Game.myHand) box.appendChild(mkEl('div', 'clue-card', cardName(card, s.players)));
+    const seen = Object.keys(Game.seen || {});
+    if (seen.length) {
+      box.appendChild(mkEl('div', 'hint', 'SHOWN TO YOU (NOT IN THE ENVELOPE):'));
+      for (const card of seen) box.appendChild(mkEl('div', 'clue-card seen', cardName(card, s.players)));
+    }
+    for (const [kind, cards] of [['person', s.players.map((p2) => personCard(p2.id))],
+                                 ['weapon', WEAPONS.map((w) => weaponCard(w.id))],
+                                 ['room', BOARD_ROOMS.map((r) => roomCard(r.id))]]) {
+      const left = cards.filter((c2) => !Game.myHand.includes(c2) && !Game.seen[c2]);
+      if (left.length === 1) box.appendChild(mkEl('div', 'clue-certain',
+        'DEDUCED — THE ONLY ' + kind.toUpperCase() + ' LEFT IS ' + cardName(left[0], s.players) + '. IT IS IN THE ENVELOPE.'));
+    }
+    return box;
+  };
+  const suggestions = () => {
+    if (!(c.suggestions || []).length) return null;
+    const sb = mkEl('div', 'game-box');
+    sb.appendChild(mkEl('div', 'field-label', 'SUGGESTIONS SO FAR'));
+    for (const sg of c.suggestions.slice(-3)) {
+      const by = s.players.find((p2) => p2.id === sg.by);
+      sb.appendChild(mkEl('div', 'hint', (by ? by.name : '????') + ': ' +
+        cardName(personCard(sg.person), s.players) + ' — ' + cardName(weaponCard(sg.weapon), s.players) + ' — ' +
+        (houseRoom(sg.room) || {}).name + (sg.status === 'resolved'
+          ? (sg.refutedBy === 'none' ? ' — NO REFUTATION' : ' — REFUTED BY ' + ((s.players.find((p2) => p2.id === sg.refutedBy) || {}).name || '????'))
+          : ' — WAITING')));
+    }
+    return sb;
+  };
 
-  const cv = document.createElement('canvas');
-  cv.id = 'pg-board';
-  cv.width = 396; cv.height = 396; // full-res board; CSS scales it to the phone
-  cv.className = 'pg-board';
-  body.appendChild(cv);
-  drawBoard(cv, s, c, { interactive: true });
-
-  // refutation: the host says I hold a matching card \u2014 pick which to show
+  // 1. A refutation is waiting on you — nothing else matters.
   if (Game.refutePrompt) {
     const rp = Game.refutePrompt;
-    const box = mkEl('div', 'game-box refute-box');
-    box.appendChild(mkEl('div', 'field-label', 'REFUTE \u2014 ' +
-      (s.players.find((p) => p.id === rp.by) || {}).name + ' SUGGESTED'));
-    box.appendChild(mkEl('div', 'hint',
-      cardName(personCard(rp.person), s.players) + ' \u2014 ' +
-      cardName(weaponCard(rp.weapon), s.players) + ' \u2014 ' +
-      (houseRoom(rp.room) || {}).name + '. YOU HOLD A MATCH. SHOW ONE:'));
-    for (const card of rp.cards) {
-      const btn = mkEl('button', 'pixel-btn primary', 'SHOW ' + cardName(card, s.players));
-      btn.type = 'button';
-      btn.dataset.act = 'refute-show';
-      btn.dataset.card = card;
-      box.appendChild(btn);
-    }
+    const box = stepCard('REFUTE — ' + ((s.players.find((p2) => p2.id === rp.by) || {}).name || '?') + ' SUGGESTED',
+      cardName(personCard(rp.person), s.players) + ' — ' + cardName(weaponCard(rp.weapon), s.players) + ' — ' +
+      (houseRoom(rp.room) || {}).name + '. YOU HOLD A MATCH. SHOW ONE:');
+    for (const card of rp.cards) btn(box, 'pixel-btn primary', 'SHOW ' + cardName(card, s.players), 'refute-show', { card });
     body.appendChild(box);
+    body.appendChild(hand());
+    return;
   }
 
-  if (myTurn && me && !me.eliminated) {
-    const ctl = mkEl('div', 'game-box clue-controls');
-    if (!c.rolled) {
-      const roll = mkEl('button', 'pixel-btn primary', 'ROLL THE DIE');
-      roll.type = 'button'; roll.dataset.act = 'roll-die';
-      ctl.appendChild(roll);
-    } else {
-      const end = mkEl('button', 'pixel-btn', 'END TURN');
-      end.type = 'button'; end.dataset.act = 'end-turn';
-      ctl.appendChild(end);
-      if (me.room && c.enteredRoom && c.stepsLeft === 0 && !Game.suggestSel) {
-        const sug = mkEl('button', 'pixel-btn primary', 'SUGGEST IN ' + (houseRoom(me.room) || {}).name);
-        sug.type = 'button'; sug.dataset.act = 'suggest-open';
-        ctl.appendChild(sug);
-      }
-      if (!Game.accuseSel) { // accuse from anywhere, on your turn after rolling
-
-        const acc = mkEl('button', 'pixel-btn danger', 'MAKE AN ACCUSATION');
-        acc.type = 'button'; acc.dataset.act = 'accuse-open';
-        ctl.appendChild(acc);
-      }
-      if (c.stepsLeft > 0) {
-        ctl.appendChild(mkEl('div', 'hint', 'TAP A HIGHLIGHTED SQUARE TO WALK THERE.'));
-      }
-    }
-    body.appendChild(ctl);
-  } else if (me && me.eliminated) {
-    const box = mkEl('div', 'game-box');
-    box.appendChild(mkEl('div', 'hint', 'YOU ACCUSED WRONG. YOU ARE OUT \u2014 BUT YOU MAY STILL TALK.'));
-    body.appendChild(box);
-  }
-
+  // 2. Picking a suggestion: person, then weapon, then confirm.
   if (Game.suggestSel) {
-    const box = mkEl('div', 'game-box');
-    box.appendChild(mkEl('div', 'field-label', 'SUGGEST \u2014 WHO, WITH WHAT?'));
-    box.appendChild(mkEl('div', 'hint', 'IN ' + (houseRoom(me.room) || {}).name + '. ' +
-      (Game.suggestSel.person ? 'PERSON: ' + cardName(personCard(Game.suggestSel.person), s.players) : 'PICK A PERSON.')));
-    for (const p of s.players) {
-      if (p.id === Net.myId) continue;
-      const btn = mkEl('button', 'foot-btn rumor-name', p.name);
-      btn.type = 'button'; btn.dataset.act = 'suggest-person'; btn.dataset.id = p.id;
-      box.appendChild(btn);
+    const box = stepCard('SUGGEST — ' + (houseRoom(me.room) || {}).name,
+      Game.suggestSel.person ? 'PERSON: ' + cardName(personCard(Game.suggestSel.person), s.players) + '. PICK A WEAPON.'
+        : 'WHO DID IT? PICK A PERSON.');
+    for (const p2 of s.players) {
+      if (p2.id === Net.myId) continue;
+      btn(box, 'foot-btn rumor-name', p2.name, 'suggest-person', { id: p2.id });
     }
     if (Game.suggestSel.person) {
       box.appendChild(mkEl('div', 'hint', Game.suggestSel.weapon
         ? 'WEAPON: ' + cardName(weaponCard(Game.suggestSel.weapon), s.players)
         : 'PICK A WEAPON.'));
-      for (const w of WEAPONS) {
-        const btn = mkEl('button', 'foot-btn rumor-name', w.name);
-        btn.type = 'button'; btn.dataset.act = 'suggest-weapon'; btn.dataset.id = w.id;
-        box.appendChild(btn);
-      }
-      if (Game.suggestSel.weapon) {
-        const doBtn = mkEl('button', 'pixel-btn primary', 'MAKE THE SUGGESTION');
-        doBtn.type = 'button'; doBtn.dataset.act = 'suggest-do';
-        box.appendChild(doBtn);
-      }
+      for (const w of WEAPONS) btn(box, 'foot-btn rumor-name', w.name, 'suggest-weapon', { id: w.id });
+      if (Game.suggestSel.weapon) btn(box, 'pixel-btn primary', 'MAKE THE SUGGESTION', 'suggest-do');
     }
-    const cancel = mkEl('button', 'foot-btn wide', 'NEVER MIND');
-    cancel.type = 'button'; cancel.dataset.act = 'suggest-cancel';
-    box.appendChild(cancel);
+    btn(box, 'foot-btn wide', 'NEVER MIND', 'suggest-cancel');
     body.appendChild(box);
+    return;
   }
 
+  // 3. Picking an accusation: person, then weapon, then room, then confirm.
   if (Game.accuseSel) {
-    const box = mkEl('div', 'game-box');
-    box.appendChild(mkEl('div', 'field-label', 'ACCUSATION \u2014 FINAL. WRONG IS ELIMINATION.'));
-    box.appendChild(mkEl('div', 'hint', 'NAME WHO, WITH WHAT, AND WHERE. ' +
-      (Game.accuseSel.person ? 'PERSON: ' + cardName(personCard(Game.accuseSel.person), s.players) : 'PICK A PERSON.')));
-    for (const p of s.players) {
-      if (p.id === Net.myId) continue;
-      const btn = mkEl('button', 'foot-btn rumor-name', p.name);
-      btn.type = 'button'; btn.dataset.act = 'accuse-person'; btn.dataset.id = p.id;
-      box.appendChild(btn);
+    const box = stepCard('ACCUSATION — FINAL. WRONG IS ELIMINATION.',
+      Game.accuseSel.person ? 'PERSON: ' + cardName(personCard(Game.accuseSel.person), s.players) + '. PICK A WEAPON.'
+        : 'NAME WHO, WITH WHAT, AND WHERE. PICK A PERSON.');
+    for (const p2 of s.players) {
+      if (p2.id === Net.myId) continue;
+      btn(box, 'foot-btn rumor-name', p2.name, 'accuse-person', { id: p2.id });
     }
     if (Game.accuseSel.person) {
       box.appendChild(mkEl('div', 'hint', Game.accuseSel.weapon
         ? 'WEAPON: ' + cardName(weaponCard(Game.accuseSel.weapon), s.players)
         : 'PICK A WEAPON.'));
-      for (const w of WEAPONS) {
-        const btn = mkEl('button', 'foot-btn rumor-name', w.name);
-        btn.type = 'button'; btn.dataset.act = 'accuse-weapon'; btn.dataset.id = w.id;
-        box.appendChild(btn);
-      }
+      for (const w of WEAPONS) btn(box, 'foot-btn rumor-name', w.name, 'accuse-weapon', { id: w.id });
       if (Game.accuseSel.weapon) {
         box.appendChild(mkEl('div', 'hint', Game.accuseSel.room
           ? 'ROOM: ' + cardName(roomCard(Game.accuseSel.room), s.players)
           : 'PICK A ROOM.'));
-        for (const r of BOARD_ROOMS) {
-          const btn = mkEl('button', 'foot-btn rumor-name', (houseRoom(r.id) || {}).name || r.id.toUpperCase());
-          btn.type = 'button'; btn.dataset.act = 'accuse-room'; btn.dataset.id = r.id;
-          box.appendChild(btn);
-        }
-        if (Game.accuseSel.room) {
-          const doBtn = mkEl('button', 'pixel-btn danger', 'ACCUSE \u2014 NO TAKING IT BACK');
-          doBtn.type = 'button'; doBtn.dataset.act = 'accuse-do';
-          box.appendChild(doBtn);
-        }
+        for (const r of BOARD_ROOMS) btn(box, 'foot-btn rumor-name', (houseRoom(r.id) || {}).name || r.id.toUpperCase(), 'accuse-room', { id: r.id });
+        if (Game.accuseSel.room) btn(box, 'pixel-btn danger', 'ACCUSE — NO TAKING IT BACK', 'accuse-do');
       }
     }
-    const cancel = mkEl('button', 'foot-btn wide', 'NEVER MIND');
-    cancel.type = 'button'; cancel.dataset.act = 'accuse-cancel';
-    box.appendChild(cancel);
+    btn(box, 'foot-btn wide', 'NEVER MIND', 'accuse-cancel');
     body.appendChild(box);
+    return;
   }
 
-  // your private hand + deduction aid
-  const handBox = mkEl('div', 'game-box');
-  handBox.appendChild(mkEl('div', 'field-label', 'YOUR HAND \u2014 ONLY YOU SEE THIS'));
-  if (!Game.myHand.length) {
-    handBox.appendChild(mkEl('div', 'hint', 'DEALING\u2026'));
-  } else {
-    for (const card of Game.myHand) {
-      handBox.appendChild(mkEl('div', 'clue-card', cardName(card, s.players)));
-    }
+  // 4. Your turn: STEP 1 — roll.
+  if (myTurn && !c.rolled) {
+    const box = stepCard('STEP 1 OF 3 — YOUR TURN', 'ROLL THE DIE. THE BIG SCREEN SHOWS THE DICE.');
+    btn(box, 'pixel-btn primary', 'ROLL THE DIE', 'roll-die');
+    body.appendChild(box);
+    body.appendChild(hand());
+    const sg = suggestions(); if (sg) body.appendChild(sg);
+    return;
   }
-  const seenCards = Object.keys(Game.seen || {});
-  if (seenCards.length) {
-    handBox.appendChild(mkEl('div', 'hint', 'SHOWN TO YOU (NOT IN THE ENVELOPE):'));
-    for (const card of seenCards) {
-      handBox.appendChild(mkEl('div', 'clue-card seen', cardName(card, s.players)));
-    }
-  }
-  const cats = [
-    ['person', s.players.map((p) => personCard(p.id))],
-    ['weapon', WEAPONS.map((w) => weaponCard(w.id))],
-    ['room', BOARD_ROOMS.map((r) => roomCard(r.id))],
-  ];
-  for (const [kind, cards] of cats) {
-    const left = cards.filter((c2) => !Game.myHand.includes(c2) && !Game.seen[c2]);
-    if (left.length === 1) {
-      handBox.appendChild(mkEl('div', 'clue-certain',
-        'DEDUCED \u2014 THE ONLY ' + kind.toUpperCase() + ' LEFT IS ' + cardName(left[0], s.players) + '. IT IS IN THE ENVELOPE.'));
-    }
-  }
-  body.appendChild(handBox);
 
-  // suggestions so far (who refuted, never the card)
-  if ((c.suggestions || []).length) {
-    const sb = mkEl('div', 'game-box');
-    sb.appendChild(mkEl('div', 'field-label', 'SUGGESTIONS SO FAR'));
-    for (const sg of c.suggestions.slice(-6)) {
-      const by = s.players.find((p) => p.id === sg.by);
-      const txt = (by ? by.name : '????') + ': ' + cardName(personCard(sg.person), s.players) +
-        ' \u2014 ' + cardName(weaponCard(sg.weapon), s.players) + ' \u2014 ' +
-        (houseRoom(sg.room) || {}).name +
-        (sg.status === 'resolved'
-          ? (sg.refutedBy === 'none' ? ' \u2014 NO REFUTATION' : ' \u2014 REFUTED BY ' + ((s.players.find((p) => p.id === sg.refutedBy) || {}).name || '????'))
-          : ' \u2014 WAITING');
-      sb.appendChild(mkEl('div', 'hint', txt));
-    }
-    body.appendChild(sb);
+  // 5. Your turn: STEP 2 — move on the compact board.
+  if (myTurn && c.rolled && c.stepsLeft > 0 && me && !me.room) {
+    const box = stepCard('STEP 2 OF 3 — WALK', 'YOU ROLLED A ' + c.dice + '. ' + c.stepsLeft + ' STEPS LEFT. TAP A HIGHLIGHTED SQUARE.');
+    const cv = document.createElement('canvas');
+    cv.id = 'pg-board'; cv.width = 396; cv.height = 396; cv.className = 'pg-board';
+    box.appendChild(cv);
+    btn(box, 'pixel-btn', 'END TURN', 'end-turn');
+    btn(box, 'pixel-btn danger', 'MAKE AN ACCUSATION', 'accuse-open');
+    body.appendChild(box);
+    drawBoard(cv, s, c, { interactive: true });
+    body.appendChild(hand());
+    return;
   }
+
+  // 6. Your turn: STEP 3 — in a room, or out of steps: decide.
+  if (myTurn && c.rolled) {
+    const box = stepCard(me && me.room ? 'STEP 3 OF 3 — IN ' + (houseRoom(me.room) || {}).name : 'STEP 3 OF 3 — OUT OF STEPS',
+      me && me.room ? 'SUGGEST, ACCUSE, OR END YOUR TURN.' : 'YOU CAN ACCUSE, OR END YOUR TURN.');
+    if (me && me.room && c.enteredRoom && c.stepsLeft === 0) btn(box, 'pixel-btn primary', 'SUGGEST IN ' + (houseRoom(me.room) || {}).name, 'suggest-open');
+    btn(box, 'pixel-btn danger', 'MAKE AN ACCUSATION', 'accuse-open');
+    btn(box, 'pixel-btn', 'END TURN', 'end-turn');
+    body.appendChild(box);
+    body.appendChild(hand());
+    const sg = suggestions(); if (sg) body.appendChild(sg);
+    return;
+  }
+
+  // 7. Not your turn: watch, hand only.
+  const box = stepCard(!cur ? 'ASHFORD MANOR' : (cur.name + '’S TURN'),
+    !cur ? 'WAITING…' : c.pending ? 'A SUGGESTION IS BEING REFUTED…'
+      : cur.eliminated ? 'ELIMINATED — WATCH AND LEARN.'
+      : me && me.eliminated ? 'YOU ARE OUT — BUT YOU MAY STILL WATCH.'
+      : 'WATCH THE BIG SCREEN — ' + (c.rolled ? c.stepsLeft + ' STEPS LEFT.' : 'ROLLING…'));
+  body.appendChild(box);
+  body.appendChild(hand());
+  const sg = suggestions(); if (sg) body.appendChild(sg);
 }
 
 /* ---------------- game rendering (TV screen) ---------------- */
@@ -5739,6 +5871,7 @@ function renderPhoneGame() {
   const c = s.case;
 
   $('#pg-phase').textContent = PHASE_LABEL[s.phase] || '';
+  $('#phone-game').classList.toggle('playing', s.phase === 'play');
   renderRoleCard($('#role-card'));
   const myVoted = (Game.remoteVotedIds || []).includes(Net.myId);
 
@@ -6621,6 +6754,16 @@ function startGame() {
   // six guests: keep the humans who joined, fill the rest with bots.
   // Each seat is a unique sprite token on the board.
   const suspects = buildSuspects(Game.state.players);
+  { // bots take the colours the humans weren't assigned
+    const used = new Set(suspects.filter((s2) => !s2.isBot).map((s2) => s2.color));
+    let next = 0;
+    for (const s2 of suspects) {
+      if (typeof s2.color !== 'number') {
+        while (used.has(next)) next = (next + 1) % CHAR_COLORS.length;
+        s2.color = next; used.add(next);
+      }
+    }
+  }
   const usedAvatars = new Set();
   for (const s of suspects) {
     while (usedAvatars.has(s.avatar)) s.avatar = randomBuildId();
@@ -7256,6 +7399,7 @@ function savePrefs() {
   try {
     localStorage.setItem('gh-name', Game.name);
     localStorage.setItem('gh-avatar', Game.avatar);
+    if (typeof Game.color === 'number') localStorage.setItem('gh-color', String(Game.color));
     localStorage.setItem('gh-sound', Sound.on ? '1' : '0');
     localStorage.setItem('gh-music', Game.musicMode);
   } catch {}
@@ -7279,6 +7423,8 @@ function loadPrefs() {
   try {
     Game.name = localStorage.getItem('gh-name') || '';
     Game.avatar = localStorage.getItem('gh-avatar') || buildId(DEFAULT_BUILD);
+    const savedColor = Number(localStorage.getItem('gh-color'));
+    Game.color = Number.isFinite(savedColor) ? savedColor : Math.floor(Math.random() * CHAR_COLORS.length);
     Game.musicMode = localStorage.getItem('gh-music') === 'code' ? 'code' : 'track';
     const sound = localStorage.getItem('gh-sound') === '1';
     if (sound) {
