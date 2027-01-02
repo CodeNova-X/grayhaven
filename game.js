@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.9.3
+   big-screen build v0.9.4
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -103,32 +103,36 @@ function makeAvatarCanvas(rows, scale) {
    and hands), legs. Four walk frames (step, pass, step, pass) so
    the stride reads instead of snapping between two poses. A/B/T
    are placeholders recoloured per assigned colour (CHAR_COLORS). */
+/* Full-body detectives: 14x22 — hat, face (ears, brows, nose, mouth,
+   chin), scarf, coat (lapels, buttons, pockets, cuffs), legs (belt,
+   shading). Four walk frames (step, pass, step, pass). A/B/T are
+   placeholders recoloured per assigned colour (CHAR_COLORS). */
 const SPRITE_LEGS = {
   boots: {
-    idle: ['....kk..kk....', '....kk..kk....', '...kgk..kgk...', '...kgk..kgk...', '..kgkk..kgkk..'],
+    idle: ['....kBkkBk....', '....kk..kk....', '...kgk..kgk...', '...kgk..kgk...', '..kgkk..kgkk..'],
     walk: [
-      ['....kk..kk....', '...kk....kk...', '...kk....kk...', '..kgk....kgk..', '.kgkk....kgkk.'],
-      ['.....kkkk.....', '.....kkkk.....', '....kkkkkk....', '....kkkkkk....', '...kkkkkkkk...'],
-      ['....kk..kk....', '....kk....kk..', '....kk....kk..', '..kkk....kkk..', 'kkkk....kkkk..'],
-      ['.....kkkk.....', '.....kkkk.....', '....kkkkkk....', '....kkkkkk....', '...kkkkkkkk...'],
+      ['....kBkkBk....', '...kk....kk...', '...kk....kk...', '..kgk....kgk..', '.kgkk....kgkk.'],
+      ['....kBkkBk....', '.....kkkk.....', '.....kkkk.....', '....kkkkkk....', '...kkkkkkkk...'],
+      ['....kBkkBk....', '....kk....kk..', '....kk....kk..', '..kgk....kgk..', 'kgkk....kgkk..'],
+      ['....kBkkBk....', '.....kkkk.....', '.....kkkk.....', '....kkkkkk....', '...kkkkkkkk...'],
     ],
   },
   male: {
-    idle: ['....dd..dd....', '....dg..gd....', '...ddd..ddd...', '...ddg..gdd...', '...BBB..BBB...'],
+    idle: ['....kBkkBk....', '....dg..gd....', '...ddd..ddd...', '...ddg..gdd...', '...BBB..BBB...'],
     walk: [
-      ['....dd..dd....', '...dd....dd...', '...dd....dd...', '..ddg....gdd..', '.BBB....BBB...'],
-      ['.....dddd.....', '.....dddd.....', '....dddddd....', '....dddddd....', '...kBBBBBBk...'],
-      ['....dd..dd....', '....dd....dd..', '....dd....dd..', '..ddd....ddd..', 'BBB....BBB....'],
-      ['.....dddd.....', '.....dddd.....', '....dddddd....', '....dddddd....', '...kBBBBBBk...'],
+      ['....kBkkBk....', '...dd....dd...', '...dd....dd...', '..ddg....gdd..', '.BBB....BBB...'],
+      ['....kBkkBk....', '.....dddd.....', '.....dddd.....', '....dddddd....', '....BBBBBB....'],
+      ['....kBkkBk....', '....dd....dd..', '....dd....dd..', '..ddg....gdd..', 'BBB....BBB....'],
+      ['....kBkkBk....', '.....dddd.....', '.....dddd.....', '....dddddd....', '....BBBBBB....'],
     ],
   },
   dress: {
-    idle: ['...AAAAAAAA...', '..AAAAAAAAAA..', '.AAAAAAAAAAAA.', '.AAAAAAAAAAAA.', '...kk......kk.'],
+    idle: ['....kBkkBk....', '...AAAAAAAA...', '..AAAAAAAAAA..', '.AAAAAAAAAAAA.', '...kk......kk.'],
     walk: [
-      ['...AAAAAAAA...', '..AAAAAAAAAA..', '.AAAAAAAAAAAA.', '.AAAAAAAAAAAA.', '..kk........kk'],
-      ['...AAAAAAAA...', '..AAAAAAAAAA..', '.AAAAAAAAAAAA.', '.AAAAAAAAAAAA.', '....kkkkkk....'],
-      ['...AAAAAAAA...', '..AAAAAAAAAA..', '.AAAAAAAAAAAA.', '.AAAAAAAAAAAA.', 'kk..........kk'],
-      ['...AAAAAAAA...', '..AAAAAAAAAA..', '.AAAAAAAAAAAA.', '.AAAAAAAAAAAA.', '....kkkkkk....'],
+      ['....kBkkBk....', '...AAAAAAAA...', '..AAAAAAAAAA..', '.AAAAAAAAAAAA.', '..kk........kk'],
+      ['....kBkkBk....', '...AAAAAAAA...', '..AAAAAAAAAA..', '.AAAAAAAAAAAA.', '....kkkkkk....'],
+      ['....kBkkBk....', '...AAAAAAAA...', '..AAAAAAAAAA..', '.AAAAAAAAAAAA.', 'kk..........kk'],
+      ['....kBkkBk....', '...AAAAAAAA...', '..AAAAAAAAAA..', '.AAAAAAAAAAAA.', '....kkkkkk....'],
     ],
   },
 };
@@ -147,22 +151,22 @@ function spriteFrames(body, kind, recolor) {
    in the join message and renders anywhere avatarById is used.
    A/B/T placeholders are recoloured from CHAR_COLORS by hash of
    the build id, so no two builds share the same colour scheme. */
-const CHAR_FACE = ['...kkkkkkkk...', '...kTmTTmTk...', '...kTkTTkTk...', '...kTTTmTTk...', '...kTTkkTTk...'];
+const CHAR_FACE = ['...kkkkkkkk...', '..TkTmTTmTkT..', '..TkTkTTkTkT..', '..TkTTTmTTkT..', '...kTTkkTTk...', '....kkkkkk....'];
 const CHAR_HATS = {
   fedora: ['....kkkkkk....', '...kAABAAAk...', '...kABBBABk...', '.kkkkkkkkkkkk.'],
-  bob:    ['...kAAAAAAk...', '..kABAAAAAAk..', '..kAAAAAAAAk..', '..kAAAAAAAAk..'],
-  cap:    ['....kAAAAk....', '...kAABAAAk...', '..kABBBAAk....', '..kkkkkkkkkk..'],
+  bob:    ['...kAAAAAAk...', '..kABAAAAAAk..', '..kAAAAAAAAk..', '..kAAkkkkAAk..'],
+  cap:    ['....kAABAk....', '...kAABAAAk...', '..kABBBAAk....', '..kkkkkkkkkk..'],
   veil:   ['...kkkkkkkk...', '..kBkkkkkkBk..', '..kBBBBBBBBk..', '...kkkkkkkk...'],
   beret:  ['....kAAAAk....', '...kABAAABk...', '..kAAAAAAk....', '..kAAAAAAAAk..'],
   bare:   ['...kkkkkkkk...', '...kBBBBBBk...', '...kBTTTTBk...', '..............'],
 };
 const CHAR_COATS = {
-  trench:  ['..kAAAAAAAAk..', '.kAAwBBwwAAk..', '.kAAwkwkwAAAk.', '.TkAAAAAAAAkT.', '..kkkkkkkkkk..'],
-  dress:   ['..kAAAAAAAk...', '.kAAABBBAAk...', '.kAAAAkAAAk...', '.TkAAAAAAAAkT.', '..kkkkkkkkkk..'],
-  suit:    ['..kdddddddk...', '.kddBBBBddk...', '.kddBBBBddk...', '.TkddddddddkT.', '..kkkkkkkkkk..'],
-  black:   ['..kkkkkkkkk...', '.kkkBBBBkkk...', '.kkkBBBBkkk...', '.TkkkkkkkkkkT.', '..kkkkkkkkkk..'],
-  white:   ['..kwwwwwwwwk..', '.kwwwBBBBwwwk.', '.kwwwBBBBwwwk.', '.TkwwwwwwwwkT.', '..kkkkkkkkkk..'],
-  crimson: ['..kAAAAAAAAk..', '.kAAwwBBwwAAk.', '.kAAwwBBwwAAk.', '.TkAAAAAAAAkT.', '..kkkkkkkkkk..'],
+  trench:  ['..kAAAAAAAAk..', '.kAAwBBwwAAk..', '.kAAwkwkwAAAk.', '.kgAwkwkwAAkg.', '.TkAAAAAAAAkT.', '..kkkkkkkkkk..'],
+  dress:   ['..kAAAAAAAk...', '.kAAABBBAAk...', '.kAAAAkAAAk...', '.kAAAAAAAAAk..', '.TkAAAAAAAkT..', '..kkkkkkkkkk..'],
+  suit:    ['..kdddddddk...', '.kddBwwBddddk.', '.kddBBBBdddk..', '.kddddddddk...', '.TkddddddddkT.', '..kkkkkkkkkk..'],
+  black:   ['..kkkkkkkkkk..', '.kkkBBBBkkk...', '.kkkBBBBkkk...', '.kkkkkkkkkk...', '.TkkkBBBBkkkT.', '..kkkkkkkkkk..'],
+  white:   ['..kwwwwwwwwk..', '.kwwwBBBBwwwk.', '.kwwwBBBBwwwk.', '.kwwwwwwwwk...', '.TkwwwwwwwwkT.', '..kkkkkkkkkk..'],
+  crimson: ['..kAAAAAAAAk..', '.kAAwwBBwwAAk.', '.kAAwkwkwAAAk.', '.kgAwkwkwAAkg.', '.TkAAAAAAAAkT.', '..kkkkkkkkkk..'],
 };
 const CHAR_LEGS = { trousers: 'male', boots: 'boots', skirt: 'dress' };
 const CHAR_PARTS = [
@@ -194,7 +198,7 @@ function buildAvatar(b, colorIdx) {
     col = CHAR_COLORS[hash % CHAR_COLORS.length];
   }
   const recolor = (rows) => rows.map((r) => r.replaceAll('A', col[0]).replaceAll('B', col[1]).replaceAll('T', col[2]));
-  return { id: buildId(b), tagline: '', ...spriteFrames(CHAR_HATS[b.hat].concat(CHAR_FACE, ['....kkkkkk....'], CHAR_COATS[b.coat]), kind, recolor) };
+  return { id: buildId(b), tagline: '', ...spriteFrames(CHAR_HATS[b.hat].concat(CHAR_FACE, ['....kBBBBk....'], CHAR_COATS[b.coat]), kind, recolor) };
 }
 function randomBuildId() {
   const pickFrom = (o) => Object.keys(o)[Math.floor(Math.random() * Object.keys(o).length)];
@@ -583,7 +587,7 @@ function drawLobbyWalkers(ctx, t) {
     const span = SW + 40;
     const pos = ((t * speed + i * 173) % span);
     const x = Math.floor(dir > 0 ? pos - 20 : SW + 20 - pos);
-    const y = groundY - 20 - (i % 3) * 2;
+    const y = groundY - 22 - (i % 3) * 2;
     const frame = a.walk[Math.floor(t * 8 + i * 1.3) % 4];
     drawSprite(ctx, frame, x, y, 1);
     ctx.fillStyle = 'rgba(216,216,222,0.6)'; // a name tag in the rain
@@ -866,7 +870,7 @@ function drawArrivalCars(ctx, t) {
   for (const a of Scene.arrivals) {
     if (a.state === 'alight') {
       const frame = avatarById(a.avatar, a.color).walk[Math.floor(t * 8) % 4];
-      drawSprite(ctx, frame, Math.floor(a.x + a.dir * 44), carBaseY - 40, 2); // behind the car
+      drawSprite(ctx, frame, Math.floor(a.x + a.dir * 44), carBaseY - frame.length * 2, 2); // behind the car
     }
     ctx.save();
     ctx.translate(Math.floor(a.x), carBaseY);
@@ -889,9 +893,9 @@ function drawArrivalCars(ctx, t) {
   for (const w of Scene.walkers) {
     const idx = Math.floor(t * 8 + w.x * 0.3) % 4;
     const frame = avatarById(w.avatar, w.color).walk[idx];
-    const scale = w.through ? 1 : 2; // 14x20 at 2x = 28x40 game px: human-sized vs the gate
+    const scale = w.through ? 1 : 2; // 14x22 at 2x = 28x44 game px: human-sized vs the gate
     const feet = walkFeetY - (w.walkY || 0) - (idx % 2 ? 0 : 1); // step bob
-    drawSprite(ctx, frame, Math.floor(w.x), feet - 20 * scale, scale);
+    drawSprite(ctx, frame, Math.floor(w.x), feet - frame.length * scale, scale);
   }
 }
 

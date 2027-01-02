@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css?v=93">
+  <link rel="stylesheet" href="style.css?v=94">
 </head>
 <body>
   <canvas id="scene-join"></canvas>
@@ -59,7 +59,7 @@
         <span id="conn" class="conn"><span class="dot"></span><span id="conn-text">OFFLINE</span></span>
         <button id="btn-sound" class="foot-btn" type="button">SOUND: OFF</button>
         <button id="btn-music" class="foot-btn" type="button">MUSIC: TRACK</button>
-        <span class="ver">BIG SCREEN BUILD v0.9.3</span>
+        <span class="ver">BIG SCREEN BUILD v0.9.4</span>
       </footer>
     </section>
 
@@ -72,14 +72,16 @@
 
       <div class="lobby-split">
         <div class="lobby-main">
-          <div class="panel case-folder folder-small">
+          <div class="folder-wrap">
             <div class="folder-tab" id="folder-tab">CASE FILE &mdash; ----</div>
-            <div id="qr-box" class="qr-box">
-              <canvas id="qr-canvas" width="246" height="246"></canvas>
-            </div>
-            <div class="folder-meta">
-              <div class="fm-title">CASE FILE</div>
-              <div class="fm-scan">SCAN TO JOIN</div>
+            <div class="panel case-folder folder-small">
+              <div id="qr-box" class="qr-box">
+                <canvas id="qr-canvas" width="246" height="246"></canvas>
+              </div>
+              <div class="folder-meta">
+                <div class="fm-title">CASE FILE</div>
+                <div class="fm-scan">SCAN TO JOIN</div>
+              </div>
             </div>
           </div>
           <div class="code-block">
@@ -241,7 +243,7 @@
       </div>
 
       <footer class="foot">
-        <span class="ver">PHONE BUILD v0.9.3</span>
+        <span class="ver">PHONE BUILD v0.9.4</span>
       </footer>
     </section>
 
@@ -251,7 +253,7 @@
     <div class="noscript">GRAYHAVEN needs JavaScript to run. Enable it, detective.</div>
   </noscript>
 
-  <script src="qr.js?v=93"></script>
-  <script src="game.js?v=93"></script>
+  <script src="qr.js?v=94"></script>
+  <script src="game.js?v=94"></script>
 </body>
 </html>
