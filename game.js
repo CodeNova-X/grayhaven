@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.9.2
+   big-screen build v0.9.3
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -70,13 +70,16 @@ function normalizeRows(rows) {
 }
 
 function drawSprite(ctx, rows, x, y, scale = 1) {
+  // Origins snap to whole pixels and blocks overlap by the rounding
+  // amount, so fractional scales (1.5x tokens) never leave gaps.
+  const px = Math.round(x), py = Math.round(y), sz = Math.max(1, Math.ceil(scale));
   for (let ry = 0; ry < rows.length; ry++) {
     const row = rows[ry];
     for (let rx = 0; rx < row.length; rx++) {
       const c = row[rx];
       if (c === '.') continue;
       ctx.fillStyle = PAL[c] || '#f0f';
-      ctx.fillRect(x + rx * scale, y + ry * scale, scale, scale);
+      ctx.fillRect(px + Math.round(rx * scale), py + Math.round(ry * scale), sz, sz);
     }
   }
 }
@@ -102,18 +105,18 @@ function makeAvatarCanvas(rows, scale) {
    are placeholders recoloured per assigned colour (CHAR_COLORS). */
 const SPRITE_LEGS = {
   boots: {
-    idle: ['....kk..kk....', '....kk..kk....', '...kkk..kkk...', '...kkk..kkk...', '..kkkk..kkkk..'],
+    idle: ['....kk..kk....', '....kk..kk....', '...kgk..kgk...', '...kgk..kgk...', '..kgkk..kgkk..'],
     walk: [
-      ['....kk..kk....', '...kk....kk...', '...kk....kk...', '..kkk....kkk..', '.kkkk....kkkk.'],
+      ['....kk..kk....', '...kk....kk...', '...kk....kk...', '..kgk....kgk..', '.kgkk....kgkk.'],
       ['.....kkkk.....', '.....kkkk.....', '....kkkkkk....', '....kkkkkk....', '...kkkkkkkk...'],
       ['....kk..kk....', '....kk....kk..', '....kk....kk..', '..kkk....kkk..', 'kkkk....kkkk..'],
       ['.....kkkk.....', '.....kkkk.....', '....kkkkkk....', '....kkkkkk....', '...kkkkkkkk...'],
     ],
   },
   male: {
-    idle: ['....dd..dd....', '....dd..dd....', '...ddd..ddd...', '...ddd..ddd...', '...BBB..BBB...'],
+    idle: ['....dd..dd....', '....dg..gd....', '...ddd..ddd...', '...ddg..gdd...', '...BBB..BBB...'],
     walk: [
-      ['....dd..dd....', '...dd....dd...', '...dd....dd...', '..ddd....ddd..', '.BBB....BBB...'],
+      ['....dd..dd....', '...dd....dd...', '...dd....dd...', '..ddg....gdd..', '.BBB....BBB...'],
       ['.....dddd.....', '.....dddd.....', '....dddddd....', '....dddddd....', '...kBBBBBBk...'],
       ['....dd..dd....', '....dd....dd..', '....dd....dd..', '..ddd....ddd..', 'BBB....BBB....'],
       ['.....dddd.....', '.....dddd.....', '....dddddd....', '....dddddd....', '...kBBBBBBk...'],
@@ -144,18 +147,18 @@ function spriteFrames(body, kind, recolor) {
    in the join message and renders anywhere avatarById is used.
    A/B/T placeholders are recoloured from CHAR_COLORS by hash of
    the build id, so no two builds share the same colour scheme. */
-const CHAR_FACE = ['...kkkkkkkk...', '...kTTTTTTk...', '...kTkTTkTk...', '...kTTTmTTk...', '...kTTkkTTk...'];
+const CHAR_FACE = ['...kkkkkkkk...', '...kTmTTmTk...', '...kTkTTkTk...', '...kTTTmTTk...', '...kTTkkTTk...'];
 const CHAR_HATS = {
-  fedora: ['....kkkkkk....', '...kAAAAAAk...', '...kABBBABk...', '.kkkkkkkkkkkk.'],
+  fedora: ['....kkkkkk....', '...kAABAAAk...', '...kABBBABk...', '.kkkkkkkkkkkk.'],
   bob:    ['...kAAAAAAk...', '..kABAAAAAAk..', '..kAAAAAAAAk..', '..kAAAAAAAAk..'],
-  cap:    ['....kAAAAk....', '...kAAAAAAk...', '..kABBBAAk....', '..kkkkkkkkkk..'],
+  cap:    ['....kAAAAk....', '...kAABAAAk...', '..kABBBAAk....', '..kkkkkkkkkk..'],
   veil:   ['...kkkkkkkk...', '..kBkkkkkkBk..', '..kBBBBBBBBk..', '...kkkkkkkk...'],
   beret:  ['....kAAAAk....', '...kABAAABk...', '..kAAAAAAk....', '..kAAAAAAAAk..'],
   bare:   ['...kkkkkkkk...', '...kBBBBBBk...', '...kBTTTTBk...', '..............'],
 };
 const CHAR_COATS = {
-  trench:  ['..kAAAAAAAAk..', '.kAAwwwwwwAAk.', '.kAAwkkwAAk...', '.TkAAAAAAAAkT.', '..kkkkkkkkkk..'],
-  dress:   ['..kAAAAAAAk...', '.kAAABBBAAk...', '.kAAAAAAAAk...', '.TkAAAAAAAAkT.', '..kkkkkkkkkk..'],
+  trench:  ['..kAAAAAAAAk..', '.kAAwBBwwAAk..', '.kAAwkwkwAAAk.', '.TkAAAAAAAAkT.', '..kkkkkkkkkk..'],
+  dress:   ['..kAAAAAAAk...', '.kAAABBBAAk...', '.kAAAAkAAAk...', '.TkAAAAAAAAkT.', '..kkkkkkkkkk..'],
   suit:    ['..kdddddddk...', '.kddBBBBddk...', '.kddBBBBddk...', '.TkddddddddkT.', '..kkkkkkkkkk..'],
   black:   ['..kkkkkkkkk...', '.kkkBBBBkkk...', '.kkkBBBBkkk...', '.TkkkkkkkkkkT.', '..kkkkkkkkkk..'],
   white:   ['..kwwwwwwwwk..', '.kwwwBBBBwwwk.', '.kwwwBBBBwwwk.', '.TkwwwwwwwwkT.', '..kkkkkkkkkk..'],
@@ -404,95 +407,54 @@ function triggerFlash() {
 /* The manor hallway — the phone join/seat background. Inside the
    house, not the rainy street: wallpaper, doors, portraits, and a
    flickering chandelier. Quiet and dark behind the avatar picker. */
-function drawJoinScene(now) {
-  const ctx = joinCtx, t = now / 1000;
-  const wallH = Math.floor(SH * 0.72);
-  // wallpaper: alternating damask stripes
-  for (let x = 0; x < SW; x += 4) {
-    ctx.fillStyle = (x / 4) % 2 ? '#141419' : '#18181f';
-    ctx.fillRect(x, 0, 4, wallH);
-  }
-  // chair rail + wainscoting
-  ctx.fillStyle = '#3a3a42';
-  ctx.fillRect(0, wallH - 2, SW, 2);
-  ctx.fillStyle = '#101014';
-  ctx.fillRect(0, wallH - 2, SW, SH - wallH);
-  ctx.strokeStyle = '#2c2c34';
-  for (let x = 4; x < SW; x += 16) ctx.strokeRect(x + 0.5, wallH + 3.5, 12, SH - wallH - 7);
-  // floorboards
-  ctx.fillStyle = '#0a0a0d';
-  ctx.fillRect(0, SH - 12, SW, 12);
-  ctx.strokeStyle = '#1c1c22';
-  for (let x = 2; x < SW; x += 12) {
-    ctx.beginPath(); ctx.moveTo(x, SH - 12); ctx.lineTo(x, SH); ctx.stroke();
-  }
-  // three panel doors
-  for (const fx of [0.16, 0.5, 0.84]) {
-    const dw = Math.max(18, Math.floor(SW * 0.15)), dx = Math.floor(fx * SW - dw / 2);
-    const dy = Math.floor(SH * 0.16), dh = wallH - dy - 2;
-    ctx.fillStyle = '#3a3a42';
-    ctx.fillRect(dx - 2, dy - 2, dw + 4, dh + 2);
-    ctx.fillStyle = '#101014';
-    ctx.fillRect(dx, dy, dw, dh);
-    ctx.strokeStyle = '#2c2c34';
-    ctx.strokeRect(dx + 3.5, dy + 4.5, dw - 7, dh * 0.34);
-    ctx.strokeRect(dx + 3.5, dy + dh * 0.48, dw - 7, dh * 0.4);
-    ctx.fillStyle = '#a8a8b0';
-    ctx.fillRect(dx + dw - 5, dy + dh * 0.5, 2, 2);
-  }
-  // framed portraits between the doors
-  for (const fx of [0.33, 0.67]) {
-    const px = Math.floor(fx * SW) - 5, py = Math.floor(SH * 0.22);
-    ctx.fillStyle = '#55555f';
-    ctx.fillRect(px - 2, py - 2, 14, 18);
-    ctx.fillStyle = '#26262b';
-    ctx.fillRect(px, py, 10, 14);
-    ctx.fillStyle = '#d6d6da';
-    ctx.fillRect(px + 3, py + 3, 4, 4);
-    ctx.fillStyle = '#0b0b0d';
-    ctx.fillRect(px + 4, py + 4, 1, 1);
-    ctx.fillRect(px + 6, py + 4, 1, 1);
-    ctx.fillStyle = '#77777f';
-    ctx.fillRect(px + 2, py + 8, 6, 4);
-  }
-  // chandelier: chain, arms, flickering candles
-  const cx = Math.floor(SW / 2);
-  const flick = 0.55 + 0.3 * Math.sin(t * 9.3) * Math.sin(t * 2.7) + 0.15 * Math.sin(t * 23);
-  ctx.fillStyle = '#3a3a42';
-  ctx.fillRect(cx - 1, 0, 2, 12);
-  ctx.fillRect(cx - 12, 12, 24, 2);
-  ctx.fillStyle = `rgba(235,235,244,${0.07 * flick + 0.03})`;
-  ctx.fillRect(cx - 18, 14, 36, 18);
-  for (const dx of [-11, 0, 11]) {
-    ctx.fillStyle = `rgba(242,242,245,${0.75 * flick + 0.2})`;
-    ctx.fillRect(cx + dx - 1, 9, 2, 4);
-  }
-  // rug
-  ctx.fillStyle = '#1c1c22';
-  ctx.beginPath();
-  ctx.moveTo(cx, SH - 12);
-  ctx.lineTo(cx + Math.floor(SW * 0.3), SH - 5);
-  ctx.lineTo(cx, SH);
-  ctx.lineTo(cx - Math.floor(SW * 0.3), SH - 5);
-  ctx.closePath(); ctx.fill();
-  // dust motes drifting in the chandelier light
-  ctx.fillStyle = 'rgba(216,216,222,0.5)';
-  for (let i = 0; i < 10; i++) {
-    const mx = Math.floor(SW * (0.15 + 0.7 * ((i * 0.37 + t * 0.008) % 1)));
-    const my = Math.floor(SH * (0.2 + 0.45 * ((i * 0.53 + t * 0.02) % 1)));
-    ctx.fillRect(mx, my, 1, 1);
-  }
-}
-
-/* Lobby-only horror: a crooked manor behind the rooftops, a dead
-   tree on the street, and a tall watcher who only shows in the
-   lightning. Grayscale on purpose — dread, not gore. */
-/* The mansion: a distant gothic landmark on flat ground behind
-   the gate — central spire, turrets, chimneys, many lit windows. */
 function horizonY() {
   // flat distant ground the mansion stands on — high on the screen, so
   // the house reads far behind the gate instead of hiding behind it
   return groundY - Math.floor(SH * 0.21);
+}
+
+/* Phone join/seat background: a STILL picture of the spooky gate —
+   no rain, no flicker, no walking. Painted once per resize, then
+   left alone, so the phone screen is calm while you type. */
+function drawJoinScene() {
+  if (joinCtx._stillKey === SW + 'x' + SH) return; // already painted
+  joinCtx._stillKey = SW + 'x' + SH;
+  const ctx = joinCtx;
+  // night sky bands
+  ['#333333', '#3d3d3d', '#474747', '#515151', '#5a5a5a'].forEach((c, i) => {
+    ctx.fillStyle = c; ctx.fillRect(0, Math.floor(i * SH / 5), SW, Math.ceil(SH / 5) + 1);
+  });
+  drawMoon(ctx);
+  // flat distant ground, hedge row, and the path to the house
+  const hy = horizonY();
+  ctx.fillStyle = '#141414'; ctx.fillRect(0, hy, SW, groundY - hy);
+  ctx.fillStyle = '#3a3a3a'; ctx.fillRect(0, hy, SW, 1);
+  const hedgeY = hy + 34;
+  ctx.fillStyle = '#0d0d0d';
+  ctx.fillRect(0, hedgeY, Math.floor(SW * 0.5) - 14, 4);
+  ctx.fillRect(Math.floor(SW * 0.5) + 14, hedgeY, SW - Math.floor(SW * 0.5) - 14, 4);
+  for (let y = horizonY() + 20; y <= groundY; y++) {
+    const f = (y - horizonY() - 20) / Math.max(1, groundY - horizonY() - 20);
+    ctx.fillStyle = '#4a4a4a'; ctx.fillRect(Math.floor(SW * 0.5) - Math.floor(4 + f * 4) / 2, y, Math.round(4 + f * 4), 1);
+  }
+  drawMansion(ctx, 1);
+  // trees behind the wall, not over the house
+  drawBareTree(ctx, 4, Math.floor(SH * 0.62), 1);
+  drawBareTree(ctx, SW - 9, Math.floor(SH * 0.58), -1);
+  drawBareTree(ctx, Math.floor(SW * 0.18), Math.floor(SH * 0.5), 1, hy + 4);
+  drawBareTree(ctx, Math.floor(SW * 0.82), Math.floor(SH * 0.52), -1, hy + 4);
+  // sidewalk and the road below it
+  ctx.fillStyle = '#2a2a30'; ctx.fillRect(0, groundY + 10, SW, 8);
+  ctx.fillStyle = '#55555f'; ctx.fillRect(0, groundY + 10, SW, 1);
+  ctx.fillStyle = '#1c1c22'; ctx.fillRect(0, groundY + 18, SW, SH - groundY - 18);
+  ctx.fillStyle = 'rgba(216,216,222,0.35)';
+  for (let x = 4; x < SW; x += 18) ctx.fillRect(x, groundY + 38, 9, 1);
+  // brick wall, arched iron gate, lamp posts — the spooky gate itself
+  const gw = Math.floor(SW * 0.24);
+  drawFence(ctx, Math.floor(SW * 0.5) - gw / 2 - 12, Math.floor(SW * 0.5) + gw / 2 + 12);
+  drawGate(ctx, 0);
+  drawLampPost(ctx, 1, Math.floor(SW * 0.50 - SW * 0.30));
+  drawLampPost(ctx, 1, Math.floor(SW * 0.50 + SW * 0.30));
 }
 
 function drawMansion(ctx, t) {
@@ -1689,12 +1651,13 @@ const Music = {
 };
 
 /* ---------------- the track: the house orchestra (recorded score) ----------
-   A real generated noir instrumental (music/noir.mp3), played through
+   The lobby score: "Noir Jazz Detective Midnight Mystery" by alex-morgan
+   (Pixabay Content License), played through
    WebAudio. The engine crossfades the tail into the head so the loop is
    seamless — the track never empties out and never clicks. If the file
    cannot be loaded, it falls back to the code score so the house is never
    silent. The owner can A/B this against the procedural score.            */
-const TRACK_SRC = 'music/noir.mp3?v=84';
+const TRACK_SRC = 'music/lobby-noir.mp3?v=93';
 const Track = {
   buffer: null,
   bus: null,
@@ -5018,50 +4981,53 @@ let boardLastDraw = null;
 /* Per-room dressing, drawn in the lower part of each room so the
    label and the door diamond stay readable. Grayscale, pixel-simple. */
 const ROOM_STYLE = {
-  study:          { floor: '#1d181a', alt: '#282022', wall: '#171114', rug: '#7a1518', rugIn: '#3d1214' },
-  library:        { floor: '#1c1b18', alt: '#28271f', wall: '#161611', rug: '#b82830', rugIn: '#4a1518' },
-  pantry:         { floor: '#1d1b18', alt: '#292622', wall: '#171510', rug: '#55504a', rugIn: '#2e2a25' },
-  'card-room':    { floor: '#1a1d21', alt: '#24282e', wall: '#14171a', rug: '#7a1518', rugIn: '#381013' },
-  'billiard-room':{ floor: '#1a1c16', alt: '#24281e', wall: '#14160f', rug: '#b82830', rugIn: '#4a1518' },
-  conservatory:   { floor: '#1b1e19', alt: '#252a22', wall: '#15170f', rug: '#4a4a44', rugIn: '#26261f' },
-  hall:           { floor: '#201c19', alt: '#2b2621', wall: '#171410', rug: '#8f1d22', rugIn: '#431216' },
-  'dining-room':  { floor: '#1f1d1d', alt: '#2a2525', wall: '#171414', rug: '#7a1518', rugIn: '#3d1214' },
-  sunroom:        { floor: '#1f201a', alt: '#2a2b22', wall: '#171810', rug: '#55554a', rugIn: '#2e2e26' },
+  study:          { floor: '#cfcfd4', alt: '#c2c2ca', wall: '#2c2c34', rug: '#8f1d22', rugIn: '#6e1418' },
+  library:        { floor: '#d0d0d6', alt: '#c4c4cc', wall: '#2c2c34', rug: '#a02028', rugIn: '#74181e' },
+  pantry:         { floor: '#ccccd2', alt: '#bfbfc7', wall: '#2c2c34', rug: '#55504a', rugIn: '#3d3934' },
+  'card-room':    { floor: '#cdccd2', alt: '#c0bfc7', wall: '#2c2c34', rug: '#8f1d22', rugIn: '#6e1418' },
+  'billiard-room':{ floor: '#d1d0d4', alt: '#c4c3cb', wall: '#2c2c34', rug: '#a02028', rugIn: '#74181e' },
+  conservatory:   { floor: '#d2d2d6', alt: '#c5c5cd', wall: '#2c2c34', rug: '#55554a', rugIn: '#3d3d36' },
+  hall:           { floor: '#cfcfd4', alt: '#c2c2ca', wall: '#2c2c34', rug: '#8f1d22', rugIn: '#6e1418' },
+  'dining-room':  { floor: '#ceccd2', alt: '#c1bfc7', wall: '#2c2c34', rug: '#8f1d22', rugIn: '#6e1418' },
+  sunroom:        { floor: '#d2d2d6', alt: '#c5c5cd', wall: '#2c2c34', rug: '#55554a', rugIn: '#3d3d36' },
 };
 
 function drawRoomInterior(ctx, r, cell) {
   const st = ROOM_STYLE[r.id] || ROOM_STYLE.study;
   const ox = r.x * cell, oy = r.y * cell, rw = r.w * cell, rh = r.h * cell;
   const cx = ox + rw / 2, cy = oy + rh / 2;
-  const wallH = Math.max(8, Math.round(cell * 0.38));
-  const W = 4; // stone wall thickness on the sides and bottom
-  // floor: checked stone, like the inspiration boards
+  const wallH = Math.max(10, Math.round(cell * 0.42));
+  const W = 5; // thick stone frame on the sides and bottom
+  // light stone-tile floor with grout lines
   ctx.fillStyle = st.floor; ctx.fillRect(ox, oy, rw, rh);
   ctx.fillStyle = st.alt;
   for (let ty = 0; ty < r.h; ty++) for (let tx = 0; tx < r.w; tx++) {
     if ((tx + ty) % 2) ctx.fillRect(ox + tx * cell, oy + ty * cell, cell, cell);
   }
-  // rug: double border, fringe at the ends
+  ctx.fillStyle = '#9a9aa2';
+  for (let gx = ox; gx <= ox + rw; gx += cell) ctx.fillRect(gx, oy, 1, rh);
+  for (let gy = oy; gy <= oy + rh; gy += cell) ctx.fillRect(ox, gy, rw, 1);
+  // rug: red field with an ornate stepped border
   const rugX = ox + W + rw * 0.08, rugY = oy + wallH + 5, rugW = rw - 2 * W - rw * 0.16, rugH = rh - wallH - 15;
   if (rugH > 8) {
     ctx.fillStyle = st.rug; ctx.fillRect(rugX, rugY, rugW, rugH);
-    ctx.fillStyle = st.rugIn; ctx.fillRect(rugX + 2, rugY + 2, rugW - 4, rugH - 4);
-    ctx.fillStyle = st.rug; ctx.strokeRect(rugX + 5.5, rugY + 5.5, rugW - 11, rugH - 11);
-    ctx.fillStyle = st.rug;
-    for (let fx = rugX + 4; fx < rugX + rugW - 2; fx += 8) { ctx.fillRect(fx, rugY - 1, 2, 2); ctx.fillRect(fx, rugY + rugH - 1, 2, 2); }
+    ctx.fillStyle = st.rugIn; ctx.fillRect(rugX + 3, rugY + 3, rugW - 6, rugH - 6);
+    ctx.fillStyle = '#d6a84b';
+    for (let bx = rugX + 6; bx < rugX + rugW - 4; bx += 9) { ctx.fillRect(bx, rugY + 6, 3, 3); ctx.fillRect(bx, rugY + rugH - 9, 3, 3); }
+    for (let by = rugY + 9; by < rugY + rugH - 6; by += 9) { ctx.fillRect(rugX + 6, by, 3, 3); ctx.fillRect(rugX + rugW - 9, by, 3, 3); }
+    ctx.fillStyle = st.rug; ctx.strokeRect(rugX + 1.5, rugY + 1.5, rugW - 3, rugH - 3);
   }
-  // walls: top band with brick ticks + wallpaper stripes, stone sides/bottom
+  // stone walls: bevelled top band, brick courses, shadow onto the floor
   ctx.fillStyle = st.wall; ctx.fillRect(ox, oy, rw, wallH);
-  ctx.fillStyle = 'rgba(255,255,255,0.04)';
-  for (let sx = ox + 12; sx < ox + rw; sx += 24) ctx.fillRect(sx, oy + 2, 6, wallH - 3);
+  ctx.fillStyle = '#8a8a8a'; ctx.fillRect(ox, oy, rw, 2);
   ctx.fillStyle = '#0a0a0d';
-  for (let bx = ox + 8; bx < ox + rw; bx += 8) ctx.fillRect(bx, oy, 1, wallH);
-  ctx.fillStyle = '#77777f'; ctx.fillRect(ox, oy, rw, 1); // crown moulding
-  ctx.fillStyle = '#55555f'; ctx.fillRect(ox, oy + wallH, rw, 1);
-  ctx.fillStyle = '#26262e';
+  for (let bx = ox + 9; bx < ox + rw; bx += 18) ctx.fillRect(bx, oy + 3, 1, wallH - 5);
+  for (let by = oy + 8; by < oy + wallH - 2; by += 8) ctx.fillRect(ox, by, rw, 1);
+  ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(ox, oy + wallH, rw, 2);
+  ctx.fillStyle = '#3a3a42';
   ctx.fillRect(ox, oy, W, rh); ctx.fillRect(ox + rw - W, oy, W, rh);
   ctx.fillRect(ox, oy + rh - W, rw, W);
-  ctx.fillStyle = '#55555f';
+  ctx.fillStyle = '#8a8a8a';
   ctx.fillRect(ox + W, oy, 1, rh); ctx.fillRect(ox + rw - W - 1, oy, 1, rh);
   ctx.fillRect(ox, oy + rh - W - 1, rw, 1);
   const SHORT = { study: 'STUDY', library: 'LIBRARY', pantry: 'PANTRY', 'card-room': 'CARD',
@@ -5069,77 +5035,79 @@ function drawRoomInterior(ctx, r, cell) {
     'dining-room': 'DINING', sunroom: 'SUNROOM' };
   const label = SHORT[r.id] || r.id.toUpperCase();
   // doorway on the wall edge the entry tile touches
-  const doorWx = cell * 0.8, doorHy = cell * 0.8;
+  const doorW = cell * 0.8;
   ctx.fillStyle = '#050506'; ctx.strokeStyle = '#8a8a8a';
-  if (r.entry.y === r.y) { // top edge
-    ctx.fillRect(r.entry.x * cell + (cell - doorWx) / 2, oy, doorWx, wallH + 3);
-    ctx.strokeRect(r.entry.x * cell + (cell - doorWx) / 2 + 0.5, oy + 0.5, doorWx - 1, wallH + 2);
-  } else if (r.entry.y === r.y + r.h - 1) { // bottom edge
-    ctx.fillRect(r.entry.x * cell + (cell - doorWx) / 2, oy + rh - wallH - 3, doorWx, wallH + 3);
-    ctx.strokeRect(r.entry.x * cell + (cell - doorWx) / 2 + 0.5, oy + rh - wallH - 2.5, doorWx - 1, wallH + 2);
-  } else if (r.entry.x === r.x) { // left edge
-    ctx.fillRect(ox, r.entry.y * cell + (cell - doorHy) / 2, wallH + 3, doorHy);
-    ctx.strokeRect(ox + 0.5, r.entry.y * cell + (cell - doorHy) / 2 + 0.5, wallH + 2, doorHy - 1);
-  } else { // right edge
-    ctx.fillRect(ox + rw - wallH - 3, r.entry.y * cell + (cell - doorHy) / 2, wallH + 3, doorHy);
-    ctx.strokeRect(ox + rw - wallH - 2.5, r.entry.y * cell + (cell - doorHy) / 2 + 0.5, wallH + 2, doorHy - 1);
+  if (r.entry.y === r.y) {
+    ctx.fillRect(r.entry.x * cell + (cell - doorW) / 2, oy, doorW, wallH + 3);
+    ctx.strokeRect(r.entry.x * cell + (cell - doorW) / 2 + 0.5, oy + 0.5, doorW - 1, wallH + 2);
+  } else if (r.entry.y === r.y + r.h - 1) {
+    ctx.fillRect(r.entry.x * cell + (cell - doorW) / 2, oy + rh - wallH - 3, doorW, wallH + 3);
+    ctx.strokeRect(r.entry.x * cell + (cell - doorW) / 2 + 0.5, oy + rh - wallH - 2.5, doorW - 1, wallH + 2);
+  } else if (r.entry.x === r.x) {
+    ctx.fillRect(ox, r.entry.y * cell + (cell - doorW) / 2, wallH + 3, doorW);
+    ctx.strokeRect(ox + 0.5, r.entry.y * cell + (cell - doorW) / 2 + 0.5, wallH + 2, doorW - 1);
+  } else {
+    ctx.fillRect(ox + rw - wallH - 3, r.entry.y * cell + (cell - doorW) / 2, wallH + 3, doorW);
+    ctx.strokeRect(ox + rw - wallH - 2.5, r.entry.y * cell + (cell - doorW) / 2 + 0.5, wallH + 2, doorW - 1);
   }
-  // --- furniture helpers ---
-  const rect = (x, y, w, h, fill, stroke) => {
-    if (fill) { ctx.fillStyle = fill; ctx.fillRect(x, y, w, h); }
-    if (stroke) { ctx.strokeStyle = stroke; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); }
+  // --- 3D-ish furniture: drop shadow, extruded side, lit top face ---
+  const WOOD = '#7d5a38', WOOD_D = '#4a3220', WOOD_S = '#5d4028';
+  const shadow = (x, y, w, h) => { ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.fillRect(x + 3, y + 4, w, h); };
+  const box = (x, y, w, h, top, side, edge) => { // top-down block with a 2px extrusion
+    shadow(x, y, w, h);
+    ctx.fillStyle = side || WOOD_S; ctx.fillRect(x + 2, y + 2, w, h);
+    ctx.fillStyle = top || WOOD; ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = edge || '#a8845a'; ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y, 1, h);
+    ctx.fillStyle = 'rgba(0,0,0,0.3)'; ctx.fillRect(x, y + h - 1, w, 1); ctx.fillRect(x + w - 1, y, 1, h);
   };
-  const books = (x, y, w, h) => {
-    rect(x, y, w, h, '#121216', '#55555f');
-    const cols = ['#7a1518', '#55555f', '#b82830', '#3a3a42'];
-    for (let sy = y + 3; sy + 8 < y + h; sy += 12) {
-      for (let bx = x + 2; bx < x + w - 3; bx += 4) {
-        ctx.fillStyle = cols[(Math.floor(bx / 4) + Math.floor(sy / 12) * 2) % 4];
+  const books = (x, y, w, h) => { // wooden shelf unit, spines on every row
+    box(x, y, w, h, WOOD, WOOD_D);
+    const cols = ['#7a1518', '#55555f', '#b82830', '#8a8a8a', '#3a3a42', '#d6d6da'];
+    for (let sy = y + 4; sy + 8 < y + h - 1; sy += 12) {
+      for (let bx = x + 3; bx < x + w - 4; bx += 4) {
+        ctx.fillStyle = cols[(Math.floor(bx / 4) + Math.floor(sy / 12) * 2) % 6];
         ctx.fillRect(bx, sy, 3, 7);
       }
-      ctx.fillStyle = '#55555f'; ctx.fillRect(x + 1, sy + 8, w - 2, 1);
+      ctx.fillStyle = '#2c2014'; ctx.fillRect(x + 2, sy + 8, w - 4, 1);
     }
   };
-  const plant = (x, y, s) => {
-    ctx.fillStyle = '#3a3a3a'; ctx.fillRect(x - s * 0.3, y, s * 0.6, s * 0.4);
-    ctx.fillStyle = '#55555f';
-    for (let i = 0; i < 4; i++) {
+  const plant = (x, y, s) => { // potted plant: terracotta pot, leafy crown
+    box(x - s * 0.32, y, s * 0.64, s * 0.42, '#a8573a', '#7a3a24', '#d6a884');
+    ctx.fillStyle = '#3f7a3a';
+    for (let i = 0; i < 5; i++) {
       ctx.beginPath();
-      ctx.moveTo(x, y); ctx.lineTo(x - s * 0.45 + i * s * 0.3, y - s * 0.8);
-      ctx.lineTo(x + s * 0.45 - (3 - i) * s * 0.3, y - s * 0.8); ctx.closePath(); ctx.fill();
+      ctx.moveTo(x, y); ctx.lineTo(x - s * 0.5 + i * s * 0.25, y - s * 0.85);
+      ctx.lineTo(x + s * 0.5 - (4 - i) * s * 0.25, y - s * 0.85); ctx.closePath(); ctx.fill();
     }
+    ctx.fillStyle = '#8fd07a'; ctx.fillRect(x - 1, y - s * 0.6, 2, 2);
   };
-  const chair = (x, y, s) => { // y = seat centre
-    rect(x - s / 2, y - s * 0.62, s, s * 0.4, '#1a1a20', '#77777f');
-    ctx.fillStyle = '#7a1518'; ctx.fillRect(x - s * 0.28, y - s * 0.58, s * 0.56, s * 0.26);
-    rect(x - s / 2, y - s * 0.24, s, s * 0.3, '#1a1a20', '#55555f');
-    ctx.fillStyle = '#0a0a0d'; ctx.fillRect(x - s / 2 + 1, y + s * 0.06, 2, s * 0.34); ctx.fillRect(x + s / 2 - 3, y + s * 0.06, 2, s * 0.34);
+  const chair = (x, y, s, back) => { // y = seat centre, back faces up the room
+    shadow(x - s / 2, y - s * 0.3, s, s * 0.5);
+    box(x - s / 2, y - s * 0.68, s, s * 0.4, back || '#7a1518', WOOD_D); // back
+    box(x - s / 2, y - s * 0.3, s, s * 0.32, back || '#7a1518', WOOD_D); // seat
+    ctx.fillStyle = WOOD_D; ctx.fillRect(x - s / 2 + 1, y + s * 0.02, 2, s * 0.3); ctx.fillRect(x + s / 2 - 3, y + s * 0.02, 2, s * 0.3);
   };
-  const armchair = (x, y, s) => { // y = seat centre
-    rect(x - s / 2, y - s * 0.72, s, s * 0.5, '#1a1a20', '#77777f');
-    ctx.fillStyle = '#7a1518'; ctx.fillRect(x - s * 0.3, y - s * 0.68, s * 0.6, s * 0.36);
-    rect(x - s / 2, y - s * 0.3, s, s * 0.34, '#1a1a20', '#55555f');
-    ctx.fillStyle = '#3a3a42'; ctx.fillRect(x - s / 2, y - s * 0.46, s * 0.18, s * 0.46); ctx.fillRect(x + s / 2 - s * 0.18, y - s * 0.46, s * 0.18, s * 0.46);
-    ctx.fillStyle = '#0a0a0d'; ctx.fillRect(x - s / 2 + 1, y + s * 0.04, 2, s * 0.34); ctx.fillRect(x + s / 2 - 3, y + s * 0.04, 2, s * 0.34);
+  const armchair = (x, y, s) => {
+    shadow(x - s / 2, y - s * 0.4, s, s * 0.55);
+    box(x - s / 2, y - s * 0.78, s, s * 0.5, '#8f1d22', WOOD_D);
+    box(x - s / 2, y - s * 0.34, s, s * 0.36, '#b82830', WOOD_D);
+    ctx.fillStyle = WOOD; ctx.fillRect(x - s / 2, y - s * 0.5, s * 0.16, s * 0.5); ctx.fillRect(x + s / 2 - s * 0.16, y - s * 0.5, s * 0.16, s * 0.5);
   };
-  const bench = (x, y, w) => {
-    rect(x - w / 2, y, w, 6, '#1a1a20', '#77777f');
-    ctx.fillStyle = '#7a1518'; ctx.fillRect(x - w / 2 + 2, y + 1, w - 4, 3);
-    ctx.fillStyle = '#0a0a0d'; ctx.fillRect(x - w / 2 + 2, y + 6, 2, 5); ctx.fillRect(x + w / 2 - 4, y + 6, 2, 5);
-  };
+  const bench = (x, y, w) => box(x - w / 2, y, w, 7, '#b82830', WOOD_D);
   const settee = (x, y, w) => {
-    rect(x - w / 2, y - 10, w, 8, '#1a1a20', '#77777f');
-    ctx.fillStyle = '#7a1518'; ctx.fillRect(x - w / 2 + 3, y - 8, w / 2 - 5, 5); ctx.fillRect(x + 2, y - 8, w / 2 - 5, 5);
-    rect(x - w / 2, y - 2, w, 6, '#1a1a20', '#55555f');
-    ctx.fillStyle = '#3a3a42'; ctx.fillRect(x - w / 2, y - 8, 4, 10); ctx.fillRect(x + w / 2 - 4, y - 8, 4, 10);
+    shadow(x - w / 2, y - 8, w, 10);
+    box(x - w / 2, y - 10, w, 8, '#8f1d22', WOOD_D);
+    box(x - w / 2, y - 2, w, 6, '#b82830', WOOD_D);
+    ctx.fillStyle = '#2c2014'; ctx.fillRect(x, y - 2, 1, 6);
   };
   const sconce = (x, y) => {
-    ctx.fillStyle = 'rgba(242,200,75,0.10)'; ctx.fillRect(x - 5, y - 4, 11, 12);
+    ctx.fillStyle = 'rgba(242,200,75,0.14)'; ctx.fillRect(x - 6, y - 5, 13, 13);
     ctx.fillStyle = '#77777f'; ctx.fillRect(x, y, 1, 5);
     ctx.fillStyle = '#f2c84b'; ctx.fillRect(x - 1, y - 2, 3, 2);
     ctx.fillStyle = '#e05a4a'; ctx.fillRect(x, y - 3, 1, 1);
   };
   const candelabra = (x, y) => {
+    shadow(x - 6, y + 4, 12, 3);
     ctx.fillStyle = '#77777f'; ctx.fillRect(x, y, 1, 6); ctx.fillRect(x - 5, y + 2, 11, 1);
     for (const dx of [-5, 0, 5]) {
       ctx.fillStyle = '#8a8a8a'; ctx.fillRect(x + dx, y - 2, 1, 3);
@@ -5147,114 +5115,122 @@ function drawRoomInterior(ctx, r, cell) {
     }
   };
   const chandelier = (x, yTop) => {
-    ctx.fillStyle = '#55555f'; ctx.fillRect(x, yTop, 1, 7);
-    ctx.fillRect(x - 7, yTop + 7, 15, 1);
+    ctx.fillStyle = 'rgba(242,200,75,0.10)'; ctx.fillRect(x - 10, yTop + 8, 20, 12);
+    ctx.fillStyle = '#55555f'; ctx.fillRect(x, yTop, 1, 7); ctx.fillRect(x - 7, yTop + 7, 15, 1);
     for (const dx of [-6, -2, 2, 6]) { ctx.fillStyle = '#8a8a8a'; ctx.fillRect(x + dx, yTop + 4, 1, 4); ctx.fillStyle = '#f2c84b'; ctx.fillRect(x + dx - 1, yTop + 2, 3, 2); }
   };
-  const fireplace = (x, y, w, h) => { // y = top of the mantel shelf
-    rect(x - 2, y, w + 4, 3, '#55555f');
-    rect(x, y + 3, w, h - 3, '#2c2c34', '#77777f');
-    ctx.fillStyle = '#0a0a0d'; ctx.fillRect(x + 3, y + 5, w - 6, h - 7);
-    ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x + 4, y + h - 6, w - 8, 2);
-    ctx.fillStyle = '#7a1518'; ctx.fillRect(x + w / 2 - 4, y + h - 7, 8, 4);
-    ctx.fillStyle = '#e05a4a'; ctx.fillRect(x + w / 2 - 3, y + h - 11, 6, 4);
-    ctx.fillStyle = '#f2c84b'; ctx.fillRect(x + w / 2 - 1, y + h - 14, 3, 3);
-    ctx.fillStyle = '#8a8a8a'; ctx.fillRect(x + 2, y + h - 4, 1, 2); ctx.fillRect(x + w - 3, y + h - 4, 1, 2);
+  const fireplace = (x, y, w, h) => { // stone surround, glowing fire
+    ctx.fillStyle = 'rgba(242,120,60,0.18)'; ctx.fillRect(x - 4, y + 4, w + 8, h + 4);
+    box(x, y, w, h, '#8a8a8a', '#4a4a52', '#b0b0b8');
+    ctx.fillStyle = '#0a0a0d'; ctx.fillRect(x + 4, y + 4, w - 8, h - 6);
+    ctx.fillStyle = '#3a2a1a'; ctx.fillRect(x + 5, y + h - 6, w - 10, 2);
+    ctx.fillStyle = '#7a1518'; ctx.fillRect(x + w / 2 - 4, y + h - 8, 8, 4);
+    ctx.fillStyle = '#e05a4a'; ctx.fillRect(x + w / 2 - 3, y + h - 12, 6, 4);
+    ctx.fillStyle = '#f2c84b'; ctx.fillRect(x + w / 2 - 1, y + h - 15, 3, 3);
+    ctx.fillStyle = '#8a8a8a'; ctx.fillRect(x + 2, y + h - 5, 1, 2); ctx.fillRect(x + w - 3, y + h - 5, 1, 2);
+    box(x - 2, y - 2, w + 4, 3, '#9a9aa2', '#55555f'); // mantel shelf
+    ctx.fillStyle = '#f2c84b'; ctx.fillRect(x + w - 6, y - 6, 2, 4); // candle on the mantel
   };
-  const statue = (x, y, s) => { // y = base bottom
-    rect(x - s * 0.34, y - s * 0.16, s * 0.68, s * 0.16, '#3a3a42', '#77777f');
-    rect(x - s * 0.44, y - s * 0.07, s * 0.88, s * 0.07, '#26262e');
-    rect(x - s * 0.24, y - s * 0.86, s * 0.48, s * 0.7, '#8a8a8a', '#55555f');
-    rect(x - s * 0.31, y - s * 0.86, s * 0.62, s * 0.12, '#9a9aa2');
+  const statue = (x, y, s) => { // on a stepped stone pedestal
+    box(x - s * 0.34, y - s * 0.16, s * 0.68, s * 0.16, '#9a9aa2', '#4a4a52');
+    box(x - s * 0.44, y - s * 0.07, s * 0.88, s * 0.07, '#77777f', '#3a3a42');
+    ctx.fillStyle = '#8a8a8a'; ctx.fillRect(x - s * 0.24, y - s * 0.86, s * 0.48, s * 0.7);
+    ctx.fillStyle = '#9a9aa2'; ctx.fillRect(x - s * 0.31, y - s * 0.86, s * 0.62, s * 0.12);
     ctx.fillStyle = '#55555f'; ctx.fillRect(x - s * 0.42, y - s * 0.78, 2, s * 0.42); ctx.fillRect(x + s * 0.42 - 2, y - s * 0.78, 2, s * 0.42);
     ctx.fillStyle = '#d6d6da'; ctx.fillRect(x - 2, y - s - 4, 4, 4);
   };
   const portrait = (x, y, w, h) => {
-    rect(x, y, w, h, '#121216', '#8a8a8a');
-    rect(x + 2, y + 2, w - 4, h - 4, '#1d1d22');
-    ctx.fillStyle = '#3a3a42'; ctx.fillRect(x + w / 2 - 2, y + 3, 4, 2);
-    ctx.fillStyle = '#d6d6da'; ctx.fillRect(x + w / 2 - 2, y + 5, 4, 4);
-    ctx.fillStyle = (x % 2) ? '#7a1518' : '#3a3a42'; ctx.fillRect(x + 3, y + h - 7, w - 6, 5);
+    box(x, y, w, h, '#3a2c1a', '#2c2014', '#a8845a');
+    ctx.fillStyle = '#1d1d22'; ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
+    ctx.fillStyle = '#3a3a42'; ctx.fillRect(x + w / 2 - 2, y + 5, 4, 2);
+    ctx.fillStyle = '#d6d6da'; ctx.fillRect(x + w / 2 - 2, y + 7, 4, 4);
+    ctx.fillStyle = (x % 2) ? '#7a1518' : '#55555f'; ctx.fillRect(x + 4, y + h - 8, w - 8, 5);
   };
   const tableLamp = (x, y) => {
-    ctx.fillStyle = 'rgba(242,200,75,0.12)'; ctx.fillRect(x - 7, y - 16, 14, 14);
-    ctx.fillStyle = '#55555f'; ctx.fillRect(x - 3, y - 2, 6, 2); ctx.fillRect(x, y - 9, 1, 7);
-    ctx.fillStyle = '#f2c84b'; ctx.fillRect(x - 4, y - 14, 8, 4);
+    ctx.fillStyle = 'rgba(242,200,75,0.14)'; ctx.fillRect(x - 8, y - 18, 16, 16);
+    ctx.fillStyle = '#4a3220'; ctx.fillRect(x - 3, y - 2, 6, 2); ctx.fillRect(x, y - 10, 1, 8);
+    ctx.fillStyle = '#f2c84b'; ctx.fillRect(x - 4, y - 15, 8, 4);
   };
   const globe = (x, y) => {
-    ctx.fillStyle = '#55555f'; ctx.fillRect(x - 1, y - 6, 2, 6); ctx.fillRect(x - 4, y - 1, 8, 1);
-    ctx.beginPath(); ctx.arc(x, y - 11, 6, 0, Math.PI * 2); ctx.fillStyle = '#7a1518'; ctx.fill(); ctx.strokeStyle = '#8a8a8a'; ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(x, y - 17); ctx.lineTo(x, y - 5); ctx.stroke();
+    ctx.fillStyle = '#4a3220'; ctx.fillRect(x - 1, y - 6, 2, 6); ctx.fillRect(x - 4, y - 1, 8, 1);
+    ctx.beginPath(); ctx.arc(x, y - 12, 6, 0, Math.PI * 2); ctx.fillStyle = '#2f5aa8'; ctx.fill(); ctx.strokeStyle = '#a8845a'; ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, y - 18); ctx.lineTo(x, y - 6); ctx.stroke();
+    ctx.fillStyle = '#3f7a3a'; ctx.fillRect(x - 4, y - 14, 3, 3); ctx.fillRect(x + 1, y - 11, 3, 3);
   };
   const barrel = (x, y, s) => {
-    rect(x - s / 2, y - s, s, s, '#2c241a', '#55555f');
+    box(x - s / 2, y - s, s, s, '#8a6a42', '#4a3220');
     ctx.fillStyle = '#77777f'; ctx.fillRect(x - s / 2, y - s * 0.68, s, 1); ctx.fillRect(x - s / 2, y - s * 0.32, s, 1);
   };
-  const sack = (x, y, s) => {
-    rect(x - s / 2, y - s, s, s, '#3a3a42', '#77777f');
-    ctx.fillStyle = '#55555f'; ctx.fillRect(x - 2, y - s, 4, 2);
-  };
+  const sack = (x, y, s) => box(x - s / 2, y - s, s, s, '#8a8a92', '#55555f');
   const vine = (x, y, h) => {
     ctx.fillStyle = '#55555f'; ctx.fillRect(x, y, 1, h);
     ctx.fillStyle = '#3f7a3a';
     for (let i = 0; i * 9 < h; i++) { ctx.fillRect(x - 3, y + 3 + i * 9, 3, 4); ctx.fillRect(x + 1, y + 7 + i * 9, 3, 4); }
   };
   const fountain = (x, y) => {
-    rect(x - 11, y, 22, 6, '#3a3a42', '#77777f');
-    ctx.fillStyle = '#8a8a8a'; ctx.fillRect(x - 9, y + 1, 18, 2);
-    rect(x - 7, y - 8, 14, 4, '#3a3a42', '#77777f');
-    ctx.fillStyle = '#8a8a8a'; ctx.fillRect(x - 5, y - 7, 10, 1);
+    box(x - 12, y, 24, 6, '#9a9aa2', '#4a4a52');
+    ctx.fillStyle = '#8a8a8a'; ctx.fillRect(x - 10, y + 1, 20, 2);
+    box(x - 7, y - 8, 14, 4, '#9a9aa2', '#4a4a52');
     ctx.fillStyle = '#55555f'; ctx.fillRect(x - 1, y - 15, 2, 7); ctx.fillRect(x - 3, y - 17, 6, 2);
     ctx.fillStyle = '#d6d6da'; ctx.fillRect(x - 1, y - 20, 2, 3);
   };
   const teaTable = (x, y) => {
-    ctx.beginPath(); ctx.arc(x, y, cell * 0.3, 0, Math.PI * 2); ctx.fillStyle = '#1a1a20'; ctx.fill(); ctx.strokeStyle = '#77777f'; ctx.stroke();
-    rect(x - 3, y - 2, 6, 4, '#8a8a8a', '#55555f'); ctx.fillStyle = '#f2c84b'; ctx.fillRect(x + 4, y - 2, 2, 2);
+    ctx.fillStyle = 'rgba(0,0,0,0.32)'; ctx.fillRect(x - cell * 0.3 + 3, y - cell * 0.3 + 4, cell * 0.6, cell * 0.6);
+    ctx.beginPath(); ctx.arc(x, y, cell * 0.3, 0, Math.PI * 2); ctx.fillStyle = WOOD; ctx.fill(); ctx.strokeStyle = '#a8845a'; ctx.stroke();
+    box(x - 3, y - 2, 6, 4, '#8a8a8a', '#55555f'); ctx.fillStyle = '#f2c84b'; ctx.fillRect(x + 4, y - 2, 2, 2);
   };
   const wineRack = (x, y, w, h) => {
-    rect(x, y, w, h, '#121216', '#55555f');
-    for (let ry = y + 3; ry + 6 < y + h; ry += 8) {
-      for (let bx = x + 2; bx < x + w - 3; bx += 4) {
+    box(x, y, w, h, '#3a2c1a', '#2c2014');
+    for (let ry = y + 4; ry + 6 < y + h - 1; ry += 9) {
+      for (let bx = x + 3; bx < x + w - 4; bx += 4) {
         ctx.fillStyle = (bx % 8) ? '#7a1518' : '#55555f'; ctx.fillRect(bx, ry, 3, 5);
       }
-      ctx.fillStyle = '#55555f'; ctx.fillRect(x + 1, ry + 6, w - 2, 1);
+      ctx.fillStyle = '#2c2014'; ctx.fillRect(x + 2, ry + 6, w - 4, 1);
     }
   };
-  const fy = oy + wallH; // floor top
+  const sideboard = (x, y, w) => {
+    box(x, y, w, 8, WOOD, WOOD_D);
+    ctx.fillStyle = '#2c2014'; ctx.fillRect(x + w / 2 - 1, y + 3, 2, 2);
+  };
+  const fy = oy + wallH;
   switch (r.id) {
     case 'study':
       books(ox + W + 1, fy + 2, rw * 0.24, rh - wallH - 14);
       books(ox + rw - W - rw * 0.24 - 1, fy + 2, rw * 0.24, rh - wallH - 14);
       fireplace(cx - rw * 0.16, oy + wallH - 4, rw * 0.32, 18);
-      portrait(cx - rw * 0.16, oy + 3, 12, 16); portrait(cx + rw * 0.16 - 12, oy + 3, 12, 16);
-      rect(cx - rw * 0.2, fy + rh * 0.42, rw * 0.4, 10, '#1a1a20', '#77777f');
-      ctx.fillStyle = '#d6d6da'; ctx.fillRect(cx - rw * 0.07, fy + rh * 0.42 - 4, 7, 4);
-      ctx.fillStyle = '#0a0a0d'; ctx.fillRect(cx + rw * 0.08, fy + rh * 0.42 - 3, 3, 3);
+      box(cx - rw * 0.2, fy + rh * 0.42, rw * 0.4, 10, WOOD, WOOD_D);
+      ctx.fillStyle = '#f2f2f5'; ctx.fillRect(cx - 7, fy + rh * 0.42 - 3, 14, 4);
+      ctx.fillStyle = '#0a0a0d'; ctx.fillRect(cx + 2, fy + rh * 0.42 - 2, 1, 3);
       tableLamp(cx - rw * 0.16, fy + rh * 0.42);
       globe(cx + rw * 0.3, fy + rh * 0.55);
       armchair(cx - rw * 0.3, fy + rh * 0.74, cell * 0.55); armchair(cx + rw * 0.3, fy + rh * 0.74, cell * 0.55);
+      sideboard(ox + W + 2, oy + rh - 18, rw * 0.28); plant(ox + W + 8, oy + rh - 18, cell * 0.4);
+      plant(ox + rw - W - 8, fy + 6, cell * 0.45);
       sconce(ox + W + 2, fy + 3); sconce(ox + rw - W - 3, fy + 3);
       break;
     case 'library':
       books(ox + W + 1, fy + 2, rw - 2 * W - 2, 34);
       books(ox + W + 1, fy + 48, rw * 0.3, rh - wallH - 52);
-      rect(cx - rw * 0.22, cy + 4, rw * 0.44, 8, '#1a1a20', '#77777f');
-      ctx.fillStyle = '#d6d6da'; ctx.fillRect(cx - 6, cy, 12, 4);
+      box(cx - rw * 0.22, cy + 4, rw * 0.44, 8, WOOD, WOOD_D);
+      ctx.fillStyle = '#f2f2f5'; ctx.fillRect(cx - 6, cy, 12, 4);
       tableLamp(cx - rw * 0.18, cy + 4);
       armchair(ox + W + cell * 0.42, cy + 8, cell * 0.5); armchair(ox + rw - W - cell * 0.42, cy + 8, cell * 0.5);
+      // ladder leaning on the top shelf
+      ctx.fillStyle = '#7d5a38'; ctx.fillRect(cx + rw * 0.28, fy + 2, 2, 40); ctx.fillRect(cx + rw * 0.28 + 8, fy + 2, 2, 40);
+      ctx.fillStyle = '#a8845a'; for (let ly = fy + 8; ly < fy + 38; ly += 7) ctx.fillRect(cx + rw * 0.28, ly, 10, 1);
       portrait(ox + rw - W - 14, oy + 4, 10, 14);
       sconce(ox + W + 2, fy + 2); sconce(ox + rw - W - 3, fy + 2);
       break;
     case 'pantry':
       for (const side of [0, 1]) {
         const sx = side ? ox + rw - W - cell * 0.7 : ox + W + 1;
-        rect(sx, fy + 2, cell * 0.7, rh - wallH - 10, '#141418', '#55555f');
+        box(sx, fy + 2, cell * 0.7, rh - wallH - 10, '#5d4028', '#3a2c1a');
         for (let jy = fy + 6; jy < oy + rh - 10; jy += 10) {
           ctx.fillStyle = '#77777f'; ctx.fillRect(sx + 3, jy, 5, 6);
           ctx.fillStyle = '#b82830'; ctx.fillRect(sx + 3, jy + 3, 5, 1);
         }
       }
-      rect(cx - rw * 0.22, fy + rh * 0.34, rw * 0.44, 8, '#1a1a20', '#77777f');
+      box(cx - rw * 0.22, fy + rh * 0.34, rw * 0.44, 8, '#8a8a8a', '#4a4a52');
       for (const dx of [-0.12, 0, 0.12]) { ctx.fillStyle = '#77777f'; ctx.fillRect(cx + dx * rw - 2, fy + rh * 0.34 - 6, 5, 6); ctx.fillStyle = '#b82830'; ctx.fillRect(cx + dx * rw - 2, fy + rh * 0.34 - 3, 5, 1); }
       sack(cx - rw * 0.3, fy + rh * 0.58, 13); sack(cx + rw * 0.3, fy + rh * 0.58, 13);
       barrel(ox + W + cell * 0.32, oy + rh - 14, 16); barrel(ox + rw - W - cell * 0.32, oy + rh - 14, 16);
@@ -5264,27 +5240,27 @@ function drawRoomInterior(ctx, r, cell) {
     case 'card-room':
       chandelier(cx, oy);
       portrait(ox + W + 1, fy + rh * 0.28, 9, 12); portrait(ox + rw - W - 10, fy + rh * 0.28, 9, 12);
-      rect(cx - rw * 0.32, cy - rh * 0.12, rw * 0.64, rh * 0.26, '#1a1a20', '#77777f');
-      ctx.fillStyle = '#7a1518'; ctx.fillRect(cx - rw * 0.28, cy - rh * 0.09, rw * 0.56, rh * 0.2);
+      box(cx - rw * 0.32, cy - rh * 0.12, rw * 0.64, rh * 0.26, '#7a1518', WOOD_D);
+      ctx.fillStyle = '#b82830'; ctx.fillRect(cx - rw * 0.28, cy - rh * 0.09, rw * 0.56, rh * 0.2);
       chair(cx - rw * 0.32, cy - rh * 0.3, cell * 0.5); chair(cx + rw * 0.32, cy - rh * 0.3, cell * 0.5);
       chair(cx - rw * 0.32, cy + rh * 0.22, cell * 0.5); chair(cx + rw * 0.32, cy + rh * 0.22, cell * 0.5);
       ctx.fillStyle = '#f2f2f5'; ctx.fillRect(cx - 2, cy - 2, 4, 4);
       for (const dx of [-0.16, 0.16]) for (let k = 0; k < 3; k++) {
-        ctx.fillStyle = ['#b82830', '#f2f2f5', '#77777f'][k]; ctx.fillRect(cx + dx * rw - 2, cy + k * 2 - 2, 4, 2);
+        ctx.fillStyle = ['#d6d6da', '#f2f2f5', '#55555f'][k]; ctx.fillRect(cx + dx * rw - 2, cy + k * 2 - 2, 4, 2);
       }
-      rect(ox + W + 2, fy + rh * 0.62, 16, 5, '#1a1a20', '#55555f');
+      box(ox + W + 2, fy + rh * 0.62, 16, 5, WOOD, WOOD_D);
       tableLamp(ox + W + 10, fy + rh * 0.62);
       break;
     case 'billiard-room':
       for (const side of [0, 1]) {
         const rx = side ? ox + rw - W - 5 : ox + W + 1;
-        ctx.fillStyle = '#55555f'; ctx.fillRect(rx, fy + rh * 0.28, 3, rh * 0.4);
+        ctx.fillStyle = '#4a3220'; ctx.fillRect(rx, fy + rh * 0.28, 3, rh * 0.4);
         ctx.fillStyle = '#d6d6da';
         for (let i = 0; i < 4; i++) ctx.fillRect(side ? rx - 7 : rx + 1, fy + rh * 0.3 + i * 9, 8, 1);
       }
       portrait(ox + W + 8, oy + 4, 12, 16); portrait(ox + rw - W - 20, oy + 4, 12, 16);
       sconce(ox + rw - W - 3, fy + 3); sconce(ox + W + 2, fy + 3);
-      rect(cx - rw * 0.36, cy - rh * 0.2, rw * 0.72, rh * 0.4, '#141418', '#77777f');
+      box(cx - rw * 0.36, cy - rh * 0.2, rw * 0.72, rh * 0.4, '#7a1518', WOOD_D);
       ctx.fillStyle = '#7a1518'; ctx.fillRect(cx - rw * 0.32, cy - rh * 0.16, rw * 0.64, rh * 0.32);
       for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
         ctx.fillStyle = '#0a0a0d'; ctx.fillRect(cx + dx * rw * 0.32 - 2, cy + dy * rh * 0.16 - 2, 4, 4);
@@ -5307,8 +5283,8 @@ function drawRoomInterior(ctx, r, cell) {
       ctx.beginPath(); ctx.moveTo(cx - rad, oy + wallH + 4); ctx.lineTo(cx + rad, oy + wallH + 4); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(cx - rad, baseY); ctx.lineTo(cx + rad, baseY); ctx.stroke();
       vine(cx - rad * 0.6, baseY, 20); vine(cx + rad * 0.6, baseY, 20);
-      rect(ox + W + 1, fy + rh * 0.3, 10, rh * 0.42, '#1a1a20', '#55555f');
-      rect(ox + rw - W - 11, fy + rh * 0.3, 10, rh * 0.42, '#1a1a20', '#55555f');
+      box(ox + W + 1, fy + rh * 0.3, 10, rh * 0.42, '#5d4028', '#3a2c1a');
+      box(ox + rw - W - 11, fy + rh * 0.3, 10, rh * 0.42, '#5d4028', '#3a2c1a');
       plant(ox + W + 6, fy + rh * 0.32, cell * 0.55); plant(ox + rw - W - 6, fy + rh * 0.32, cell * 0.55);
       plant(ox + W + 6, fy + rh * 0.62, cell * 0.55); plant(ox + rw - W - 6, fy + rh * 0.62, cell * 0.55);
       plant(ox + W + cell * 0.4, oy + rh - 8, cell * 0.7); plant(ox + rw - W - cell * 0.4, oy + rh - 8, cell * 0.7);
@@ -5317,24 +5293,24 @@ function drawRoomInterior(ctx, r, cell) {
       teaTable(ox + W + cell * 0.4, cy);
       break; }
     case 'hall':
-      ctx.fillStyle = '#7a1518'; ctx.fillRect(cx - rw * 0.16, fy + 2, rw * 0.32, rh - wallH - 12);
+      ctx.fillStyle = '#8f1d22'; ctx.fillRect(cx - rw * 0.16, fy + 2, rw * 0.32, rh - wallH - 12);
       ctx.fillStyle = '#b82830'; ctx.fillRect(cx - rw * 0.16 + 2, fy + 4, rw * 0.32 - 4, rh - wallH - 16);
-      ctx.fillStyle = '#7a1518';
+      ctx.fillStyle = '#8f1d22';
       for (let sy = fy + 12; sy < oy + rh - 12; sy += 9) ctx.fillRect(cx - rw * 0.16 + 2, sy, rw * 0.32 - 4, 1);
       statue(ox + rw * 0.22, oy + rh * 0.62, cell * 0.85); statue(ox + rw * 0.78, oy + rh * 0.62, cell * 0.85);
       chandelier(cx, oy);
       portrait(ox + W + 10, oy + 4, 12, 16); portrait(ox + rw - W - 22, oy + 4, 12, 16);
-      rect(ox + W + 1, fy + 2, 10, rh - wallH - 14, '#141418', '#55555f');
+      box(ox + W + 1, fy + 2, 10, rh - wallH - 14, '#3a2c1a', '#2c2014');
       ctx.fillStyle = '#d6d6da'; ctx.fillRect(ox + W + 4, fy + 6, 4, 6);
       ctx.fillStyle = '#55555f'; ctx.fillRect(ox + W + 5, fy + 14, 1, rh - wallH - 26);
       candelabra(ox + rw * 0.22, fy + 4); candelabra(ox + rw * 0.78, fy + 4);
       bench(cx, oy + rh - 26, rw * 0.3);
       break;
     case 'dining-room':
-      rect(cx - rw * 0.3, fy + 2, rw * 0.6, 6, '#1a1a20', '#55555f');
+      sideboard(cx - rw * 0.3, fy + 2, rw * 0.6);
       for (const dx of [-0.2, 0, 0.2]) { ctx.fillStyle = '#8a8a8a'; ctx.fillRect(cx + dx * rw, fy - 2, 1, 2); ctx.fillStyle = '#f2c84b'; ctx.fillRect(cx + dx * rw - 1, fy - 4, 3, 2); }
       chandelier(cx, oy);
-      rect(cx - rw * 0.36, cy - rh * 0.14, rw * 0.72, rh * 0.28, '#1a1a20', '#77777f');
+      box(cx - rw * 0.36, cy - rh * 0.14, rw * 0.72, rh * 0.28, WOOD, WOOD_D);
       ctx.fillStyle = '#f2f2f5';
       for (let i = -1; i <= 1; i++) { ctx.fillRect(cx + i * rw * 0.22 - 3, cy - rh * 0.05, 6, 3); ctx.fillRect(cx + i * rw * 0.22 - 3, cy + rh * 0.06, 6, 3); }
       ctx.fillStyle = '#8a8a8a';
@@ -5352,8 +5328,8 @@ function drawRoomInterior(ctx, r, cell) {
       ctx.strokeRect(ox + W + 2, oy + 1, rw - 2 * W - 4, wallH - 1);
       ctx.beginPath(); ctx.moveTo(cx, oy + 1); ctx.lineTo(cx, oy + wallH); ctx.moveTo(ox + W + 2, oy + wallH / 2); ctx.lineTo(ox + rw - W - 2, oy + wallH / 2); ctx.stroke();
       ctx.fillStyle = 'rgba(235,235,242,0.25)'; ctx.fillRect(ox + W + 4, oy + 2, rw - 2 * W - 8, wallH - 3);
-      rect(ox + W + 3, fy + 1, rw * 0.3, 5, '#1a1a20', '#55555f');
-      rect(ox + rw - W - 3 - rw * 0.3, fy + 1, rw * 0.3, 5, '#1a1a20', '#55555f');
+      box(ox + W + 3, fy + 1, rw * 0.3, 5, '#5d4028', '#3a2c1a');
+      box(ox + rw - W - 3 - rw * 0.3, fy + 1, rw * 0.3, 5, '#5d4028', '#3a2c1a');
       plant(ox + W + 9, fy + 3, cell * 0.4); plant(ox + rw - W - 9, fy + 3, cell * 0.4);
       teaTable(cx, cy);
       armchair(ox + W + cell * 0.5, cy, cell * 0.5); armchair(ox + rw - W - cell * 0.5, cy, cell * 0.5);
@@ -5479,10 +5455,10 @@ function drawBoard(cv, s, c, opts) {
     const ox = sameTile ? (sameTile - 1) * 8 - 4 : 0;
     const av = avatarById(p.avatar, p.color);
     const rows = moving && av.walk ? av.walk[Math.min(3, Math.floor(strideFrac * 4))] : av.rows;
-    const scale = 2; // 28x40 sprite in a 62px cell: feet on the tile, head intact
+    const scale = cell >= 40 ? 1.5 : 1; // small on the board: 21x30 (TV) / 14x20 (phone)
     const w = rows[0].length * scale, h = rows.length * scale;
-    const px = (disp.x + 0.5) * cell - w / 2 + ox;
-    const py = Math.max(0, (disp.y + 1) * cell - h + 2 + bob); // top row: never clip the head
+    const px = Math.round((disp.x + 0.5) * cell - w / 2 + ox);
+    const py = Math.max(0, Math.round((disp.y + 1) * cell - h + 2 + bob)); // top row: never clip the head
     ctx.save();
     if (p.eliminated) ctx.globalAlpha = 0.35;
     drawSprite(ctx, rows, px, py, scale);
