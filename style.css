@@ -1,6 +1,6 @@
 /* ============================================================
    GRAYHAVEN — pixel noir murder mystery
-   big-screen build v0.8.1 — monochrome, rain, CRT
+   big-screen build v0.9.0 — monochrome, rain, CRT
    ============================================================ */
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -1733,3 +1733,35 @@ body.phone-paper #ui { justify-content: flex-start; padding-top: 18px; }
 }
 .arrow-cap { font-size: 7px; letter-spacing: 0.22em; color: #7a5a2e; }
 .arrow-current { font-size: 12px; letter-spacing: 0.1em; color: #26221a; }
+
+/* ---------- big screen play: everything fits, no scrolling ---------- */
+#screen-game.play-open { max-width: 1480px; gap: 6px; }
+#screen-game.play-open .masthead { gap: 2px; }
+#screen-game.play-open .title.small { font-size: clamp(22px, 3vw, 30px); }
+#screen-game.play-open .case-no, #screen-game.play-open #game-phase, #screen-game.play-open .countdown { display: none; }
+#screen-game.play-open .foot, #screen-game.play-open .game-controls { display: none; }
+#ui:has(#screen-game.play-open:not(.hidden)) { justify-content: flex-start; padding: 6px 12px; }
+#screen-game.play-open .game-panel.play-mode { gap: 4px; }
+#screen-game.play-open .play-stage { flex-direction: row; flex-wrap: wrap; align-items: flex-start; gap: 12px; }
+#screen-game.play-open .play-stage > .field-label { width: 100%; }
+#screen-game.play-open #board-canvas {
+  width: min(100%, calc(100vh - 108px));
+  height: auto;
+  margin: 0;
+  flex: 0 1 auto;
+}
+#screen-game.play-open .play-side {
+  flex: 1 1 300px; max-width: 400px;
+  display: flex; flex-direction: column; gap: 8px;
+  max-height: calc(100vh - 108px);
+  overflow-y: auto;
+}
+#screen-game.play-open .play-side > .field-label, #screen-game.play-open #play-chat { display: none; }
+#screen-game.play-open .play-log { max-height: calc(100vh - 140px); overflow-y: auto; }
+@media (max-width: 900px) {
+  #screen-game.play-open .play-stage { flex-direction: column; }
+  #screen-game.play-open .play-side { width: 100%; flex: 1 1 auto; max-height: none; }
+  #screen-game.play-open #board-canvas { width: 100%; }
+}
+
+.play-log-line { overflow-wrap: anywhere; }

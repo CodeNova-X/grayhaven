@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.8.1
+   big-screen build v0.9.0
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -53,6 +53,14 @@ const PAL = {
   r: '#7a1518', // blood red (deep)
   R: '#b82830', // house red
   e: '#e05a4a', // faded red (highlights)
+  c: '#2a7f7f', b: '#7fd6d0', // teal
+  o: '#c95a1f', y: '#f2c84b', // orange / gold
+  v: '#7a4fb8', j: '#c9a8f0', // violet
+  f: '#3f7a3a', h: '#8fd07a', // forest
+  n: '#2f5aa8', a: '#7aa8f0', // navy
+  l: '#a83a7a', i: '#e08ac0', // plum
+  u: '#b8860b', // ochre
+  q: '#b57a4e', z: '#8a5a34', x: '#5e3a22', // skin tones
 };
 
 // Normalise rows to a common width so a stray typo can't break the art.
@@ -83,51 +91,59 @@ function makeAvatarCanvas(rows, scale) {
 
 /* Full-body suspects: 12x16 body + 4 rows of legs. The walk frames are
    the same body with the legs mid-stride, so tokens actually walk. */
+/* Full-body detectives: 14x20 — hat, face, neck, torso, legs.
+   The walk frames are the same body with the legs mid-stride, so
+   tokens actually walk. A/B/T are placeholders recoloured per
+   build (see CHAR_COLORS): every detective gets their own colour
+   and skin tone instead of sharing the house palette. */
 const SPRITE_LEGS = {
   boots: {
-    idle: ['...km..mk...', '...kk..kk...', '..kkk..kkk..', '.kkkk..kkkk.'],
-    walkA: ['..km....mk..', '..kk....kk..', '.kkk....kkk.', 'kkkk....kkkk'],
-    walkB: ['....km....mk', '....kk....kk', '.kkk....kkk.', 'kkkk....kkkk'],
+    idle: ['....kk..kk....', '....kk..kk....', '....kk..kk....', '...kkk..kkk...', '..kkkk..kkkk..'],
+    walkA: ['....kk..kk....', '...kk....kk...', '...kk....kk...', '..kkk....kkk..', '.kkkk....kkkk.'],
+    walkB: ['....kk..kk....', '....kk....kk..', '....kk....kk..', '..kkk....kkk..', 'kkkk....kkkk..'],
   },
   male: {
-    idle: ['...kk..kk...', '...kk..kk...', '..kkk..kkk..', '.eRRR..RRRe.'],
-    walkA: ['..kk....kk..', '..kk....kk..', '.kkk....kkk.', 'eRRR....RRRe'],
-    walkB: ['....kk....kk', '....kk....kk', '.kkk....kkk.', 'eRRR....RRRe'],
+    idle: ['....dd..dd....', '....dd..dd....', '...ddd..ddd...', '...ddd..ddd...', '...BBB..BBB...'],
+    walkA: ['....dd..dd....', '...dd....dd...', '...dd....dd...', '..ddd....ddd..', '.BBB....BBB...'],
+    walkB: ['....dd..dd....', '....dd....dd..', '....dd....dd..', '..ddd....ddd..', 'BBB....BBB....'],
   },
   dress: {
-    idle: ['..kkkkkkkk..', '.kkkkkkkkkk.', '.kmmmmmmmmk.', '.eR......eR.'],
-    walkA: ['..kkkkkkkk..', '.kkkkkkkkkk.', '.kmmmmmmmmk.', 'eR........eR'],
-    walkB: ['..kkkkkkkk..', '.kkkkkkkkkk.', '.kmmmmmmmmk.', '..eR....eR..'],
+    idle: ['...AAAAAAAA...', '..AAAAAAAAAA..', '.AAAAAAAAAAAA.', '.AAAAAAAAAAAA.', '...kk......kk.'],
+    walkA: ['...AAAAAAAA...', '..AAAAAAAAAA..', '.AAAAAAAAAAAA.', '.AAAAAAAAAAAA.', '..kk........kk'],
+    walkB: ['...AAAAAAAA...', '..AAAAAAAAAA..', '.AAAAAAAAAAAA.', '.AAAAAAAAAAAA.', 'kk..........kk'],
   },
 };
-function spriteFrames(body, kind) {
+function spriteFrames(body, kind, recolor) {
+  const R = recolor || ((rows) => rows);
   const legs = SPRITE_LEGS[kind] || SPRITE_LEGS.male;
   return {
-    rows: normalizeRows(body.concat(legs.idle)),
-    walk: [normalizeRows(body.concat(legs.walkA)), normalizeRows(body.concat(legs.walkB))],
+    rows: normalizeRows(R(body).concat(R(legs.idle))),
+    walk: [normalizeRows(R(body).concat(R(legs.walkA))), normalizeRows(R(body).concat(R(legs.walkB)))],
   };
 }
 
 /* ---------------- character builder ----------------
    No presets: every detective is assembled from parts — hat, coat
    and legs. The id is just the parts, so a built character travels
-   in the join message and renders anywhere avatarById is used. */
-const CHAR_FACE = ['..kttttttk..', '..ktkttktk..', '..krttttrk..', '...kkkkkk...'];
+   in the join message and renders anywhere avatarById is used.
+   A/B/T placeholders are recoloured from CHAR_COLORS by hash of
+   the build id, so no two builds share the same colour scheme. */
+const CHAR_FACE = ['...kkkkkkkk...', '...kTTTTTTk...', '...kTkTTkTk...', '...kTTkkTTk...', '....kkkkkk....'];
 const CHAR_HATS = {
-  fedora: ['...rrrrrr...', '..rrRRRRrr..', 'kkkkkkkkkkkk'],
-  bob:    ['...RRRRRR...', '..eRRRRRRe..', '..RRRRRRRR..'],
-  cap:    ['....rrrr....', '..rrRRRRrr..', '..rrrrrrrr..'],
-  veil:   ['...kkkkkk...', '..kmmmmmmk..', '..kkkkkkkk..'],
-  beret:  ['....RRRRR...', '..eRRRRRRe..', '..eRRRRRRk..'],
-  bare:   ['...dddddd...', '..dddddddd..', '............'],
+  fedora: ['....kkkkkk....', '...kAAAAAAk...', '...kAAAAAAAAk.', '.kkkkkkkkkkkk.'],
+  bob:    ['...kAAAAAAk...', '..kAAAAAAAAk..', '..kAAAAAAAAk..', '..kAAAAAAAAk..'],
+  cap:    ['....kAAAAk....', '...kAAAAAAk...', '..kAAAAAAAAk..', '..kkkkkkkkkk..'],
+  veil:   ['...kkkkkkkk...', '..kBBBBBBBBk..', '..kkkkkkkkkk..', '...kkkkkkkk...'],
+  beret:  ['....kAAAAk....', '...kAAAAAAk...', '..kAAAAAAk....', '..kAAAAAAAAk..'],
+  bare:   ['...kkkkkkkk...', '...kBBBBBBk...', '...kBTTTTBk...', '..............'],
 };
 const CHAR_COATS = {
-  trench:  ['..kRRRRRRk..', '.kRwwwwwwRk.', '.kRwkwkwkRk.', '..kRRRRRRk..'],
-  dress:   ['..krrrrrrk..', '.krRrrRrrRk.', 'krRrrrrrrRrk', '..krrrrrrk..'],
-  suit:    ['.dkddddddkd.', '.dkdRRdddkd.', '.dkdRmdRdkd.', '..kddddddk..'],
-  black:   ['.kkkkkkkkkk.', '.kkkRRRRkkk.', '.kkkRkkRkkk.', '..kkkkkkkk..'],
-  white:   ['..kwwwwwwk..', '.kwwwwwwwwk.', '.kwwRRRRwwk.', '..kwwwwwwk..'],
-  crimson: ['..kRRRRRRk..', '.kReeeeeeRk.', '.kReeRReeRk.', '..kRRRRRRk..'],
+  trench:  ['..kAAAAAAAAk..', '.kAAwwwwAAk...', '.kAAwkkwAAk...', '.kAAAAAAAAk...', '..kkkkkkkkkk..'],
+  dress:   ['..kAAAAAAAk...', '.kAAABBBAAk...', '.kAAAAAAAAk...', '..kAAAAAAAAk..', '..kkkkkkkkkk..'],
+  suit:    ['..kdddddddk...', '.kddddddddk...', '.kddBBBBddk...', '.kddddddddk...', '..kkkkkkkkkk..'],
+  black:   ['..kkkkkkkkk...', '.kkkkkkkkkk...', '.kkkBBBBkkk...', '.kkkkkkkkkk...', '..kkkkkkkkkk..'],
+  white:   ['..kwwwwwwwwk..', '.kwwwBBBBwwwk.', '.kwwwBBBBwwwk.', '.kwwwwwwwwk...', '..kkkkkkkkkk..'],
+  crimson: ['..kAAAAAAAAk..', '.kAAwwBBwwAAk.', '.kAAwwBBwwAAk.', '.kAAAAAAAAk...', '..kkkkkkkkkk..'],
 };
 const CHAR_LEGS = { trousers: 'male', boots: 'boots', skirt: 'dress' };
 const CHAR_PARTS = [
@@ -143,9 +159,18 @@ function parseBuild(id) {
   if (!CHAR_HATS[p[1]] || !CHAR_COATS[p[2]] || !CHAR_LEGS[p[3]]) return null;
   return { hat: p[1], coat: p[2], legs: p[3] };
 }
+/* [primary, accent, skin] — one scheme per build, hashed from the id */
+const CHAR_COLORS = [
+  ['R', 'e', 't'], ['c', 'b', 'q'], ['o', 'y', 'z'], ['v', 'j', 't'],
+  ['f', 'h', 'q'], ['n', 'a', 'z'], ['l', 'i', 'x'], ['u', 'y', 'q'], ['m', 's', 't'],
+];
 function buildAvatar(b) {
   const kind = CHAR_LEGS[b.legs] || 'male';
-  return { id: buildId(b), tagline: '', ...spriteFrames(CHAR_HATS[b.hat].concat(CHAR_FACE, CHAR_COATS[b.coat]), kind) };
+  const id = buildId(b);
+  let hash = 0; for (let i = 0; i < id.length; i++) hash = (hash * 31 + id.charCodeAt(i)) >>> 0;
+  const col = CHAR_COLORS[hash % CHAR_COLORS.length];
+  const recolor = (rows) => rows.map((r) => r.replaceAll('A', col[0]).replaceAll('B', col[1]).replaceAll('T', col[2]));
+  return { id, tagline: '', ...spriteFrames(CHAR_HATS[b.hat].concat(CHAR_FACE, ['....kkkkkk....'], CHAR_COATS[b.coat]), kind, recolor) };
 }
 function randomBuildId() {
   const pickFrom = (o) => Object.keys(o)[Math.floor(Math.random() * Object.keys(o).length)];
@@ -154,9 +179,20 @@ function randomBuildId() {
 
 /* Resolve any character id: built ones assemble from parts, anything
    else (old saved presets) falls back to the default build. */
+/* Old preset ids (bots) map to distinct builds, so each persona
+   keeps their own hat, coat and colour instead of all defaulting. */
+const LEGACY_BUILDS = {
+  detective: { hat: 'fedora', coat: 'trench', legs: 'trousers' },
+  reporter:  { hat: 'cap', coat: 'crimson', legs: 'boots' },
+  sergeant:  { hat: 'beret', coat: 'suit', legs: 'boots' },
+  widow:     { hat: 'veil', coat: 'dress', legs: 'skirt' },
+  butler:    { hat: 'fedora', coat: 'black', legs: 'trousers' },
+  doctor:    { hat: 'bare', coat: 'trench', legs: 'trousers' },
+};
 const avatarById = (id) => {
   const b = parseBuild(id);
-  return b ? buildAvatar(b) : buildAvatar(DEFAULT_BUILD);
+  if (b) return buildAvatar(b);
+  return buildAvatar(LEGACY_BUILDS[id] || DEFAULT_BUILD);
 };
 
 /* ---------------- the city scene ---------------- */
@@ -435,7 +471,7 @@ function drawJoinScene(now) {
 function horizonY() {
   // flat distant ground the mansion stands on — high on the screen, so
   // the house reads far behind the gate instead of hiding behind it
-  return groundY - Math.floor(SH * 0.30);
+  return groundY - Math.floor(SH * 0.21);
 }
 
 function drawMansion(ctx, t) {
@@ -539,57 +575,20 @@ function drawMansion(ctx, t) {
   ctx.fillStyle = '#4a4a4a';
   ctx.fillRect(cx - 5, base - 1, 10, 1); ctx.fillRect(cx - 6, base, 12, 1);
 
-  // winding path on the flat ground, door -> gate
+  // the path: door -> gate. Wide, edged, with stepping stones, so the
+  // grounds read as a place people walk, not an empty field
   for (let y = base + 1; y <= groundY; y++) {
     const f = (y - base) / Math.max(1, groundY - base);
-    const px = cx + Math.round(3 * Math.sin(f * 2.4));
-    ctx.fillStyle = '#5e5e5e'; ctx.fillRect(px - 2, y, 4, 1);
-    ctx.fillStyle = '#111111'; ctx.fillRect(px - 2, y, 1, 1); ctx.fillRect(px + 2, y, 1, 1);
+    const px = cx + Math.round(4 * Math.sin(f * 2.4));
+    const wdt = Math.round(4 + f * 4); // widens toward the gate
+    ctx.fillStyle = '#4a4a4a'; ctx.fillRect(px - Math.floor(wdt / 2), y, wdt, 1);
+    ctx.fillStyle = '#6f6f6f'; ctx.fillRect(px - 1, y, 2, 1);
+    ctx.fillStyle = '#111111';
+    ctx.fillRect(px - Math.floor(wdt / 2) - 1, y, 1, 1);
+    ctx.fillRect(px + Math.floor(wdt / 2), y, 1, 1);
+    if (y % 4 === 0) { ctx.fillStyle = '#7d7d7d'; ctx.fillRect(px - 2, y, 4, 1); }
   }
 }
-function drawDeadTree(ctx) {
-  const bx = Math.floor(SW * 0.06), gy = groundY;
-  ctx.fillStyle = '#050506';
-  ctx.fillRect(bx, gy - 22, 3, 22); // trunk, leaning
-  ctx.fillRect(bx - 1, gy - 22, 2, 2);
-  for (const [dx, dy, len] of [[-1, -18, 7], [2, -16, 8], [-2, -11, 5], [2, -8, 6]]) {
-    for (let i = 0; i < len; i++) ctx.fillRect(bx + dx + (i < len / 2 ? -1 : 1) * Math.ceil(i / 2), gy + dy + Math.floor(i * 0.4), 1, 1);
-  }
-}
-function drawWatcher(ctx, t) {
-  // visible only in the lightning, or for a breath in the fog
-  if (!(flashLevel > 0.25 || Math.sin(t * 0.31 + 1.7) > 0.82)) return;
-  const x = Math.floor(SW * 0.94), gy = groundY;
-  ctx.fillStyle = '#050506';
-  ctx.fillRect(x - 2, gy - 16, 5, 16); // long coat
-  ctx.fillRect(x - 2, gy - 20, 5, 4); // head
-  ctx.fillStyle = 'rgba(216,216,222,0.8)';
-  ctx.fillRect(x - 1, gy - 19, 1, 1);
-  ctx.fillRect(x + 1, gy - 19, 1, 1);
-}
-function drawRats(ctx, t) {
-  // three rats scurrying along the wet ground, always in a hurry
-  for (let i = 0; i < 3; i++) {
-    const x = Math.floor(((t * (9 + i * 4) + i * 190) % (SW + 60)) - 30);
-    const y = groundY + 2 + (i % 2);
-    const bob = Math.floor(t * 14 + i * 3) % 2;
-    ctx.fillStyle = '#050506';
-    ctx.fillRect(x, y + bob, 4, 1); // body
-    ctx.fillRect(x + 4, y + bob, 1, 1); // head
-    ctx.fillRect(x - 2, y + bob, 2, 1); // tail
-  }
-}
-function drawWraith(ctx, t) {
-  // a tall, ragged shape drifting through the low fog, edge to edge
-  const x = Math.floor(((t * 5) % (SW + 90)) - 45);
-  const y = groundY + 2; // feet on the street, drifting through the fog
-  ctx.fillStyle = 'rgba(8,8,10,0.75)';
-  ctx.fillRect(x, y - 14, 4, 14); // coat
-  ctx.fillRect(x + 1, y - 18, 2, 4); // head
-  ctx.fillRect(x - 1, y - 12, 1, 5); // ragged arms
-  ctx.fillRect(x + 4, y - 11, 1, 5);
-}
-
 /* Detectives who have joined walk the street in their built
    character — the lobby comes alive as people arrive. */
 function drawLobbyWalkers(ctx, t) {
@@ -601,7 +600,7 @@ function drawLobbyWalkers(ctx, t) {
     const span = SW + 40;
     const pos = ((t * speed + i * 173) % span);
     const x = Math.floor(dir > 0 ? pos - 20 : SW + 20 - pos);
-    const y = groundY - 16 - (i % 3) * 2;
+    const y = groundY - 20 - (i % 3) * 2;
     const frame = Math.sin(t * 6 + i * 1.7) > 0 ? a.walk[0] : a.walk[1];
     drawSprite(ctx, frame, x, y, 1);
     ctx.fillStyle = 'rgba(216,216,222,0.6)'; // a name tag in the rain
@@ -691,27 +690,17 @@ function drawGate(ctx, open) {
   const R = Math.floor(gw / 2), archCy = gy - 38;
   const archY = (x, r = R) => archCy - Math.floor(Math.sqrt(Math.max(0, r * r - (x - cx) * (x - cx))));
   const doorBot = gy - 4, half = Math.floor(gw / 2);
-  // what waits beyond the gate: darkness, and a path widening toward
-  // the house — revealed as the doors swing away from the centre
-  ctx.fillStyle = '#020202';
-  ctx.fillRect(gl + 1, gy - 37, gw - 2, doorBot - (gy - 37));
-  for (let y = gy - 10; y < doorBot; y++) {
-    const f = (y - (gy - 10)) / Math.max(1, doorBot - (gy - 10));
-    const pw = Math.round(6 + f * 14);
-    ctx.fillStyle = '#3a3a3a';
-    ctx.fillRect(cx - Math.floor(pw / 2), y, pw, 1);
-  }
-  ctx.fillStyle = '#555555';
-  ctx.fillRect(cx - 3, gy - 10, 6, 1);
+  // No black box behind the gate: the doors are iron bars, so the
+  // house, ground and path drawn in the layers behind show through.
   // doors hinge on their pillars: they swing in, bars crowding together
-  const lw = Math.max(2, Math.floor(half * (1 - open * 0.88)));
-  const rw = Math.max(2, Math.floor(half * (1 - open * 0.88)));
+  const lw = Math.max(1, Math.floor(half * (1 - open * 0.97)));
+  const rw = Math.max(1, Math.floor(half * (1 - open * 0.97)));
   const step = Math.max(1, Math.round(3 - open * 2));
   const door = (x0, width) => {
     // bars follow the curve: each bar starts under the arch at its own x
     for (let x = x0; x < x0 + width; x += step) {
       ctx.fillStyle = '#050505';
-      ctx.fillRect(x, archY(x) + 2, 1, doorBot - archY(x) - 2);
+      ctx.fillRect(x, archY(x) + 2 - Math.round(open * 3), 1, doorBot - archY(x) - 2 + Math.round(open * 3));
     }
     for (const ry of [gy - 20, doorBot - 1]) {
       ctx.fillStyle = '#1a1a1a'; ctx.fillRect(x0, ry, width, 2);
@@ -863,6 +852,18 @@ function updateArrivals(dt, t) {
   }
   Scene.arrivals = Scene.arrivals.filter((a) => !a.done);
   for (const w of Scene.walkers) {
+    if (Scene.gateT >= 0) {
+      // the gate is open: everyone walks through it toward the house
+      if (w.through) {
+        w.walkY = (w.walkY || 0) + w.speed * 1.6 * dt;
+        w.x += (Math.floor(SW * 0.5) - w.x) * 0.04;
+      } else {
+        w.dir = w.x < Math.floor(SW * 0.5) ? 1 : -1;
+        w.x += w.dir * Math.max(w.speed, 14) * dt;
+        if (Math.abs(w.x - Math.floor(SW * 0.5)) < 6 && (Scene.gateOpen || 0) > 0.4) w.through = true;
+      }
+      continue;
+    }
     if (w.pause > 0) { w.pause -= dt; continue; }
     w.x += w.dir * w.speed * dt;
     if ((w.dir > 0 && w.x >= w.target) || (w.dir < 0 && w.x <= w.target)) {
@@ -870,21 +871,23 @@ function updateArrivals(dt, t) {
       if (Math.random() < 0.4) w.pause = rand(0.5, 2.5);
     }
   }
+  Scene.walkers = Scene.walkers.filter((w) => !(w.through && (w.walkY || 0) > 46));
 }
 function drawArrivalCars(ctx, t) {
   // Cars sit ON the road, big and close to the viewer (base at
-  // groundY + 24, drawn at 3x). Passengers and walkers stand on the
-  // sidewalk itself: feet at groundY + 10, inside its band.
+  // groundY + 24, drawn at 4x) — big enough that the passenger
+  // stepping out stays hidden behind it until it drives away.
+  // Walkers stand on the sidewalk itself: feet at groundY + 10.
   const carBaseY = groundY + 24;
   const walkFeetY = groundY + 10;
   for (const a of Scene.arrivals) {
     if (a.state === 'alight') {
       const frame = Math.sin(t * 6) > 0 ? avatarById(a.avatar).walk[0] : avatarById(a.avatar).walk[1];
-      drawSprite(ctx, frame, Math.floor(a.target + a.dir * 24), walkFeetY - 40, 2);
+      drawSprite(ctx, frame, Math.floor(a.x + a.dir * 44), carBaseY - 60, 3); // behind the car
     }
     ctx.save();
     ctx.translate(Math.floor(a.x), carBaseY);
-    if (a.dir < 0) { ctx.scale(-3, 3); ctx.translate(-22, 0); } else ctx.scale(3, 3);
+    if (a.dir < 0) { ctx.scale(-4, 4); ctx.translate(-22, 0); } else ctx.scale(4, 4);
     ctx.fillStyle = '#0d0d10';
     ctx.fillRect(0, -5, 22, 4);
     ctx.fillRect(5, -8, 11, 3);
@@ -898,10 +901,13 @@ function drawArrivalCars(ctx, t) {
     ctx.fillRect(21, -4, 1, 1);
     ctx.restore();
   }
-  // joined detectives wander the sidewalk, 2x, feet planted on it
+  // joined detectives wander the sidewalk, 3x, feet planted on it;
+  // ones walking through the gate rise (and shrink toward) the house
   for (const w of Scene.walkers) {
     const frame = Math.sin(t * 6 + w.x * 0.3) > 0 ? avatarById(w.avatar).walk[0] : avatarById(w.avatar).walk[1];
-    drawSprite(ctx, frame, Math.floor(w.x), walkFeetY - 40, 2);
+    const scale = w.through ? 2 : 3;
+    const feet = walkFeetY - (w.walkY || 0);
+    drawSprite(ctx, frame, Math.floor(w.x), feet - 20 * scale, scale);
   }
 }
 
@@ -915,6 +921,14 @@ function drawScene(now) {
   lastT = now;
   const t = now / 1000;
   const ctx = sceneCtx;
+  // The board is the whole screen: once play begins, the grounds
+  // backdrop is gone entirely — plain black behind the board.
+  if (typeof Game !== 'undefined' && Game.state && Game.state.phase === 'play'
+      && !document.querySelector('#screen-game')?.classList.contains('hidden')) {
+    ctx.fillStyle = '#050507'; ctx.fillRect(0, 0, SW, SH);
+    requestAnimationFrame(drawScene);
+    return;
+  }
   const inLobby = !document.querySelector('#screen-lobby')?.classList.contains('hidden')
     || (typeof Game !== 'undefined' && Game.state && Game.state.phase === 'intro');
   // the grounds (house, gate, wall, lamps, trees) are the backdrop for
@@ -947,27 +961,13 @@ function drawScene(now) {
   const pz = (depth) => {
     ctx.save();
     if (Scene.zoomZ > 0) {
-      const fx = Math.floor(SW * 0.5), fy = Math.floor(groundY - SH * 0.45);
+      const fx = Math.floor(SW * 0.5), fy = Math.floor(groundY - SH * 0.35);
       const s = 1 + 1.3 * Scene.zoomZ * depth;
       ctx.translate(fx, fy); ctx.scale(s, s); ctx.translate(-fx, -fy);
     }
   };
   pz(0.25); // sky
   drawMoon(ctx);
-  if (showGrounds && !manorOnly) {
-    // slow cloud blobs rolling across the grey sky: stepped, pale on top,
-    // dark underside — a puff, not a horizontal bar
-    for (let i = 0; i < 5; i++) {
-      const cx = Math.floor(((t * (1.2 + i * 0.4) + i * 97) % (SW + 90)) - 45);
-      const cy = Math.floor(SH * (0.08 + i * 0.12));
-      ctx.fillStyle = 'rgba(220,220,220,0.12)';
-      ctx.fillRect(cx + 8, cy, 32, 2); ctx.fillRect(cx + 16, cy - 2, 18, 2);
-      ctx.fillStyle = 'rgba(170,170,170,0.10)';
-      ctx.fillRect(cx, cy + 2, 50, 2); ctx.fillRect(cx + 4, cy + 4, 42, 2);
-      ctx.fillStyle = 'rgba(18,18,18,0.22)';
-      ctx.fillRect(cx + 10, cy + 6, 30, 2);
-    }
-  }
   ctx.restore();
   pz(0.55); // distant ground, house, and trees behind the wall
   if (showGrounds) {
@@ -994,8 +994,8 @@ function drawScene(now) {
     // the root, the nearer the tree, so those are drawn taller.
     for (const [fx, h, flip, drop] of [
       [0.03, 0.15, 1, 12], [0.06, 0.13, -1, 9], [0.09, 0.11, -1, 5], [0.15, 0.19, 1, 22], [0.18, 0.14, 1, 13], [0.21, 0.10, -1, 4],
-      [0.27, 0.16, 1, 16], [0.30, 0.13, -1, 7], [0.33, 0.12, -1, 8], [0.38, 0.18, 1, 20], [0.52, 0.11, 1, 6], [0.64, 0.11, -1, 6],
-      [0.70, 0.17, 1, 18], [0.72, 0.13, -1, 11], [0.76, 0.12, -1, 7], [0.82, 0.20, 1, 24], [0.45, 0.12, 1, 10], [0.58, 0.13, -1, 9], [0.87, 0.14, 1, 13], [0.89, 0.11, -1, 5],
+      [0.27, 0.16, 1, 16], [0.30, 0.13, -1, 7], [0.33, 0.12, -1, 8], [0.38, 0.18, 1, 20], [0.64, 0.11, -1, 6],
+      [0.70, 0.17, 1, 18], [0.72, 0.13, -1, 11], [0.76, 0.12, -1, 7], [0.82, 0.20, 1, 24], [0.87, 0.14, 1, 13], [0.89, 0.11, -1, 5],
       [0.95, 0.16, 1, 14],
     ]) {
       drawBareTree(ctx, Math.floor(SW * fx), Math.floor(SH * h), flip, hy + drop);
@@ -1053,7 +1053,6 @@ function drawScene(now) {
     if (showGrounds) {
       drawBareTree(ctx, 4, Math.floor(SH * 0.62), 1);
       drawBareTree(ctx, SW - 9, Math.floor(SH * 0.58), -1);
-      drawWatcher(ctx, t); drawRats(ctx, t); drawWraith(ctx, t);
       const gw = Math.floor(SW * 0.24);
       drawFence(ctx, Math.floor(SW * 0.5) - gw / 2 - 12, Math.floor(SW * 0.5) + gw / 2 + 12);
       drawGate(ctx, Scene.gateOpen || 0);
@@ -1364,11 +1363,10 @@ const Sound = {
     this.on = v;
     if (v) {
       if (!this.startRain()) this.on = false;
-      else { startMusic(); Narration.setEnabled(true); }
+      else { startMusic(); }
     } else {
       this.stopRain();
       stopMusic();
-      Narration.setEnabled(false);
     }
     return this.on;
   },
@@ -1864,194 +1862,6 @@ function updateMusicButtons() {
   }
 }
 
-/* ---------------- voice: the house speaks ----------------
-   Three tiers, best first:
-   1. LIVE PHONON — the local Ollama server's TTS model (Captain Silas
-      Blackwater), fetched on demand. Only possible when the host page is
-      served over http://localhost (https pages can't call http://localhost
-      — mixed content — and the GitHub Pages origin isn't CORS-allowed).
-   2. RECORDED PHONON — the same voice, pre-rendered to voice/*.wav and
-      shipped with the site, so the house sounds good everywhere, including
-      GitHub Pages, with no server at all.
-   3. WEB SPEECH — the browser's own engine, last resort.
-   Tied to the sound toggle and spoken only on the big screen. The verdict
-   gets its own line a beat after the title lands. */
-const VOICE_LINES = {
-  intro: 'Ashford Manor. A guest is dead, and the door was locked from inside. Find who did it, with what, and where.',
-  evidence: 'The exhibits are on the table. The dead do not lie. But their houses do.',
-  discussion: 'Six voices in a locked house. Every word is a performance.',
-  accusation: 'The naming. Choose carefully. The wrong face walks free.',
-  play: 'Roll the die. Move your piece. Suggest, refute, and find who did it \u2014 and with what, and where.',
-  verdict: 'The room holds its breath. The rain finally speaks.',
-};
-const MISTRIAL_LINE = 'Mistrial. The room could not agree. The murderer walks.';
-const VOICE_FILES = {
-  [VOICE_LINES.intro]: 'intro.wav',
-  [VOICE_LINES.evidence]: 'evidence.wav',
-  [VOICE_LINES.discussion]: 'discussion.wav',
-  [VOICE_LINES.accusation]: 'accusation.wav',
-  [VOICE_LINES.verdict]: 'verdict.wav',
-  [MISTRIAL_LINE]: 'mistrial.wav',
-};
-const PHONON_VOICE = 'Captain Silas Blackwater';
-
-const Narration = {
-  enabled: false,
-  voice: null,
-  voicesLoaded: false,
-  source: null, // currently playing pre-rendered / live Phonon buffer
-  _gen: 0, // bumped on every speak/stop: stale async fetches must not play
-  _liveCache: new Map(), // text -> AudioBuffer (live Phonon)
-  _fileCache: new Map(), // filename -> AudioBuffer (pre-rendered)
-  _phononRetryAt: 0, // after a failed live attempt, wait before trying again
-
-  supported() {
-    return typeof window !== 'undefined' && 'speechSynthesis' in window;
-  },
-
-  isLocal() {
-    return ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-  },
-
-  loadVoices() {
-    if (!this.supported()) return;
-    try {
-      const vs = window.speechSynthesis.getVoices();
-      if (vs && vs.length) {
-        this.voicesLoaded = true;
-        const eng = vs.filter((v) => /^en/i.test(v.lang || ''));
-        const pool = eng.length ? eng : vs;
-        // Prefer the high-quality network voices first, then deep males.
-        this.voice =
-          pool.find((v) => /google us english|google uk english male/i.test(v.name)) ||
-          pool.find((v) => /microsoft (guy|davis|christopher|ryan)/i.test(v.name)) ||
-          pool.find((v) => /daniel|samantha|alex|fred/i.test(v.name)) ||
-          pool[0] || null;
-      }
-    } catch {}
-  },
-
-  setEnabled(v) {
-    this.enabled = !!v;
-    if (this.enabled) {
-      this.loadVoices();
-      if (!this.voicesLoaded) {
-        try { window.speechSynthesis.onvoiceschanged = () => this.loadVoices(); } catch {}
-      }
-    } else {
-      this.stop();
-    }
-  },
-
-  stop() {
-    this._gen++;
-    if (this.source) {
-      try { this.source.stop(); } catch {}
-      this.source = null;
-    }
-    if (this.supported()) {
-      try { window.speechSynthesis.cancel(); } catch {}
-    }
-  },
-
-  _playBuffer(buf, gen) {
-    if (gen !== this._gen || !buf || !Sound.ctx) return false;
-    try {
-      Sound.resume();
-      const src = Sound.ctx.createBufferSource();
-      src.buffer = buf;
-      const g = Sound.ctx.createGain();
-      g.gain.value = 0.9;
-      src.connect(g).connect(Sound.master);
-      this.source = src;
-      src.onended = () => { if (this.source === src) this.source = null; };
-      src.start();
-      return true;
-    } catch { return false; }
-  },
-
-  // Ollama streams WAV with RIFF/data sizes set to 0xFFFFFFFF; patch them
-  // to the real sizes or some decoders refuse the file.
-  _decodeWav(arrayBuffer) {
-    const bytes = new Uint8Array(arrayBuffer.slice(0));
-    const view = new DataView(bytes.buffer);
-    if (bytes[0] === 0x52 && bytes[8] === 0x57) { // 'RIFF' + 'WAVE'
-      view.setUint32(4, bytes.length - 8, true);
-      if (bytes.length >= 44) view.setUint32(40, bytes.length - 44, true);
-    }
-    return Sound.ctx.decodeAudioData(bytes.buffer);
-  },
-
-  async _speakRecorded(text, gen) {
-    const file = VOICE_FILES[text];
-    if (!file || !Sound.ctx) return false;
-    try {
-      let buf = this._fileCache.get(file);
-      if (!buf) {
-        const r = await fetch('voice/' + file + '?v=84');
-        if (!r.ok) throw new Error('http ' + r.status);
-        buf = await this._decodeWav(await r.arrayBuffer());
-        this._fileCache.set(file, buf);
-      }
-      return this._playBuffer(buf, gen);
-    } catch { return false; }
-  },
-
-  async _speakPhonon(text, gen) {
-    if (!Sound.ctx || Date.now() < this._phononRetryAt) return false;
-    try {
-      let buf = this._liveCache.get(text);
-      if (!buf) {
-        const ctrl = new AbortController();
-        const timer = setTimeout(() => ctrl.abort(), 15000);
-        const r = await fetch('http://localhost:11434/v1/audio/speech', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ model: 'phonon', input: text, voice: PHONON_VOICE, response_format: 'wav' }),
-          signal: ctrl.signal,
-        });
-        clearTimeout(timer);
-        if (!r.ok) throw new Error('http ' + r.status);
-        buf = await this._decodeWav(await r.arrayBuffer());
-        this._liveCache.set(text, buf);
-      }
-      return this._playBuffer(buf, gen);
-    } catch {
-      this._phononRetryAt = Date.now() + 30000; // don't hammer a dead Ollama
-      return false;
-    }
-  },
-
-  _speakSystem(text) {
-    if (!this.supported()) return;
-    try {
-      this.loadVoices();
-      window.speechSynthesis.cancel(); // never let lines pile up
-      const u = new SpeechSynthesisUtterance(text);
-      if (this.voice) u.voice = this.voice;
-      u.rate = 0.92;
-      u.pitch = 0.85; // deeper — the house is not amused
-      u.volume = 0.9;
-      window.speechSynthesis.speak(u);
-    } catch {}
-  },
-
-  speak(text) {
-    if (!this.enabled || !text) return;
-    this.stop(); // never let lines pile up
-    const gen = this._gen;
-    const backend = Game.voiceBackend || 'auto';
-    const wantLive = backend === 'phonon' || (backend === 'auto' && this.isLocal());
-    const wantRecorded = backend !== 'system';
-    const chain = async () => {
-      if (wantLive && await this._speakPhonon(text, gen)) return;
-      if (wantRecorded && await this._speakRecorded(text, gen)) return;
-      this._speakSystem(text);
-    };
-    chain().catch(() => {});
-  },
-};
-
 /* ---------------- networking ----------------
    Transport: MQTT 3.1.1 (QoS 0) over WebSocket on public brokers —
    no account, no API key, and no CORS (WebSocket is exempt).
@@ -2535,7 +2345,6 @@ const Game = {
   avatar: 'build:fedora:trench:trousers',
   builder: { hat: 'fedora', coat: 'trench', legs: 'trousers' },
   musicMode: 'track', // 'code' = procedural score, 'track' = recorded instrumental
-  voiceBackend: 'auto', // 'auto' (live Phonon locally, recorded elsewhere), 'phonon', 'recorded', 'system'
   hostLost: false,
 
   // --- case (chapter one) ---
@@ -2560,7 +2369,6 @@ const Game = {
   voted: false, // phone: this client has locked in its accusation
   rumorUsed: false, // this client (the murderer) has planted its rumor
   lastPhase: null, // phone: last seen phase (for resetting pick state)
-  lastSpokenPhase: null, // the house's voice: last phase it spoke on (TV only)
   localMurdererId: null, // host-only: who killed Victor
   localSusp: null, // host-only: the bots' suspicion model
   localAccusations: null, // host-only: votes cast so far
@@ -2676,7 +2484,7 @@ function renderBuilder() {
   box.className = 'builder';
   const prev = document.createElement('div');
   prev.className = 'builder-preview';
-  prev.appendChild(makeAvatarCanvas(avatarById(Game.avatar).rows, 4));
+  prev.appendChild(makeAvatarCanvas(avatarById(Game.avatar).rows, 5));
   box.appendChild(prev);
   const parts = document.createElement('div');
   parts.className = 'builder-parts';
@@ -2740,7 +2548,7 @@ function renderPhoneBuilder() {
   box.className = 'builder-phone';
   const prevWrap = document.createElement('div');
   prevWrap.className = 'builder-phone-preview';
-  prevWrap.appendChild(makeAvatarCanvas(avatarById(Game.avatar).rows, 6));
+  prevWrap.appendChild(makeAvatarCanvas(avatarById(Game.avatar).rows, 8));
   const cap = document.createElement('div');
   cap.className = 'builder-phone-cap';
   cap.textContent = 'YOUR DETECTIVE';
@@ -3562,16 +3370,6 @@ const PHASE_LABEL = {
   accusation: 'THE ACCUSATION',
   play: 'THE BOARD',
   verdict: 'THE VERDICT',
-};
-
-/* the voice of the house — a line of narration under each phase */
-const PHASE_NARRATION = {
-  intro: 'Six guests. One envelope. Who, with what, and where?',
-  evidence: 'The exhibits are on the table. The dead don\u2019t lie \u2014 but their houses do.',
-  discussion: 'Six voices in a locked house. Every word is a performance.',
-  accusation: 'The naming. Choose carefully \u2014 the wrong face walks free.',
-  verdict: 'The room holds its breath. The rain finally speaks.',
-  play: 'Roll the die. Move your piece. Suggest, refute, and find who did it, and with what, and where.',
 };
 
 /* ---------------- the wall clock ----------------
@@ -5193,91 +4991,251 @@ let boardLastDraw = null;
 
 /* Per-room dressing, drawn in the lower part of each room so the
    label and the door diamond stay readable. Grayscale, pixel-simple. */
-function drawRoomDecor(ctx, r, cell) {
+const ROOM_STYLE = {
+  study:          { floor: '#1d181a', alt: '#282022', wall: '#171114', rug: '#7a1518', rugIn: '#3d1214' },
+  library:        { floor: '#1c1b18', alt: '#28271f', wall: '#161611', rug: '#b82830', rugIn: '#4a1518' },
+  pantry:         { floor: '#1d1b18', alt: '#292622', wall: '#171510', rug: '#55504a', rugIn: '#2e2a25' },
+  'card-room':    { floor: '#1a1d21', alt: '#24282e', wall: '#14171a', rug: '#7a1518', rugIn: '#381013' },
+  'billiard-room':{ floor: '#1a1c16', alt: '#24281e', wall: '#14160f', rug: '#b82830', rugIn: '#4a1518' },
+  conservatory:   { floor: '#1b1e19', alt: '#252a22', wall: '#15170f', rug: '#4a4a44', rugIn: '#26261f' },
+  hall:           { floor: '#201c19', alt: '#2b2621', wall: '#171410', rug: '#8f1d22', rugIn: '#431216' },
+  'dining-room':  { floor: '#1f1d1d', alt: '#2a2525', wall: '#171414', rug: '#7a1518', rugIn: '#3d1214' },
+  sunroom:        { floor: '#1f201a', alt: '#2a2b22', wall: '#171810', rug: '#55554a', rugIn: '#2e2e26' },
+};
+
+function drawRoomInterior(ctx, r, cell) {
+  const st = ROOM_STYLE[r.id] || ROOM_STYLE.study;
   const ox = r.x * cell, oy = r.y * cell, rw = r.w * cell, rh = r.h * cell;
-  const cx = ox + rw / 2, by = oy + rh * 0.52; // decor baseline
-  ctx.strokeStyle = '#55555f';
-  ctx.fillStyle = '#77777f';
-  ctx.lineWidth = 1;
-  const rect = (x, y, w, h) => { ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); };
-  const dot = (x, y, s) => { ctx.fillRect(x - s / 2, y - s / 2, s, s); };
+  const cx = ox + rw / 2, cy = oy + rh / 2;
+  const wallH = Math.max(8, Math.round(cell * 0.38));
+  const W = 4; // stone wall thickness on the sides and bottom
+  // floor: checked stone, like the inspiration boards
+  ctx.fillStyle = st.floor; ctx.fillRect(ox, oy, rw, rh);
+  ctx.fillStyle = st.alt;
+  for (let ty = 0; ty < r.h; ty++) for (let tx = 0; tx < r.w; tx++) {
+    if ((tx + ty) % 2) ctx.fillRect(ox + tx * cell, oy + ty * cell, cell, cell);
+  }
+  // rug under the furniture
+  const rugX = ox + W + rw * 0.08, rugY = oy + wallH + 5, rugW = rw - 2 * W - rw * 0.16, rugH = rh - wallH - 15;
+  if (rugH > 8) {
+    ctx.fillStyle = st.rug; ctx.fillRect(rugX, rugY, rugW, rugH);
+    ctx.fillStyle = st.rugIn; ctx.fillRect(rugX + 2, rugY + 2, rugW - 4, rugH - 4);
+    ctx.fillStyle = st.rug; ctx.strokeRect(rugX + 1.5, rugY + 1.5, rugW - 3, rugH - 3);
+  }
+  // walls: top band with brick ticks, stone sides and bottom
+  ctx.fillStyle = st.wall; ctx.fillRect(ox, oy, rw, wallH);
+  ctx.fillStyle = '#0a0a0d';
+  for (let bx = ox + 8; bx < ox + rw; bx += 8) ctx.fillRect(bx, oy, 1, wallH);
+  ctx.fillStyle = '#55555f'; ctx.fillRect(ox, oy + wallH, rw, 1);
+  ctx.fillStyle = '#26262e';
+  ctx.fillRect(ox, oy, W, rh); ctx.fillRect(ox + rw - W, oy, W, rh);
+  ctx.fillRect(ox, oy + rh - W, rw, W);
+  ctx.fillStyle = '#55555f';
+  ctx.fillRect(ox + W, oy, 1, rh); ctx.fillRect(ox + rw - W - 1, oy, 1, rh);
+  ctx.fillRect(ox, oy + rh - W - 1, rw, 1);
+  const SHORT = { study: 'STUDY', library: 'LIBRARY', pantry: 'PANTRY', 'card-room': 'CARD',
+    'billiard-room': 'BILLIARD', conservatory: 'CONSERVATORY', hall: 'HALL',
+    'dining-room': 'DINING', sunroom: 'SUNROOM' };
+  const label = SHORT[r.id] || r.id.toUpperCase();
+  // doorway on the wall edge the entry tile touches
+  const doorW = cell * 0.8;
+  ctx.fillStyle = '#050506'; ctx.strokeStyle = '#8a8a8a';
+  if (r.entry.y === r.y) { // top edge
+    ctx.fillRect(r.entry.x * cell + (cell - doorW) / 2, oy, doorW, wallH + 3);
+    ctx.strokeRect(r.entry.x * cell + (cell - doorW) / 2 + 0.5, oy + 0.5, doorW - 1, wallH + 2);
+  } else if (r.entry.y === r.y + r.h - 1) { // bottom edge
+    ctx.fillRect(r.entry.x * cell + (cell - doorW) / 2, oy + rh - wallH - 3, doorW, wallH + 3);
+    ctx.strokeRect(r.entry.x * cell + (cell - doorW) / 2 + 0.5, oy + rh - wallH - 2.5, doorW - 1, wallH + 2);
+  } else if (r.entry.x === r.x) { // left edge
+    ctx.fillRect(ox, r.entry.y * cell + (cell - doorW) / 2, wallH + 3, doorW);
+    ctx.strokeRect(ox + 0.5, r.entry.y * cell + (cell - doorW) / 2 + 0.5, wallH + 2, doorW - 1);
+  } else { // right edge
+    ctx.fillRect(ox + rw - wallH - 3, r.entry.y * cell + (cell - doorW) / 2, wallH + 3, doorW);
+    ctx.strokeRect(ox + rw - wallH - 2.5, r.entry.y * cell + (cell - doorW) / 2 + 0.5, wallH + 2, doorW - 1);
+  }
+  // --- furniture helpers ---
+  const rect = (x, y, w, h, fill, stroke) => {
+    if (fill) { ctx.fillStyle = fill; ctx.fillRect(x, y, w, h); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); }
+  };
+  const books = (x, y, w, h) => {
+    rect(x, y, w, h, '#121216', '#55555f');
+    for (let bx = x + 2; bx < x + w - 3; bx += 4) {
+      ctx.fillStyle = ['#7a1518', '#55555f', '#b82830', '#3a3a42'][(bx / 4 | 0) % 4];
+      ctx.fillRect(bx, y + h - 4 - ((bx * 7) % 3), 3, 4 + ((bx * 7) % 3));
+    }
+    ctx.fillStyle = '#55555f'; ctx.fillRect(x + 1, y + h - 5, w - 2, 1);
+  };
+  const plant = (x, y, s) => {
+    ctx.fillStyle = '#3a3a3a'; ctx.fillRect(x - s * 0.3, y, s * 0.6, s * 0.4);
+    ctx.fillStyle = '#55555f';
+    for (let i = 0; i < 4; i++) {
+      ctx.beginPath();
+      ctx.moveTo(x, y); ctx.lineTo(x - s * 0.45 + i * s * 0.3, y - s * 0.8);
+      ctx.lineTo(x + s * 0.45 - (3 - i) * s * 0.3, y - s * 0.8); ctx.closePath(); ctx.fill();
+    }
+  };
+  const chair = (x, y, s) => { rect(x - s / 2, y - s / 2, s, s, '#1a1a20', '#55555f'); ctx.fillStyle = '#7a1518'; ctx.fillRect(x - 1, y - 1, 2, 2); };
+  const armchair = (x, y, s) => {
+    rect(x - s / 2, y - s / 2 - 2, s, s + 2, '#1a1a20', '#77777f');
+    ctx.fillStyle = '#7a1518'; ctx.fillRect(x - s / 4, y - 2, s / 2, s / 2);
+    ctx.fillStyle = '#55555f'; ctx.fillRect(x - s / 2, y - s / 2 - 2, 2, s + 2); ctx.fillRect(x + s / 2 - 2, y - s / 2 - 2, 2, s + 2);
+  };
+  const sconce = (x, y) => {
+    ctx.fillStyle = '#77777f'; ctx.fillRect(x, y, 1, 5);
+    ctx.fillStyle = '#f2c84b'; ctx.fillRect(x - 1, y - 2, 3, 2);
+    ctx.fillStyle = '#e05a4a'; ctx.fillRect(x, y - 3, 1, 1);
+  };
+  const candelabra = (x, y) => {
+    ctx.fillStyle = '#77777f'; ctx.fillRect(x, y, 1, 6); ctx.fillRect(x - 5, y + 2, 11, 1);
+    for (const dx of [-5, 0, 5]) {
+      ctx.fillStyle = '#8a8a8a'; ctx.fillRect(x + dx, y - 2, 1, 3);
+      ctx.fillStyle = '#f2c84b'; ctx.fillRect(x + dx - 1, y - 4, 3, 2);
+    }
+  };
+  const chandelier = (x, yTop) => {
+    ctx.fillStyle = '#55555f'; ctx.fillRect(x, yTop, 1, 7);
+    ctx.fillRect(x - 7, yTop + 7, 15, 1);
+    for (const dx of [-6, -2, 2, 6]) { ctx.fillStyle = '#8a8a8a'; ctx.fillRect(x + dx, yTop + 4, 1, 4); ctx.fillStyle = '#f2c84b'; ctx.fillRect(x + dx - 1, yTop + 2, 3, 2); }
+  };
+  const fireplace = (x, y, w, h) => {
+    rect(x, y, w, h, '#2c2c34', '#77777f');
+    ctx.fillStyle = '#050506'; ctx.fillRect(x + 3, y + 3, w - 6, h - 4);
+    ctx.fillStyle = '#7a1518'; ctx.fillRect(x + w / 2 - 3, y + h - 5, 6, 3);
+    ctx.fillStyle = '#e05a4a'; ctx.fillRect(x + w / 2 - 2, y + h - 8, 4, 3);
+    ctx.fillStyle = '#f2c84b'; ctx.fillRect(x + w / 2 - 1, y + h - 10, 2, 2);
+    ctx.fillStyle = '#55555f'; ctx.fillRect(x - 1, y - 1, w + 2, 2); // mantel
+  };
+  const statue = (x, y, s) => {
+    ctx.fillStyle = '#3a3a42'; ctx.fillRect(x - s / 2, y - s * 0.28, s, s * 0.28);
+    ctx.fillStyle = '#8a8a8a'; ctx.fillRect(x - s * 0.28, y - s * 0.95, s * 0.56, s * 0.68);
+    ctx.fillStyle = '#d6d6da'; ctx.fillRect(x - 2, y - s - 4, 4, 4);
+    ctx.fillStyle = '#55555f'; ctx.fillRect(x - s * 0.42, y - s * 0.8, 2, s * 0.4); ctx.fillRect(x + s * 0.42 - 2, y - s * 0.8, 2, s * 0.4);
+  };
+  const portrait = (x, y, w, h) => {
+    rect(x, y, w, h, '#121216', '#8a8a8a');
+    ctx.fillStyle = '#d6d6da'; ctx.fillRect(x + w / 2 - 1, y + 3, 3, 3);
+    ctx.fillStyle = '#3a3a42'; ctx.fillRect(x + 2, y + h - 5, w - 4, 4);
+  };
+  const fountain = (x, y) => {
+    ctx.fillStyle = '#3a3a42'; ctx.fillRect(x - 8, y, 16, 5);
+    ctx.fillStyle = '#8a8a8a'; ctx.fillRect(x - 6, y + 1, 12, 2);
+    ctx.fillStyle = '#55555f'; ctx.fillRect(x - 1, y - 8, 2, 8); ctx.fillRect(x - 3, y - 10, 6, 2);
+    ctx.fillStyle = '#d6d6da'; ctx.fillRect(x - 1, y - 12, 2, 2);
+  };
+  const fy = oy + wallH; // floor top
   switch (r.id) {
-    case 'study': // desk + safe
-      rect(cx - rw * 0.28, by + 8, rw * 0.56, 7);
-      rect(cx + rw * 0.34, by + 2, 9, 9);
-      dot(cx + rw * 0.34 + 4, by + 6, 2);
+    case 'study':
+      books(ox + W + 1, fy + 2, rw * 0.26, rh - wallH - 14);
+      books(ox + rw - W - rw * 0.26 - 1, fy + 2, rw * 0.26, rh - wallH - 14);
+      fireplace(cx - rw * 0.17, oy + wallH - 2, rw * 0.34, 12);
+      rect(cx - rw * 0.18, fy + rh * 0.44, rw * 0.36, 8, '#1a1a20', '#77777f');
+      ctx.fillStyle = '#d6d6da'; ctx.fillRect(cx - rw * 0.06, fy + rh * 0.44 - 4, 5, 4);
+      armchair(cx - rw * 0.3, fy + rh * 0.7, cell * 0.55); armchair(cx + rw * 0.3, fy + rh * 0.7, cell * 0.55);
+      sconce(ox + W + 2, fy + 3); sconce(ox + rw - W - 3, fy + 3);
       break;
-    case 'library': // a shelf of books along the lower wall
-      for (let i = 0; i < Math.max(4, Math.floor(rw / 9)); i++) {
-        const x = ox + 6 + i * 9;
-        ctx.fillRect(x, by + 6 - (i % 3), 4, 12 + (i % 3));
+    case 'library':
+      books(ox + W + 1, fy + 2, rw - 2 * W - 2, rh * 0.38);
+      books(ox + W + 1, fy + rh * 0.48, rw * 0.42, rh * 0.38);
+      rect(cx - rw * 0.16, fy + rh * 0.6, rw * 0.32, 6, '#1a1a20', '#55555f');
+      armchair(cx + rw * 0.28, fy + rh * 0.68, cell * 0.6);
+      portrait(ox + rw - W - 12, fy + rh * 0.5, 10, 14);
+      sconce(ox + W + 2, fy + 3); sconce(ox + rw - W - 3, fy + 3);
+      break;
+    case 'pantry':
+      for (const side of [0, 1]) {
+        const sx = side ? ox + rw - W - cell * 0.7 : ox + W + 1;
+        rect(sx, fy + 2, cell * 0.7, rh - wallH - 10, '#141418', '#55555f');
+        for (let jy = fy + 6; jy < oy + rh - 10; jy += 10) {
+          ctx.fillStyle = '#77777f'; ctx.fillRect(sx + 3, jy, 5, 6);
+          ctx.fillStyle = '#b82830'; ctx.fillRect(sx + 3, jy + 3, 5, 1);
+        }
       }
-      rect(ox + 4, by + 18, rw - 8, 2);
+      rect(cx - rw * 0.2, oy + rh - 12, rw * 0.4, 8, '#1a1a20', '#55555f');
+      sconce(cx, fy + 2);
       break;
-    case 'pantry': // jars on a shelf
-      for (let i = 0; i < 3; i++) {
-        const x = ox + rw * (0.18 + i * 0.32);
-        rect(x, by + 6, 9, 12);
-        ctx.fillRect(x + 1, by + 4, 7, 2);
-      }
-      rect(ox + 4, by + 18, rw - 8, 2);
+    case 'card-room':
+      chandelier(cx, oy);
+      portrait(ox + W + 1, fy + rh * 0.35, 9, 12); portrait(ox + rw - W - 10, fy + rh * 0.35, 9, 12);
+      rect(cx - rw * 0.32, cy - rh * 0.12, rw * 0.64, rh * 0.26, '#1a1a20', '#77777f');
+      ctx.fillStyle = '#7a1518'; ctx.fillRect(cx - rw * 0.28, cy - rh * 0.09, rw * 0.56, rh * 0.2);
+      chair(cx - rw * 0.32, cy - rh * 0.3, cell * 0.5); chair(cx + rw * 0.32, cy - rh * 0.3, cell * 0.5);
+      chair(cx - rw * 0.32, cy + rh * 0.22, cell * 0.5); chair(cx + rw * 0.32, cy + rh * 0.22, cell * 0.5);
+      ctx.fillStyle = '#f2f2f5'; ctx.fillRect(cx - 2, cy - 2, 4, 4);
       break;
-    case 'card-room': // table + four chairs
-      rect(cx - rw * 0.32, by + 6, rw * 0.64, 9);
+    case 'billiard-room':
+      ctx.fillStyle = '#55555f'; ctx.fillRect(ox + W + 1, fy + rh * 0.28, 3, rh * 0.4);
+      ctx.fillStyle = '#d6d6da';
+      for (let i = 0; i < 4; i++) ctx.fillRect(ox + W + 1, fy + rh * 0.3 + i * 9, 8, 1);
+      sconce(ox + rw - W - 3, fy + 3); sconce(ox + W + 2, fy + 3);
+      rect(cx - rw * 0.36, cy - rh * 0.2, rw * 0.72, rh * 0.4, '#141418', '#77777f');
+      ctx.fillStyle = '#7a1518'; ctx.fillRect(cx - rw * 0.32, cy - rh * 0.16, rw * 0.64, rh * 0.32);
       for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-        ctx.fillRect(cx + dx * rw * 0.4 - 3, by + 6 + dy * 8 - 3, 6, 6);
+        ctx.fillStyle = '#0a0a0d'; ctx.fillRect(cx + dx * rw * 0.32 - 2, cy + dy * rh * 0.16 - 2, 4, 4);
       }
+      ctx.fillStyle = '#f2f2f5'; ctx.fillRect(cx - 2, cy - 2, 4, 4);
+      ctx.fillStyle = '#d6d6da'; ctx.fillRect(cx + rw * 0.1, cy - rh * 0.05, 8, 2);
       break;
-    case 'billiard-room': // pool table with corner pockets
-      rect(cx - rw * 0.36, by + 4, rw * 0.72, 13);
-      for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
-        dot(cx + dx * (rw * 0.36 - 2), by + 4 + (dy < 0 ? 1 : 12), 3);
+    case 'conservatory': {
+      const baseY = oy + rh * 0.42, rad = rw * 0.42;
+      ctx.beginPath(); ctx.arc(cx, baseY, rad, Math.PI, 0);
+      ctx.fillStyle = 'rgba(200,210,220,0.12)'; ctx.fill();
+      ctx.strokeStyle = '#8a8a8a'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(cx, baseY, rad, Math.PI, 0); ctx.stroke();
+      for (const f of [-0.32, -0.16, 0, 0.16, 0.32]) {
+        ctx.beginPath(); ctx.moveTo(cx + f * rw, oy + wallH); ctx.lineTo(cx + f * rw, baseY); ctx.stroke();
       }
-      dot(cx, by + 10, 2);
+      ctx.beginPath(); ctx.moveTo(cx - rad, oy + wallH + 4); ctx.lineTo(cx + rad, oy + wallH + 4); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(cx - rad, baseY); ctx.lineTo(cx + rad, baseY); ctx.stroke();
+      plant(ox + W + cell * 0.45, oy + rh - 8, cell * 0.7); plant(ox + rw - W - cell * 0.45, oy + rh - 8, cell * 0.7);
+      plant(ox + W + cell * 0.45, fy + rh * 0.55, cell * 0.55); plant(ox + rw - W - cell * 0.45, fy + rh * 0.55, cell * 0.55);
+      fountain(cx, cy + rh * 0.14);
+      break; }
+    case 'hall':
+      ctx.fillStyle = '#7a1518'; ctx.fillRect(cx - rw * 0.16, fy + 2, rw * 0.32, rh - wallH - 12);
+      ctx.fillStyle = '#b82830'; ctx.fillRect(cx - rw * 0.16 + 2, fy + 4, rw * 0.32 - 4, rh - wallH - 16);
+      ctx.fillStyle = '#7a1518';
+      for (let sy = fy + 12; sy < oy + rh - 12; sy += 9) ctx.fillRect(cx - rw * 0.16 + 2, sy, rw * 0.32 - 4, 1);
+      statue(ox + rw * 0.22, oy + rh * 0.62, cell * 0.8); statue(ox + rw * 0.78, oy + rh * 0.62, cell * 0.8);
+      rect(ox + W + 1, fy + 2, 10, rh - wallH - 14, '#141418', '#55555f');
+      ctx.fillStyle = '#d6d6da'; ctx.fillRect(ox + W + 4, fy + 6, 4, 6);
+      candelabra(ox + rw * 0.22, fy + 4); candelabra(ox + rw * 0.78, fy + 4);
       break;
-    case 'conservatory': // round window + plant pots
-      ctx.beginPath(); ctx.arc(cx, by + 9, 8, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(cx - 8, by + 9); ctx.lineTo(cx + 8, by + 9);
-      ctx.moveTo(cx, by + 1); ctx.lineTo(cx, by + 17);
-      ctx.stroke();
-      for (const dx of [-1, 1]) {
-        ctx.beginPath();
-        ctx.moveTo(cx + dx * (rw / 2 - 8), by + 16);
-        ctx.lineTo(cx + dx * (rw / 2 - 4), by + 6);
-        ctx.lineTo(cx + dx * (rw / 2 - 10), by + 6);
-        ctx.closePath(); ctx.fill();
+    case 'dining-room':
+      rect(cx - rw * 0.3, fy + 2, rw * 0.6, 6, '#1a1a20', '#55555f');
+      rect(cx - rw * 0.36, cy - rh * 0.14, rw * 0.72, rh * 0.28, '#1a1a20', '#77777f');
+      ctx.fillStyle = '#f2f2f5';
+      for (let i = -1; i <= 1; i++) { ctx.fillRect(cx + i * rw * 0.22 - 3, cy - rh * 0.05, 6, 3); ctx.fillRect(cx + i * rw * 0.22 - 3, cy + rh * 0.06, 6, 3); }
+      candelabra(cx, cy - 3);
+      for (const dx of [-0.36, 0, 0.36]) {
+        chair(cx + dx * rw, cy - rh * 0.3, cell * 0.5);
+        chair(cx + dx * rw, cy + rh * 0.3, cell * 0.5);
       }
+      sconce(ox + W + 2, fy + 3); sconce(ox + rw - W - 3, fy + 3);
       break;
-    case 'hall': // coat rack + runner
-      ctx.beginPath(); ctx.moveTo(ox + rw * 0.25, by + 18); ctx.lineTo(ox + rw * 0.25, by + 2); ctx.stroke();
-      for (let i = 0; i < 3; i++) {
-        ctx.beginPath();
-        ctx.moveTo(ox + rw * 0.25, by + 5 + i * 5); ctx.lineTo(ox + rw * 0.25 - 4, by + 3 + i * 5); ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(ox + rw * 0.25, by + 5 + i * 5); ctx.lineTo(ox + rw * 0.25 + 4, by + 3 + i * 5); ctx.stroke();
-      }
-      rect(ox + rw * 0.55, by + 12, rw * 0.38, 4); // runner
-      break;
-    case 'dining-room': // long table + plates
-      rect(cx - rw * 0.34, by + 6, rw * 0.68, 8);
-      for (let i = 0; i < 3; i++) {
-        ctx.beginPath();
-        ctx.arc(cx + (i - 1) * rw * 0.22, by + 10, 3, 0, Math.PI * 2);
-        ctx.stroke();
-      }
-      break;
-    case 'sunroom': // round window, curtains drawn
-      ctx.beginPath(); ctx.arc(cx, by + 9, 8, 0, Math.PI * 2); ctx.stroke();
-      ctx.beginPath();
-      ctx.moveTo(cx - 8, by + 9); ctx.lineTo(cx + 8, by + 9);
-      ctx.moveTo(cx, by + 1); ctx.lineTo(cx, by + 17);
-      ctx.stroke();
-      for (const dx of [-1, 1]) {
-        for (let i = 0; i < 4; i++) ctx.fillRect(cx + dx * (rw / 2 - 6) + (i % 2 ? 1 : 0), by + 2 + i * 4, 3, 3);
-      }
+    case 'sunroom':
+      ctx.strokeStyle = '#77777f';
+      ctx.strokeRect(ox + W + 2, oy + 1, rw - 2 * W - 4, wallH - 1);
+      ctx.beginPath(); ctx.moveTo(cx, oy + 1); ctx.lineTo(cx, oy + wallH); ctx.moveTo(ox + W + 2, oy + wallH / 2); ctx.lineTo(ox + rw - W - 2, oy + wallH / 2); ctx.stroke();
+      ctx.fillStyle = 'rgba(235,235,242,0.25)'; ctx.fillRect(ox + W + 4, oy + 2, rw - 2 * W - 8, wallH - 3);
+      plant(ox + W + cell * 0.45, oy + rh - 8, cell * 0.7); plant(ox + rw - W - cell * 0.45, oy + rh - 8, cell * 0.7);
+      ctx.beginPath(); ctx.arc(cx, cy, cell * 0.32, 0, Math.PI * 2);
+      ctx.fillStyle = '#1a1a20'; ctx.fill(); ctx.strokeStyle = '#77777f'; ctx.stroke();
+      plant(cx, cy - 4, cell * 0.4);
+      armchair(ox + W + cell * 0.5, cy, cell * 0.5); armchair(ox + rw - W - cell * 0.5, cy, cell * 0.5);
       break;
   }
+
+  // name plaque: dark plate with a red border, bottom centre
+  const plateW = Math.min(rw - 8, label.length * 7 + 10);
+  const plateY = oy + rh - 11;
+  ctx.fillStyle = '#0c0c0f'; ctx.fillRect(cx - plateW / 2, plateY, plateW, 9);
+  ctx.strokeStyle = '#b82830'; ctx.lineWidth = 1;
+  ctx.strokeRect(cx - plateW / 2 + 0.5, plateY + 0.5, plateW - 1, 8);
+  ctx.fillStyle = '#e6e6ea'; ctx.font = '7px "Press Start 2P", monospace';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(label, cx, plateY + 5);
+  ctx.textBaseline = 'alphabetic';
 }
 
 /* The board, drawn. A camera eases toward the player whose turn it
@@ -5291,17 +5249,11 @@ function drawBoard(cv, s, c, opts) {
   const ctx = cv.getContext('2d');
   const W = cv.width, H = cv.height;
   const cell = W / 11;
-  // --- camera: ease toward the current player ---
+  // The whole manor, always: the board is the screen. No camera
+  // zoom into rooms — every room stays visible at all times.
   const curP = s.players[s.case.turn];
-  // Full manor on the corridor; zoom in on the room when the current
-  // player is inside one, so suggestions and refutations get a close-up.
-  const camScale = curP && curP.room ? 1.16 : 1;
-  const maxPan = W * (camScale - 1) / 2;
-  let tx = 0, ty = 0;
-  if (curP && curP.pos) {
-    tx = clamp((curP.pos.x + 0.5) * cell - W / 2, -maxPan, maxPan);
-    ty = clamp((curP.pos.y + 0.5) * cell - H / 2, -maxPan, maxPan);
-  }
+  const camScale = 1;
+  const tx = 0, ty = 0;
   if (!cv._cam) cv._cam = { x: tx, y: ty, scale: camScale };
   const cam = cv._cam;
   const camDist = Math.hypot(tx - cam.x, ty - cam.y);
@@ -5326,32 +5278,9 @@ function drawBoard(cv, s, c, opts) {
       ctx.strokeRect(x * cell + 0.5, y * cell + 0.5, cell - 1, cell - 1);
     }
   }
-  // rooms
+  // rooms: proper interiors — floors, walls, doors, furniture
   for (const r of BOARD_ROOMS) {
-    const name = houseRoom(r.id);
-    ctx.fillStyle = '#141418';
-    ctx.fillRect(r.x * cell, r.y * cell, r.w * cell, r.h * cell);
-    ctx.strokeStyle = '#77777f';
-    ctx.lineWidth = 2;
-    ctx.strokeRect(r.x * cell + 1, r.y * cell + 1, r.w * cell - 2, r.h * cell - 2);
-    drawRoomDecor(ctx, r, cell);
-    // Short board labels: the full names overflow a 3-cell room.
-    const SHORT = { study: 'STUDY', library: 'LIBRARY', pantry: 'PANTRY', 'card-room': 'CARD ROOM',
-      'billiard-room': 'BILLIARD', conservatory: 'CONSERVATORY', hall: 'HALL',
-      'dining-room': 'DINING', sunroom: 'SUNROOM' };
-    const label = SHORT[r.id] || (name ? name.name : r.id.toUpperCase());
-    ctx.fillStyle = '#a8a8b0';
-    ctx.font = 'bold ' + Math.max(6, Math.min(cell * 0.32, (r.w * cell - 8) / label.length)) +
-      'px "Press Start 2P", monospace';
-    ctx.textAlign = 'center';
-    ctx.fillText(label, (r.x + r.w / 2) * cell, (r.y + 0.55) * cell);
-    // entry door marker
-    ctx.fillStyle = '#d6d6da';
-    const ex = (r.entry.x + 0.5) * cell, ey = (r.entry.y + 0.5) * cell;
-    ctx.beginPath();
-    ctx.moveTo(ex, ey - 5); ctx.lineTo(ex + 5, ey); ctx.lineTo(ex, ey + 5); ctx.lineTo(ex - 5, ey);
-    ctx.closePath();
-    ctx.fill();
+    drawRoomInterior(ctx, r, cell);
   }
   // reachable highlights for the player about to move
   const myTurn = opts.interactive && s.players[s.case.turn] &&
@@ -5363,7 +5292,7 @@ function drawBoard(cv, s, c, opts) {
     const pulse = 0.5 + 0.3 * Math.sin(performance.now() / 220);
     for (const k of reach.keys()) {
       const [x, y] = k.split(',').map(Number);
-      ctx.fillStyle = 'rgba(242,242,245,' + pulse.toFixed(2) + ')';
+      ctx.fillStyle = 'rgba(214,58,63,' + pulse.toFixed(2) + ')';
       ctx.fillRect(x * cell + 3, y * cell + 3, cell - 6, cell - 6);
     }
   }
@@ -5407,7 +5336,7 @@ function drawBoard(cv, s, c, opts) {
     const ox = sameTile ? (sameTile - 1) * 8 - 4 : 0;
     const av = avatarById(p.avatar);
     const rows = moving && av.walk ? av.walk[strideFrac < 0.5 ? 0 : 1] : av.rows;
-    const scale = 2; // 24x40 sprite in a 30-36px cell: feet on the tile, head intact
+    const scale = 2; // 28x40 sprite in a 36px cell: feet on the tile, head intact
     const w = rows[0].length * scale, h = rows.length * scale;
     const px = (disp.x + 0.5) * cell - w / 2 + ox;
     const py = Math.max(0, (disp.y + 1) * cell - h + 2 + bob); // top row: never clip the head
@@ -5485,14 +5414,6 @@ function renderPlayTV(s, c) {
     }
   }
   drawBoard($('#board-canvas'), s, c, { interactive: false });
-  const chat = $('#play-chat');
-  if (chat) {
-    const key = (c.chat || []).length;
-    if (chat.dataset.key !== String(key)) {
-      chat.dataset.key = String(key);
-      renderChatLog(chat, c.chat || [], s.players);
-    }
-  }
 }
 
 function mkEl(tag, cls, text) {
@@ -5700,23 +5621,6 @@ function renderCluePhone(body, s, c) {
     }
     body.appendChild(sb);
   }
-
-  // talk while you play
-  const chatBox = mkEl('div', 'game-box');
-  chatBox.appendChild(mkEl('div', 'field-label', 'TALK WHILE YOU PLAY'));
-  const log = mkEl('div', 'chat-log');
-  log.id = 'pg-chat-log';
-  renderChatLog(log, c.chat || [], s.players);
-  chatBox.appendChild(log);
-  const row = mkEl('div', 'chat-row');
-  const inp = document.createElement('input');
-  inp.className = 'pixel-input'; inp.id = 'pg-chat-input'; inp.maxLength = 140;
-  inp.autocomplete = 'off'; inp.placeholder = 'SAY YOUR PIECE\u2026';
-  const send = mkEl('button', 'pixel-btn chat-send', 'SAY IT');
-  send.type = 'button'; send.id = 'btn-pg-chat-send';
-  row.appendChild(inp); row.appendChild(send);
-  chatBox.appendChild(row);
-  body.appendChild(chatBox);
 }
 
 /* ---------------- game rendering (TV screen) ---------------- */
@@ -5726,24 +5630,6 @@ function renderGame() {
   const c = s.case;
 
   $('#game-phase').textContent = PHASE_LABEL[s.phase] || '';
-  $('#story-narration').textContent = PHASE_NARRATION[s.phase] || '';
-
-  // v0.6.0 — the house speaks: one line per phase, on the big screen only,
-  // and the verdict gets its own line a beat after the title lands
-  if (Game.mode === 'tv' && Sound.on && s.phase !== Game.lastSpokenPhase) {
-    Game.lastSpokenPhase = s.phase;
-    Narration.speak(VOICE_LINES[s.phase] || '');
-    if (s.phase === 'verdict' && c.result) {
-      const murderer = s.players.find((p) => p.id === c.murdererId);
-      const name = murderer ? murderer.name : 'unknown';
-      const outcome = c.result.mistrial
-        ? MISTRIAL_LINE
-        : c.result.caught
-          ? 'The murderer was ' + name + '. Case closed.'
-          : 'The murderer was ' + name + '. And walks free.';
-      setTimeout(() => Narration.speak(outcome), 1400);
-    }
-  }
 
   const evBox = $('#evidence-box');
   const chatBox = $('#chat-box');
@@ -5761,6 +5647,7 @@ function renderGame() {
   if (playBox) playBox.classList.toggle('hidden', s.phase !== 'play');
   const gp = document.querySelector('.game-panel');
   if (gp) gp.classList.toggle('play-mode', s.phase === 'play');
+  $('#screen-game').classList.toggle('play-open', s.phase === 'play');
   const houseBox = $('#house-box');
   if (houseBox) houseBox.classList.toggle('hidden', s.phase !== 'evidence' && s.phase !== 'discussion');
 
@@ -5841,7 +5728,6 @@ function renderPhoneGame() {
   const c = s.case;
 
   $('#pg-phase').textContent = PHASE_LABEL[s.phase] || '';
-  $('#pg-narration').textContent = PHASE_NARRATION[s.phase] || '';
   renderRoleCard($('#role-card'));
   const myVoted = (Game.remoteVotedIds || []).includes(Net.myId);
 
@@ -6778,7 +6664,9 @@ function startGame() {
   for (const k of Object.keys(boardAnims)) delete boardAnims[k];
   drawBoard._running = false;
 
-  showScreen('game');
+  // The lobby stays up while the gate swings and the camera pushes in;
+  // only when the zoom lands on the house does the game screen (and
+  // with it the intro) appear — nothing pops in mid-animation.
   Scene.mode = 'grounds';
   Scene.gateT = 0;
   Scene.gateOpen = 0;
@@ -6787,6 +6675,7 @@ function startGame() {
   Scene.fade = 1;
   setTimeout(() => {
     if (!Game.state || Game.state.phase !== 'intro') return;
+    showScreen('game');
     broadcastState();
     startIntro();
     Sound.thunder();
@@ -6853,7 +6742,6 @@ function resetCaseState() {
   Game.voted = false;
   Game.rumorUsed = false;
   Game.lastPhase = null;
-  Game.lastSpokenPhase = null;
   Game.localMurdererId = null;
   Game.localSusp = null;
   Game.localAccusations = null;
@@ -7359,24 +7247,7 @@ function savePrefs() {
     localStorage.setItem('gh-avatar', Game.avatar);
     localStorage.setItem('gh-sound', Sound.on ? '1' : '0');
     localStorage.setItem('gh-music', Game.musicMode);
-    localStorage.setItem('gh-voice', Game.voiceBackend);
   } catch {}
-}
-
-const VOICE_BACKENDS = ['auto', 'phonon', 'recorded', 'system'];
-function updateVoiceButtons() {
-  const label = 'VOICE: ' + (Game.voiceBackend || 'auto').toUpperCase();
-  for (const sel of ['#btn-voice', '#btn-voice-game']) {
-    const el = $(sel);
-    if (el) el.textContent = label;
-  }
-}
-function cycleVoice() {
-  const i = VOICE_BACKENDS.indexOf(Game.voiceBackend);
-  Game.voiceBackend = VOICE_BACKENDS[(i + 1) % VOICE_BACKENDS.length];
-  updateVoiceButtons();
-  savePrefs();
-  if (Sound.on) Narration.speak(VOICE_LINES.intro); // hear the new voice at once
 }
 
 function syncSoundButtons(text) {
@@ -7398,8 +7269,6 @@ function loadPrefs() {
     Game.name = localStorage.getItem('gh-name') || '';
     Game.avatar = localStorage.getItem('gh-avatar') || buildId(DEFAULT_BUILD);
     Game.musicMode = localStorage.getItem('gh-music') === 'code' ? 'code' : 'track';
-    const vb = localStorage.getItem('gh-voice');
-    Game.voiceBackend = VOICE_BACKENDS.includes(vb) ? vb : 'auto';
     const sound = localStorage.getItem('gh-sound') === '1';
     if (sound) {
       // AudioContext needs a user gesture; just hint at the toggles.
@@ -7410,7 +7279,6 @@ function loadPrefs() {
     if (!parseBuild(Game.avatar)) { Game.builder = { ...DEFAULT_BUILD }; Game.avatar = buildId(DEFAULT_BUILD); }
     else Game.builder = parseBuild(Game.avatar);
     updateMusicButtons();
-    updateVoiceButtons();
   } catch {}
 }
 
@@ -7564,8 +7432,6 @@ function initTV() {
     Sound.click(520);
     toggleMusicMode();
   });
-  $('#btn-voice').addEventListener('click', () => { Sound.click(520); cycleVoice(); });
-  $('#btn-voice-game').addEventListener('click', () => { Sound.click(520); cycleVoice(); });
 
   // rotating noir one-liners
   setInterval(cycleTip, 7000);
