@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.9.0
+   big-screen build v0.9.1
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -5003,9 +5003,10 @@ const ROOM_STYLE = {
   sunroom:        { floor: '#1f201a', alt: '#2a2b22', wall: '#171810', rug: '#55554a', rugIn: '#2e2e26' },
 };
 
-function drawRoomInterior(ctx, r, cell) {
+function drawRoomInterior(ctx, r, cellX, cellY) {
   const st = ROOM_STYLE[r.id] || ROOM_STYLE.study;
-  const ox = r.x * cell, oy = r.y * cell, rw = r.w * cell, rh = r.h * cell;
+  const ox = r.x * cellX, oy = r.y * cellY, rw = r.w * cellX, rh = r.h * cellY;
+  const cell = cellY; // furniture sizes stay height-based
   const cx = ox + rw / 2, cy = oy + rh / 2;
   const wallH = Math.max(8, Math.round(cell * 0.38));
   const W = 4; // stone wall thickness on the sides and bottom
@@ -5013,7 +5014,7 @@ function drawRoomInterior(ctx, r, cell) {
   ctx.fillStyle = st.floor; ctx.fillRect(ox, oy, rw, rh);
   ctx.fillStyle = st.alt;
   for (let ty = 0; ty < r.h; ty++) for (let tx = 0; tx < r.w; tx++) {
-    if ((tx + ty) % 2) ctx.fillRect(ox + tx * cell, oy + ty * cell, cell, cell);
+    if ((tx + ty) % 2) ctx.fillRect(ox + tx * cellX, oy + ty * cellY, cellX, cellY);
   }
   // rug under the furniture
   const rugX = ox + W + rw * 0.08, rugY = oy + wallH + 5, rugW = rw - 2 * W - rw * 0.16, rugH = rh - wallH - 15;
@@ -5038,20 +5039,20 @@ function drawRoomInterior(ctx, r, cell) {
     'dining-room': 'DINING', sunroom: 'SUNROOM' };
   const label = SHORT[r.id] || r.id.toUpperCase();
   // doorway on the wall edge the entry tile touches
-  const doorW = cell * 0.8;
+  const doorWx = cellX * 0.8, doorHy = cellY * 0.8;
   ctx.fillStyle = '#050506'; ctx.strokeStyle = '#8a8a8a';
   if (r.entry.y === r.y) { // top edge
-    ctx.fillRect(r.entry.x * cell + (cell - doorW) / 2, oy, doorW, wallH + 3);
-    ctx.strokeRect(r.entry.x * cell + (cell - doorW) / 2 + 0.5, oy + 0.5, doorW - 1, wallH + 2);
+    ctx.fillRect(r.entry.x * cellX + (cellX - doorWx) / 2, oy, doorWx, wallH + 3);
+    ctx.strokeRect(r.entry.x * cellX + (cellX - doorWx) / 2 + 0.5, oy + 0.5, doorWx - 1, wallH + 2);
   } else if (r.entry.y === r.y + r.h - 1) { // bottom edge
-    ctx.fillRect(r.entry.x * cell + (cell - doorW) / 2, oy + rh - wallH - 3, doorW, wallH + 3);
-    ctx.strokeRect(r.entry.x * cell + (cell - doorW) / 2 + 0.5, oy + rh - wallH - 2.5, doorW - 1, wallH + 2);
+    ctx.fillRect(r.entry.x * cellX + (cellX - doorWx) / 2, oy + rh - wallH - 3, doorWx, wallH + 3);
+    ctx.strokeRect(r.entry.x * cellX + (cellX - doorWx) / 2 + 0.5, oy + rh - wallH - 2.5, doorWx - 1, wallH + 2);
   } else if (r.entry.x === r.x) { // left edge
-    ctx.fillRect(ox, r.entry.y * cell + (cell - doorW) / 2, wallH + 3, doorW);
-    ctx.strokeRect(ox + 0.5, r.entry.y * cell + (cell - doorW) / 2 + 0.5, wallH + 2, doorW - 1);
+    ctx.fillRect(ox, r.entry.y * cellY + (cellY - doorHy) / 2, wallH + 3, doorHy);
+    ctx.strokeRect(ox + 0.5, r.entry.y * cellY + (cellY - doorHy) / 2 + 0.5, wallH + 2, doorHy - 1);
   } else { // right edge
-    ctx.fillRect(ox + rw - wallH - 3, r.entry.y * cell + (cell - doorW) / 2, wallH + 3, doorW);
-    ctx.strokeRect(ox + rw - wallH - 2.5, r.entry.y * cell + (cell - doorW) / 2 + 0.5, wallH + 2, doorW - 1);
+    ctx.fillRect(ox + rw - wallH - 3, r.entry.y * cellY + (cellY - doorHy) / 2, wallH + 3, doorHy);
+    ctx.strokeRect(ox + rw - wallH - 2.5, r.entry.y * cellY + (cellY - doorHy) / 2 + 0.5, wallH + 2, doorHy - 1);
   }
   // --- furniture helpers ---
   const rect = (x, y, w, h, fill, stroke) => {
@@ -5059,12 +5060,16 @@ function drawRoomInterior(ctx, r, cell) {
     if (stroke) { ctx.strokeStyle = stroke; ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); }
   };
   const books = (x, y, w, h) => {
+    // a wall of shelves: spines on every shelf row, not just the base
     rect(x, y, w, h, '#121216', '#55555f');
-    for (let bx = x + 2; bx < x + w - 3; bx += 4) {
-      ctx.fillStyle = ['#7a1518', '#55555f', '#b82830', '#3a3a42'][(bx / 4 | 0) % 4];
-      ctx.fillRect(bx, y + h - 4 - ((bx * 7) % 3), 3, 4 + ((bx * 7) % 3));
+    const cols = ['#7a1518', '#55555f', '#b82830', '#3a3a42'];
+    for (let sy = y + 3; sy + 8 < y + h; sy += 12) {
+      for (let bx = x + 2; bx < x + w - 3; bx += 4) {
+        ctx.fillStyle = cols[(Math.floor(bx / 4) + Math.floor(sy / 12) * 2) % 4];
+        ctx.fillRect(bx, sy, 3, 7);
+      }
+      ctx.fillStyle = '#55555f'; ctx.fillRect(x + 1, sy + 8, w - 2, 1);
     }
-    ctx.fillStyle = '#55555f'; ctx.fillRect(x + 1, y + h - 5, w - 2, 1);
   };
   const plant = (x, y, s) => {
     ctx.fillStyle = '#3a3a3a'; ctx.fillRect(x - s * 0.3, y, s * 0.6, s * 0.4);
@@ -5144,8 +5149,8 @@ function drawRoomInterior(ctx, r, cell) {
       break;
     case 'pantry':
       for (const side of [0, 1]) {
-        const sx = side ? ox + rw - W - cell * 0.7 : ox + W + 1;
-        rect(sx, fy + 2, cell * 0.7, rh - wallH - 10, '#141418', '#55555f');
+        const sx = side ? ox + rw - W - cellX * 0.7 : ox + W + 1;
+        rect(sx, fy + 2, cellX * 0.7, rh - wallH - 10, '#141418', '#55555f');
         for (let jy = fy + 6; jy < oy + rh - 10; jy += 10) {
           ctx.fillStyle = '#77777f'; ctx.fillRect(sx + 3, jy, 5, 6);
           ctx.fillStyle = '#b82830'; ctx.fillRect(sx + 3, jy + 3, 5, 1);
@@ -5177,18 +5182,18 @@ function drawRoomInterior(ctx, r, cell) {
       ctx.fillStyle = '#d6d6da'; ctx.fillRect(cx + rw * 0.1, cy - rh * 0.05, 8, 2);
       break;
     case 'conservatory': {
-      const baseY = oy + rh * 0.42, rad = rw * 0.42;
+      const baseY = oy + rh * 0.42, rad = Math.min(rw, rh) * 0.42; // dome fits the short axis
       ctx.beginPath(); ctx.arc(cx, baseY, rad, Math.PI, 0);
       ctx.fillStyle = 'rgba(200,210,220,0.12)'; ctx.fill();
       ctx.strokeStyle = '#8a8a8a'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(cx, baseY, rad, Math.PI, 0); ctx.stroke();
-      for (const f of [-0.32, -0.16, 0, 0.16, 0.32]) {
-        ctx.beginPath(); ctx.moveTo(cx + f * rw, oy + wallH); ctx.lineTo(cx + f * rw, baseY); ctx.stroke();
+      for (const f of [-0.8, -0.4, 0, 0.4, 0.8]) {
+        ctx.beginPath(); ctx.moveTo(cx + f * rad, oy + wallH); ctx.lineTo(cx + f * rad, baseY); ctx.stroke();
       }
       ctx.beginPath(); ctx.moveTo(cx - rad, oy + wallH + 4); ctx.lineTo(cx + rad, oy + wallH + 4); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(cx - rad, baseY); ctx.lineTo(cx + rad, baseY); ctx.stroke();
-      plant(ox + W + cell * 0.45, oy + rh - 8, cell * 0.7); plant(ox + rw - W - cell * 0.45, oy + rh - 8, cell * 0.7);
-      plant(ox + W + cell * 0.45, fy + rh * 0.55, cell * 0.55); plant(ox + rw - W - cell * 0.45, fy + rh * 0.55, cell * 0.55);
+      plant(ox + W + cellX * 0.45, oy + rh - 8, cell * 0.7); plant(ox + rw - W - cellX * 0.45, oy + rh - 8, cell * 0.7);
+      plant(ox + W + cellX * 0.45, fy + rh * 0.55, cell * 0.55); plant(ox + rw - W - cellX * 0.45, fy + rh * 0.55, cell * 0.55);
       fountain(cx, cy + rh * 0.14);
       break; }
     case 'hall':
@@ -5218,11 +5223,11 @@ function drawRoomInterior(ctx, r, cell) {
       ctx.strokeRect(ox + W + 2, oy + 1, rw - 2 * W - 4, wallH - 1);
       ctx.beginPath(); ctx.moveTo(cx, oy + 1); ctx.lineTo(cx, oy + wallH); ctx.moveTo(ox + W + 2, oy + wallH / 2); ctx.lineTo(ox + rw - W - 2, oy + wallH / 2); ctx.stroke();
       ctx.fillStyle = 'rgba(235,235,242,0.25)'; ctx.fillRect(ox + W + 4, oy + 2, rw - 2 * W - 8, wallH - 3);
-      plant(ox + W + cell * 0.45, oy + rh - 8, cell * 0.7); plant(ox + rw - W - cell * 0.45, oy + rh - 8, cell * 0.7);
+      plant(ox + W + cellX * 0.45, oy + rh - 8, cell * 0.7); plant(ox + rw - W - cellX * 0.45, oy + rh - 8, cell * 0.7);
       ctx.beginPath(); ctx.arc(cx, cy, cell * 0.32, 0, Math.PI * 2);
       ctx.fillStyle = '#1a1a20'; ctx.fill(); ctx.strokeStyle = '#77777f'; ctx.stroke();
       plant(cx, cy - 4, cell * 0.4);
-      armchair(ox + W + cell * 0.5, cy, cell * 0.5); armchair(ox + rw - W - cell * 0.5, cy, cell * 0.5);
+      armchair(ox + W + cellX * 0.5, cy, cell * 0.5); armchair(ox + rw - W - cellX * 0.5, cy, cell * 0.5);
       break;
   }
 
@@ -5245,10 +5250,16 @@ function drawRoomInterior(ctx, r, cell) {
 const boardFx = {}; // playerId -> time a room-entry ring started
 function drawBoard(cv, s, c, opts) {
   if (!cv || !s || !s.case) return;
+  // Fill whatever box CSS gives the canvas: internal resolution tracks
+  // the displayed size so the board stretches edge to edge instead of
+  // sitting as a square in the middle of a wide screen.
+  if (cv.clientWidth > 0 && (cv.width !== cv.clientWidth || cv.height !== cv.clientHeight)) {
+    cv.width = cv.clientWidth; cv.height = cv.clientHeight;
+  }
   boardLastDraw = { cv, s, c, opts: opts || {} };
   const ctx = cv.getContext('2d');
   const W = cv.width, H = cv.height;
-  const cell = W / 11;
+  const cellX = W / 11, cellY = H / 11;
   // The whole manor, always: the board is the screen. No camera
   // zoom into rooms — every room stays visible at all times.
   const curP = s.players[s.case.turn];
@@ -5273,14 +5284,14 @@ function drawBoard(cv, s, c, opts) {
     for (let x = 0; x < 11; x++) {
       if (boardRoomAt(x, y)) continue;
       ctx.fillStyle = (x + y) % 2 ? '#1c1c22' : '#22222a';
-      ctx.fillRect(x * cell, y * cell, cell, cell);
+      ctx.fillRect(x * cellX, y * cellY, cellX, cellY);
       ctx.strokeStyle = '#141418';
-      ctx.strokeRect(x * cell + 0.5, y * cell + 0.5, cell - 1, cell - 1);
+      ctx.strokeRect(x * cellX + 0.5, y * cellY + 0.5, cellX - 1, cellY - 1);
     }
   }
   // rooms: proper interiors — floors, walls, doors, furniture
   for (const r of BOARD_ROOMS) {
-    drawRoomInterior(ctx, r, cell);
+    drawRoomInterior(ctx, r, cellX, cellY);
   }
   // reachable highlights for the player about to move
   const myTurn = opts.interactive && s.players[s.case.turn] &&
@@ -5293,7 +5304,7 @@ function drawBoard(cv, s, c, opts) {
     for (const k of reach.keys()) {
       const [x, y] = k.split(',').map(Number);
       ctx.fillStyle = 'rgba(214,58,63,' + pulse.toFixed(2) + ')';
-      ctx.fillRect(x * cell + 3, y * cell + 3, cell - 6, cell - 6);
+      ctx.fillRect(x * cellX + 3, y * cellY + 3, cellX - 6, cellY - 6);
     }
   }
   // tokens, animated along their path when a move lands
@@ -5336,10 +5347,10 @@ function drawBoard(cv, s, c, opts) {
     const ox = sameTile ? (sameTile - 1) * 8 - 4 : 0;
     const av = avatarById(p.avatar);
     const rows = moving && av.walk ? av.walk[strideFrac < 0.5 ? 0 : 1] : av.rows;
-    const scale = 2; // 28x40 sprite in a 36px cell: feet on the tile, head intact
+    const scale = Math.max(1, Math.round(cellY / 20)); // sprite fills the tile height
     const w = rows[0].length * scale, h = rows.length * scale;
-    const px = (disp.x + 0.5) * cell - w / 2 + ox;
-    const py = Math.max(0, (disp.y + 1) * cell - h + 2 + bob); // top row: never clip the head
+    const px = (disp.x + 0.5) * cellX - w / 2 + ox;
+    const py = Math.max(0, (disp.y + 1) * cellY - h + 2 + bob); // top row: never clip the head
     ctx.save();
     if (p.eliminated) ctx.globalAlpha = 0.35;
     drawSprite(ctx, rows, px, py, scale);
@@ -5347,12 +5358,12 @@ function drawBoard(cv, s, c, opts) {
     if (s.players[s.case.turn] && s.players[s.case.turn].id === p.id && !p.eliminated) {
       ctx.strokeStyle = '#f2f2f5';
       ctx.lineWidth = 2;
-      ctx.strokeRect((disp.x + 0.5) * cell - 14, (disp.y + 1) * cell - h - 4, 28, h + 4);
+      ctx.strokeRect((disp.x + 0.5) * cellX - w / 2 - 2, (disp.y + 1) * cellY - h - 4, w + 4, h + 4);
     }
     if (p.eliminated) {
       ctx.strokeStyle = '#f2f2f5';
       ctx.lineWidth = 2;
-      const cx = (disp.x + 0.5) * cell, cy = (disp.y + 1) * cell - h / 2;
+      const cx = (disp.x + 0.5) * cellX, cy = (disp.y + 1) * cellY - h / 2;
       ctx.beginPath();
       ctx.moveTo(cx - 8, cy - 8); ctx.lineTo(cx + 8, cy + 8);
       ctx.moveTo(cx + 8, cy - 8); ctx.lineTo(cx - 8, cy + 8);
@@ -5365,7 +5376,7 @@ function drawBoard(cv, s, c, opts) {
         const r = 8 + (age / 650) * 18;
         ctx.strokeStyle = 'rgba(242,242,245,' + (1 - age / 650).toFixed(2) + ')';
         ctx.lineWidth = 2;
-        const cx = (p.pos.x + 0.5) * cell, cy = (p.pos.y + 0.5) * cell;
+        const cx = (p.pos.x + 0.5) * cellX, cy = (p.pos.y + 0.5) * cellY;
         ctx.beginPath();
         ctx.moveTo(cx, cy - r); ctx.lineTo(cx + r, cy); ctx.lineTo(cx, cy + r); ctx.lineTo(cx - r, cy);
         ctx.closePath(); ctx.stroke();
