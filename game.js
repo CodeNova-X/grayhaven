@@ -2,7 +2,7 @@
 
 /* ============================================================
    GRAYHAVEN — a pixel noir murder mystery
-   big-screen build v0.9.7
+   big-screen build v0.9.8
 
    - Two screens: a TV (host) screen with room code + QR,
      and a phone screen where detectives scan and join
@@ -2932,6 +2932,7 @@ function onHostMessage(m) {
     else if (m.t === 'rc-start') startGame();
     else if (m.t === 'rc-begin') beginInvestigation();
     else if (m.t === 'rc-skip-intro') skipIntro();
+    else if (m.t === 'rc-new-case') returnToLobby();
     else if (m.t === 'rc-close') leaveRoom();
   } else if (m.t === 'chat') {
     if (s.phase === 'evidence' || s.phase === 'discussion' || s.phase === 'play') {
@@ -4176,7 +4177,11 @@ function renderVerdictPanel(el, s, c) {
     if (winner) {
       const w = document.createElement('div');
       w.className = 'verdict-name';
-      w.textContent = c.winnerByAccusation ? winner.name + ' FOUND IT.'
+      w.textContent = c.winnerByAccusation
+        ? winner.name + ' ACCUSED ' + (murderer ? murderer.name : '??????') +
+          ' \u2014 WITH ' + cardName(weaponCard(c.envelope.weapon), s.players) +
+          ' \u2014 IN ' + ((houseRoom(c.envelope.room) || {}).name || c.envelope.room.toUpperCase()) +
+          ' \u2014 AND WAS RIGHT.'
         : winner.name + ' OUTLASTED THE HOUSE.';
       el.appendChild(w);
     }
@@ -4963,7 +4968,7 @@ function resolveAccusation(byId, personId, weaponId, roomId) {
   const s = Game.state;
   if (!s || !s.case || s.phase !== 'play' || s.case.pending) return false;
   const cur = s.players.find((p) => p.id === byId);
-  if (!cur || cur.eliminated) return false;
+  if (!cur || cur.eliminated || currentPlayer(s) !== cur) return false; // current player only
   const target = s.players.find((p) => p.id === personId);
   const weapon = WEAPONS.find((w) => w.id === weaponId);
   const room = BOARD_ROOMS.find((r) => r.id === roomId);
@@ -6230,8 +6235,18 @@ function renderPhoneGame() {
         (caught ? ' - BUT THE ROOM FOUND THE TRUTH.' : '. THE WRONG FACE WALKS.');
     }
     box.appendChild(you);
+    if (isFirstJoiner(s)) {
+      const ctl = mkEl('div', 'seat-controls');
+      const nc = mkEl('button', 'pixel-btn primary', 'NEW CASE');
+      nc.type = 'button'; nc.dataset.act = 'rc-new-case'; ctl.appendChild(nc);
+      const cc = mkEl('button', 'pixel-btn danger', 'CLOSE CASE');
+      cc.type = 'button'; cc.dataset.act = 'rc-close'; ctl.appendChild(cc);
+      box.appendChild(ctl);
+      $('#pg-status').textContent = 'CASE CLOSED. YOU JOINED FIRST \u2014 START THE NEXT CASE FROM HERE.';
+    } else {
+      $('#pg-status').textContent = 'CASE CLOSED. THE FIRST DETECTIVE WILL SEND YOU BACK.';
+    }
     body.appendChild(box);
-    $('#pg-status').textContent = 'CASE CLOSED. THE HOST WILL SEND YOU BACK.';
   }
 }
 
@@ -6947,6 +6962,9 @@ function dealRoles(suspects, murdererId) {
 function returnToLobby() {
   if (!Game.isHost || !Game.state) return;
   Sound.click(500);
+  // Drop auto-seated bots: a rematch lobby full of bots denies new
+  // humans with HOUSE IS FULL. Humans keep their seats + join order.
+  Game.state.players = Game.state.players.filter((pl) => !pl.isBot);
   Game.state.phase = 'lobby';
   Game.state.case = null;
   resetCaseState();
@@ -7773,6 +7791,8 @@ function initPhone() {
     const act = el.dataset.act;
     if (act === 'rc-skip-intro') { sendRemoteControl('skip-intro'); }
     else if (act === 'rc-begin') { sendRemoteControl('begin'); }
+    else if (act === 'rc-new-case') { sendRemoteControl('new-case'); }
+    else if (act === 'rc-close') { sendRemoteControl('close'); }
     else if (act === 'rumor-open') { Game.rumorSel = ''; Sound.click(400); renderPhoneGame(); }
     else if (act === 'rumor-pick') { Game.rumorSel = el.dataset.id; Sound.click(500); renderPhoneGame(); }
     else if (act === 'rumor-plant') { sendRumor(el.dataset.id); }

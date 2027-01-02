@@ -375,3 +375,14 @@ Compact each entry; this log is the memory that survives context compaction.
 - Residual risk / deferred: third token on a tile would be worse; guest-TV pending banner
 - Next aspect: 4. Accusation + verdict / ending
 
+#### 2027-01-02 — CYCLE 4: Accusation + verdict / ending
+- Judge: fresh (2 rounds) Verdict: PASS
+- Scores: Deduction integrity=8, Clarity=8, Turn flow=8 (evidence: live out-of-turn rejection, correct/wrong/last-standing, phone NEW CASE -> lobby 1/6 humans only, rematch join, eliminated still refutes)
+- MUST-FIX closed: none found
+- SHOULD-FIX closed: resolveAccusation current-player guard; phone verdict first-joiner NEW CASE/CLOSE CASE (rc-new-case); returnToLobby prunes bots
+- POLISH noted: TV verdict names accuser explicitly now; phone CLOSE CASE click untested; bot duplicate names with '2' suffix (out of scope)
+- Try-to-break: out-of-turn correct envelope -> false, no state change; wrong person/weapon/room -> elimination; accuse during pending/opponent turn -> blocked
+- What actually mattered: A shared host function is the real API — guard it at the function, not just at callers. Endings need the same first-joiner control model as the lobby, and rematch must reset bot seats or the lobby is full on arrival.
+- Residual risk / deferred: phone picker accusation UI not exercised live; bot name duplicates
+- Next aspect: 5. Phone controller
+
